@@ -174,9 +174,12 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.retention.preview('admin'))['count'], 0)
         await self.finish(await self.chunk(jid))
         await self.store.complete(jid)
+        # TTL starts at terminal completion, not at upload/registration.
         self.assertEqual((await self.retention.preview('admin'))['count'], 0)
         await self.store.command(jid, 'disable_recovery', 'a', 'admin', 'disable')
-        self.assertEqual((await self.retention.preview('admin'))['count'], 1)
+        self.assertEqual((await self.retention.preview('admin'))['count'], 0)
+        self.now += 86401
+        self.assertEqual((await self.retention.preview('admin'))['count'], 2)
         dry = await self.retention.start('a', 'admin')
         await self.retention.batch(dry)
         self.assertEqual(self.objects.get(manifest['key']), b'checkpoint')
@@ -184,15 +187,35 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
         await self.retention.control(run, 'pause', 'a', 'admin')
         self.assertEqual(await self.retention.batch(run), 0)
         await self.retention.control(run, 'resume', 'a', 'admin')
-        self.assertEqual(await self.retention.batch(run), 1)
+        self.assertEqual(await self.retention.batch(run), 2)
         self.assertEqual(await self.retention.batch(run), 0)
         async with self.db.transaction() as conn:
             self.assertEqual((await conn.execute(select(artifacts.c.status).where(artifacts.c.id == aid))).scalar_one(), 'expired')
             row = (await conn.execute(select(runs).where(runs.c.id == run))).mappings().one()
-            self.assertEqual(row['deleted'], 1)
+            self.assertEqual(row['deleted'], 2)
             self.assertEqual(row['status'], 'completed')
         with self.assertRaises(FileNotFoundError):
             self.objects.get(manifest['key'])
+
+    async def test_policy_update_reconciles_existing_terminal_artifacts(self):
+        jid = await self.new('existing-artifact')
+        manifest = self.objects.put(b'legacy object')
+        aid = await self.retention.register(jid, 'temporary_files', manifest)
+        # Existing object was registered while no policy was enabled.
+        async with self.db.transaction() as conn:
+            self.assertIsNone((await conn.execute(select(artifacts.c.expires).where(
+                artifacts.c.id == aid))).scalar_one())
+            await conn.execute(jobs.update().where(jobs.c.id == jid).values(
+                status='completed', resumable=0, updated=self.now - 3 * 86400))
+        result = await self.retention.policy('temporary_files', 1, True, 'admin', 'admin')
+        self.assertEqual(result['reconciled_artifacts'], 1)
+        preview = await self.retention.preview('admin')
+        self.assertEqual(preview['count'], 1)
+        self.assertEqual(preview['bytes'], len(b'legacy object'))
+        # Disabling the policy disarms deletion for existing as well as future objects.
+        await self.retention.policy('temporary_files', 1, False, 'admin', 'admin')
+        self.assertEqual((await self.retention.preview('admin'))['count'], 0)
+        self.assertEqual(self.objects.get(manifest['key']), b'legacy object')
 
     async def test_path_traversal_and_symlink(self):
         with self.assertRaises(Forbidden):

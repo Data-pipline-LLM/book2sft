@@ -22,13 +22,48 @@ class Retention:
             # Lock a dedicated category via PostgreSQL advisory lock, including first insert.
             await self.store._serialize_key(conn, 'retention-policy', category)
             old = (await conn.execute(select(policies).where(policies.c.category == category))).mappings().first()
-            values = dict(days=days, enabled=int(enabled), updated=self.store.clock())
+            now = self.store.clock()
+            values = dict(days=days, enabled=int(enabled), updated=now)
             if old:
                 await conn.execute(policies.update().where(policies.c.category == category).values(**values))
             else:
                 await conn.execute(policies.insert().values(category=category, **values))
+
+            # Reconcile already-registered objects as well as future registrations.
+            # For terminal jobs, the retention clock starts at the last job state
+            # transition (jobs.updated); active jobs remain unexpired until
+            # their first terminal transition. Resumable terminal jobs keep
+            # an expiry but are protected by the deletion eligibility check.
+            terminal_expiry = (select(jobs.c.updated + days * 86400)
+                .where(jobs.c.id == artifacts.c.job_id)
+                .scalar_subquery())
+            eligible_job = select(jobs.c.id).where(and_(
+                jobs.c.id == artifacts.c.job_id,
+                jobs.c.status.in_(TERMINAL),
+            )).exists()
+            if enabled:
+                result = await conn.execute(artifacts.update().where(and_(
+                    artifacts.c.category == category,
+                    artifacts.c.status.in_(['available', 'deleting']),
+                )).values(expires=terminal_expiry).where(eligible_job))
+                # Existing artifacts belonging to active jobs are explicitly
+                # protected; terminal transition will assign their expiry.
+                await conn.execute(artifacts.update().where(and_(
+                    artifacts.c.category == category,
+                    artifacts.c.status.in_(['available', 'deleting']),
+                    ~eligible_job,
+                )).values(expires=None))
+            else:
+                result = await conn.execute(artifacts.update().where(and_(
+                    artifacts.c.category == category,
+                    artifacts.c.status.in_(['available', 'deleting']),
+                )).values(expires=None))
+            reconciled = max(0, result.rowcount or 0)
             await self.store._audit(conn, actor, 'retention_policy', category,
-                {'before': dict(old) if old else None, 'after': values, 'applies_to': 'future artifacts'})
+                {'before': dict(old) if old else None, 'after': values,
+                 'reconciled_artifacts': reconciled,
+                 'applies_to': 'existing and future artifacts'})
+        return {'reconciled_artifacts': reconciled}
 
     async def register(self, job_id, category, manifest, required=True):
         from .artifacts import validate_key
@@ -40,7 +75,8 @@ class Retention:
             if job['status'] == 'deleted':
                 raise Conflict('job deleted')
             policy = (await conn.execute(select(policies).where(policies.c.category == category))).mappings().first()
-            expires = self.store.clock() + policy['days'] * 86400 if policy and policy['enabled'] else None
+            expires = (max(self.store.clock(), job['updated']) + policy['days'] * 86400
+                       if policy and policy['enabled'] and job['status'] in TERMINAL else None)
             aid = uid()
             await conn.execute(artifacts.insert().values(id=aid, job_id=job_id, category=category,
                 key=manifest['key'], sha256=manifest['sha256'], size=manifest['size'],
@@ -59,9 +95,22 @@ class Retention:
                 .select_from(artifacts.join(jobs, artifacts.c.job_id == jobs.c.id)).where(self._eligible()))).one()
         from .metadata_retention import MetadataRetention
         metadata = await MetadataRetention(self.store).preview()
-        return {'count': count, 'bytes': size, 'metadata_jobs_by_category': metadata, 'dry_run': True,
+        async with self.store.db.transaction() as conn:
+            missing_expiry = (await conn.execute(select(func.count()).select_from(
+                artifacts.join(jobs, artifacts.c.job_id == jobs.c.id).join(
+                    policies, artifacts.c.category == policies.c.category)
+                ).where(and_(policies.c.enabled == 1,
+                    artifacts.c.status == 'available', artifacts.c.expires.is_(None),
+                    jobs.c.status.in_(TERMINAL), jobs.c.resumable == 0)))).scalar_one()
+            protected = (await conn.execute(select(func.count()).select_from(
+                artifacts.join(jobs, artifacts.c.job_id == jobs.c.id)
+                ).where(and_(artifacts.c.status == 'available',
+                    jobs.c.status.in_(TERMINAL), jobs.c.resumable == 1)))).scalar_one()
+        return {'count': count, 'bytes': size, 'metadata_jobs_by_category': metadata,
+                'artifacts_missing_expiry': missing_expiry,
+                'resumable_artifacts_protected': protected, 'dry_run': True,
                 'protection': 'active and all resumable jobs excluded',
-                'impact': 'eligible artifact downloads expire; job summaries and audit remain'}
+                'impact': 'eligible artifact objects are deleted; job summaries and audit remain'}
 
     async def start(self, actor, role, dry_run=True):
         authorize(role, 'admin')

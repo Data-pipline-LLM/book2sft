@@ -256,8 +256,10 @@ def create_app(db, objects, *, workflow_ready=None):
 
     @app.put('/v1/admin/retention/policies')
     async def policy(body: Policy, p=Depends(principal)):
-        await retention.policy(body.category, body.days, body.enabled, p['id'], p['role'])
-        return {'status': 'saved', 'applies_to': 'future artifacts'}
+        result = await retention.policy(body.category, body.days, body.enabled, p['id'], p['role'])
+        return {'status': 'saved', 'applies_to': 'existing and future artifacts',
+                **result,
+                'note': 'TTL for existing terminal jobs is recalculated from their last state update; active jobs receive TTL when they become terminal.'}
 
     @app.post('/v1/admin/retention/preview')
     async def preview(p=Depends(principal)):

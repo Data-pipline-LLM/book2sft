@@ -7,7 +7,7 @@ import json
 import time
 import uuid
 from sqlalchemy import select, func, and_, or_, text
-from .schema import jobs, chunks, attempts, commands, events, audit, artifacts, books
+from .schema import jobs, chunks, attempts, commands, events, audit, artifacts, books, policies
 
 
 def uid():
@@ -62,6 +62,23 @@ class Store:
         await conn.execute(events.insert().values(id=uid(), job_id=job['id'], at=now,
             kind='state', detail=encoded({'from': job['status'], 'to': status,
                                        'revision': values['revision']})))
+        # Start artifact TTL when a job first reaches a terminal state, not while
+        # it is still processing. This keeps long-running books from expiring early.
+        terminal = {'completed', 'failed', 'cancelled'}
+        if status in terminal and job['status'] not in terminal:
+            enabled = (await conn.execute(select(policies.c.category, policies.c.days).where(
+                policies.c.enabled == 1))).all()
+            for category, days in enabled:
+                await conn.execute(artifacts.update().where(and_(
+                    artifacts.c.job_id == job['id'],
+                    artifacts.c.category == category,
+                    artifacts.c.status == 'available',
+                )).values(expires=now + days * 86400))
+        elif status not in terminal and job['status'] in terminal:
+            # A permitted recovery/retry must not leave old expiry timestamps armed.
+            await conn.execute(artifacts.update().where(and_(
+                artifacts.c.job_id == job['id'], artifacts.c.status == 'available'
+            )).values(expires=None))
 
     async def create(self, title, config, actor, role, key, book_id=None, *, import_id=None, historical_status=None):
         authorize(role)
