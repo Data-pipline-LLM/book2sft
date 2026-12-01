@@ -1,0 +1,12 @@
+FROM book2sft-operations:task2
+
+USER root
+
+COPY --chown=ops:ops backend/ops/retention.py /app/backend/ops/retention.py
+COPY --chown=ops:ops backend/ops/store.py /app/backend/ops/store.py
+COPY --chown=ops:ops backend/ops/api.py /app/backend/ops/api.py
+
+COPY --chown=ops:ops frontend/ops/app.js /app/frontend/ops/app.js
+COPY --chown=ops:ops frontend/ops/index.html /app/frontend/ops/index.html
+
+USER ops
