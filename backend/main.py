@@ -58,6 +58,7 @@ SFT_CONCURRENCY = max(1, env_int("SFT_CONCURRENCY", 4))
 SFT_PAIR_CONCURRENCY = max(1, env_int("SFT_PAIR_CONCURRENCY", 2))
 SFT_MAX_PAIRS_PER_CHUNK = max(1, env_int("SFT_MAX_PAIRS_PER_CHUNK", 12))
 SFT_BOOK_MAX_PAIRS = max(0, env_int("SFT_BOOK_MAX_PAIRS", 0))
+SFT_TARGET_PAIRS_PER_PAGE = max(0.0, env_float("SFT_TARGET_PAIRS_PER_PAGE", 1.0))
 SFT_MAX_PER_CONCEPT = max(1, env_int("SFT_MAX_PER_CONCEPT", 2))
 SFT_REQUEST_RETRIES = max(0, env_int("SFT_REQUEST_RETRIES", 0))
 SFT_SOURCE_LANGUAGE = os.getenv("SFT_SOURCE_LANGUAGE", "fa")
@@ -979,7 +980,31 @@ class JobManager:
         sft_dir = self.job_dir(job.job_id) / "sft"
         sft_dir.mkdir(parents=True, exist_ok=True)
         sft_metrics = job.metrics.setdefault("pipeline", {}).setdefault("sft", {})
+        covered_pages = set()
+        for chunk in chunks:
+            ps, pe = chunk.get("ps"), chunk.get("pe")
+            if isinstance(ps, int) and isinstance(pe, int) and 0 <= ps <= pe and pe - ps < 10000:
+                covered_pages.update(range(ps, pe + 1))
+        # A diagnostic goal, never a quota or a quality threshold. Use the OCR
+        # page count when available, otherwise unique physical chunk pages.
+        page_count = len(covered_pages)
+        page_count_source = "chunk_page_ranges"
+        try:
+            ocr = json.loads((artifacts / "ocr.json").read_text(encoding="utf-8"))
+            if isinstance(ocr, dict) and isinstance(ocr.get("pages"), list) and ocr["pages"]:
+                page_count = len(ocr["pages"])
+                page_count_source = "ocr_pages"
+        except (OSError, ValueError, TypeError):
+            pass
         sft_metrics.update({
+            "page_count": page_count,
+            "page_count_source": page_count_source,
+            "target_pairs_per_page": SFT_TARGET_PAIRS_PER_PAGE,
+            "target_pairs": round(page_count * SFT_TARGET_PAIRS_PER_PAGE),
+            "chunk_outcomes": {},
+            "assessment_decisions": {},
+            "assessment_original_decisions": {},
+            "planner_rejection_counts": {},
             "total_chunks": len(chunks),
             "completed_chunks": 0,
             "failed_chunks": 0,
@@ -1011,6 +1036,21 @@ class JobManager:
                 index, result, elapsed = await task
                 raw_results_by_index[index] = result
                 sft_metrics["completed_chunks"] = int(sft_metrics.get("completed_chunks") or 0) + 1
+                outcome = result.get("chunk_outcome") or ("request_error" if result.get("error") else
+                          "accepted" if result.get("final_decision") == "accept" else "unknown_reject")
+                outcomes = sft_metrics["chunk_outcomes"]
+                outcomes[outcome] = outcomes.get(outcome, 0) + 1
+                assessment_result = result.get("instruction_value_assessment") or {}
+                decision = assessment_result.get("assessment", {}).get("decision")
+                original = assessment_result.get("telemetry", {}).get("metrics", {}).get("original_llm_decision")
+                for key, value in (("assessment_decisions", decision), ("assessment_original_decisions", original)):
+                    if value:
+                        counts = sft_metrics[key]
+                        counts[value] = counts.get(value, 0) + 1
+                planner_metrics = result.get("generation", {}).get("telemetry", {}).get("metrics", {})
+                for reason, count in planner_metrics.get("unified_planner_rejection_counts", {}).items():
+                    counts = sft_metrics["planner_rejection_counts"]
+                    counts[reason] = counts.get(reason, 0) + count
                 if result.get("error"):
                     sft_metrics["failed_chunks"] = int(sft_metrics.get("failed_chunks") or 0) + 1
                     errors.append({"chunk_index": index, "chunk_id": result.get("_book2sft", {}).get("chunk_id"), "result": result})
@@ -1032,6 +1072,7 @@ class JobManager:
         write_jsonl(sft_dir / "sft_raw_results.jsonl", raw_results)
         write_jsonl(sft_dir / "sft_errors.jsonl", errors)
 
+        write_json(sft_dir / "sft_metrics.json", sft_metrics)
         if int(sft_metrics.get("failed_chunks") or 0) >= len(chunks):
             await self.fail(job, "SFT_ALL_CHUNKS_FAILED", "Every SFT /run request failed")
             return
@@ -1081,6 +1122,8 @@ class JobManager:
             }
         sft_metrics["book_selection_wall_sec"] = round(time.monotonic() - selection_started, 3)
         sft_metrics["selected_pairs"] = len(selected_pairs)
+        sft_metrics["actual_pairs_per_page"] = round(len(selected_pairs) / page_count, 4) if page_count else None
+        sft_metrics["coverage_shortfall"] = max(0, sft_metrics["target_pairs"] - len(selected_pairs))
         write_json(sft_dir / "sft_book_selection.json", selection_response)
         write_jsonl(sft_dir / "sft_pairs.jsonl", selected_pairs)
         await self.set_stage(job, "sft_book_selection", message=f"Selected {len(selected_pairs)} SFT pairs", local_progress=100)
@@ -1215,6 +1258,8 @@ class JobManager:
             warnings.append(f"{failed_chunks} SFT chunk request(s) failed; see sft_errors.jsonl")
         if not selected:
             warnings.append("No SFT pair survived book-level selection")
+        if sft_metrics.get("coverage_shortfall", 0) > 0:
+            warnings.append(f"SFT coverage below diagnostic goal: {len(selected)}/{sft_metrics.get('target_pairs')} pairs")
         job.status = "completed"
         job.stage = "completed"
         job.stage_progress = 100.0
@@ -1235,6 +1280,7 @@ class JobManager:
                 "sft_with_chunks_jsonl": f"/v1/jobs/{job.job_id}/download/sft_pairs_with_chunks.jsonl",
                 "sft_axolotl_jsonl": f"/v1/jobs/{job.job_id}/download/sft_axolotl.jsonl",
                 "all_evaluated_jsonl": f"/v1/jobs/{job.job_id}/download/all_evaluated_pairs.jsonl",
+                "sft_raw_results_jsonl": f"/v1/jobs/{job.job_id}/download/sft_raw_results.jsonl",
                 "sft_errors_jsonl": f"/v1/jobs/{job.job_id}/download/sft_errors.jsonl",
                 "sft_metrics_json": f"/v1/jobs/{job.job_id}/download/sft_metrics.json",
                 "review_pdf": f"/v1/jobs/{job.job_id}/download/review_selected.pdf" if (review / "review_selected.pdf").exists() else None,
