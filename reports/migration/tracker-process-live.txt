@@ -1,0 +1,2 @@
+Tracker container relayed PostgreSQL outbox to RabbitMQ: passed
+Tracker probe container stopped after test

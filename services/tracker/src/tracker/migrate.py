@@ -1,0 +1,19 @@
+"""Apply Tracker-only additive migrations before starting services."""
+
+import asyncio
+import os
+from pathlib import Path
+
+import asyncpg
+
+
+async def run():
+    connection = await asyncpg.connect(os.environ["TRACKER_DATABASE_URL"])
+    try:
+        await connection.execute(Path("/app/migrations/001_outbox.sql").read_text())
+    finally:
+        await connection.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(run())
