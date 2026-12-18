@@ -1,0 +1,1 @@
+RabbitMQ quorum topology, publish confirm, receive and ack: passed
