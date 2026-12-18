@@ -100,6 +100,16 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(row['output_ref'])
             self.assertEqual((await conn.execute(select(attempts.c.status))).scalar_one(), 'discarded')
 
+    async def test_epoch_fences_late_result_while_job_still_running(self):
+        jid = await self.started()
+        claim = await self.chunk(jid)
+        async with self.db.transaction() as conn:
+            await conn.execute(jobs.update().where(jobs.c.id == jid).values(epoch=claim['epoch'] + 1))
+        self.assertFalse(await self.finish(claim))
+        async with self.db.transaction() as conn:
+            self.assertIsNone((await conn.execute(select(chunks.c.output_ref))).scalar_one())
+            self.assertEqual((await conn.execute(select(attempts.c.status))).scalar_one(), 'discarded')
+
     async def test_retry_failed_chunk_keeps_success(self):
         jid = await self.started()
         await self.finish(await self.chunk(jid))
@@ -131,6 +141,27 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
             await self.finish(old)
         await self.finish(await self.store.begin_chunk(jid, 'chunk-2', 'new-worker'))
         await self.store.complete(jid)
+
+    async def test_recover_claims_interrupts_old_worker(self):
+        from backend.ops.runtime import Runtime
+        jid = await self.started()
+        old = await self.chunk(jid)
+        await Runtime(self.store).recover_claims(jid)
+        new = await self.store.begin_chunk(jid, 'chunk-1', 'new-worker')
+        self.assertNotEqual(old['attempt_id'], new['attempt_id'])
+        with self.assertRaises(Conflict):
+            await self.finish(old)
+        self.assertTrue(await self.finish(new))
+
+    async def test_stage_lease_rejects_stale_chunk_claim(self):
+        from backend.ops.runtime import Runtime
+        jid = await self.started()
+        await self.store.add_chunk(jid, 'chunk-1', 0, 'input')
+        runtime = Runtime(self.store)
+        await runtime.claim_stage(jid, 'sft', 'new-lease')
+        with self.assertRaises(Conflict):
+            await self.store.begin_chunk(jid, 'chunk-1', 'old-worker', stage_lease='old-lease')
+        self.assertFalse((await self.store.begin_chunk(jid, 'chunk-1', 'new-worker', stage_lease='new-lease'))['cached'])
 
     async def test_duplicate_claim_publish_and_conflicting_commands(self):
         jid = await self.started()

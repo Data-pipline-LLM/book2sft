@@ -1,0 +1,18 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ OpsCase.test_epoch_fences_late_result_while_job_still_running _________
+
+self = <test_ops.OpsCase testMethod=test_epoch_fences_late_result_while_job_still_running>
+
+    async def test_epoch_fences_late_result_while_job_still_running(self):
+        jid = await self.started()
+        claim = await self.chunk(jid)
+        async with self.db.transaction() as conn:
+            await conn.execute(jobs.update().where(jobs.c.id == jid).values(epoch=claim['epoch'] + 1))
+>       self.assertFalse(await self.finish(claim))
+E       AssertionError: True is not false
+
+/home/seyed/code/book2sft/tests/test_ops.py:108: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ops.py::OpsCase::test_epoch_fences_late_result_while_job_still_running
+1 failed in 0.23s

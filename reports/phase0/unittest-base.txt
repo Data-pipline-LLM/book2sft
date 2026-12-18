@@ -1,0 +1,94 @@
+test_interstage_is_not_reported_as_ocr_running (test_live_pipeline.LivePipelineTest.test_interstage_is_not_reported_as_ocr_running) ... ok
+test_live_counts_and_json_ocr_skip (test_live_pipeline.LivePipelineTest.test_live_counts_and_json_ocr_skip) ... Executing <Task finished name='Task-6' coro=<LivePipelineTest.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_live_pipeline.py:16> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.113 seconds
+ok
+test_pagination_and_limits (test_live_pipeline.LivePipelineTest.test_pagination_and_limits) ... Executing <Task finished name='Task-11' coro=<LivePipelineTest.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_live_pipeline.py:16> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.138 seconds
+ok
+test_api_original_ui_trusted_mode_without_login_and_unavailable_executor (test_ops.OpsCase.test_api_original_ui_trusted_mode_without_login_and_unavailable_executor) ... Executing <Task finished name='Task-16' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.127 seconds
+Executing <Task pending name='Task-17' coro=<OpsCase.test_api_original_ui_trusted_mode_without_login_and_unavailable_executor() running at /home/seyed/code/book2sft/tests/test_ops.py:295> cb=[_run_until_complete_cb() at /home/seyed/anaconda3/lib/python3.13/asyncio/base_events.py:181] created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.195 seconds
+ok
+test_artifact_download_preserves_pdf_and_jsonl_types (test_ops.OpsCase.test_artifact_download_preserves_pdf_and_jsonl_types) ... ok
+test_backup_restore_checksum_and_refuse_existing (test_ops.OpsCase.test_backup_restore_checksum_and_refuse_existing) ... Executing <Task finished name='Task-33' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.107 seconds
+Executing <Task finished name='Task-34' coro=<OpsCase.test_backup_restore_checksum_and_refuse_existing() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:417> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.305 seconds
+ok
+test_bounded_cursor_page (test_ops.OpsCase.test_bounded_cursor_page) ... Executing <Task finished name='Task-38' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.132 seconds
+ok
+test_cancel_late_result (test_ops.OpsCase.test_cancel_late_result) ... Executing <Task finished name='Task-43' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.136 seconds
+ok
+test_checkpoint_requires_registered_output (test_ops.OpsCase.test_checkpoint_requires_registered_output) ... Executing <Task finished name='Task-48' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.122 seconds
+ok
+test_cleanup_schedule_durable_disabled_and_no_duplicate (test_ops.OpsCase.test_cleanup_schedule_durable_disabled_and_no_duplicate) ... Executing <Task finished name='Task-53' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.122 seconds
+ok
+test_duplicate_claim_publish_and_conflicting_commands (test_ops.OpsCase.test_duplicate_claim_publish_and_conflicting_commands) ... Executing <Task finished name='Task-58' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.130 seconds
+ok
+test_duplicate_publish_hash_conflict (test_ops.OpsCase.test_duplicate_publish_hash_conflict) ... Executing <Task finished name='Task-63' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.132 seconds
+ok
+test_epoch_fences_late_result_while_job_still_running (test_ops.OpsCase.test_epoch_fences_late_result_while_job_still_running) ... Executing <Task finished name='Task-68' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.134 seconds
+ok
+test_idempotency (test_ops.OpsCase.test_idempotency) ... Executing <Task finished name='Task-73' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.129 seconds
+ok
+test_jobs_page_newest_first_and_cursor (test_ops.OpsCase.test_jobs_page_newest_first_and_cursor) ... Executing <Task finished name='Task-78' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.124 seconds
+ok
+test_original_pdf_upload_artifact_keeps_pdf_extension (test_ops.OpsCase.test_original_pdf_upload_artifact_keeps_pdf_extension) ... Executing <Task finished name='Task-83' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.128 seconds
+ok
+test_path_traversal_and_symlink (test_ops.OpsCase.test_path_traversal_and_symlink) ... Executing <Task finished name='Task-90' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.120 seconds
+ok
+test_pause_resume_safe_boundary (test_ops.OpsCase.test_pause_resume_safe_boundary) ... Executing <Task finished name='Task-95' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.131 seconds
+ok
+test_policy_update_reconciles_existing_terminal_artifacts (test_ops.OpsCase.test_policy_update_reconciles_existing_terminal_artifacts) ... Executing <Task finished name='Task-100' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.132 seconds
+ok
+test_production_rejects_sqlite (test_ops.OpsCase.test_production_rejects_sqlite) ... Executing <Task finished name='Task-105' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.128 seconds
+ok
+test_rbac_safe_delete_audit (test_ops.OpsCase.test_rbac_safe_delete_audit) ... Executing <Task finished name='Task-110' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.130 seconds
+ok
+test_recover_claims_interrupts_old_worker (test_ops.OpsCase.test_recover_claims_interrupts_old_worker) ... Executing <Task finished name='Task-115' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.106 seconds
+ok
+test_restart_crash_fencing (test_ops.OpsCase.test_restart_crash_fencing) ... Executing <Task finished name='Task-120' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.123 seconds
+ok
+test_retention_preview_protection_dry_run_control (test_ops.OpsCase.test_retention_preview_protection_dry_run_control) ... Executing <Task finished name='Task-125' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.122 seconds
+ok
+test_retry_failed_chunk_keeps_success (test_ops.OpsCase.test_retry_failed_chunk_keeps_success) ... Executing <Task finished name='Task-130' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.110 seconds
+ok
+test_stage_lease_rejects_stale_chunk_claim (test_ops.OpsCase.test_stage_lease_rejects_stale_chunk_claim) ... Executing <Task finished name='Task-135' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.138 seconds
+ok
+test_continue_as_new_uses_args_keyword (test_temporal_dispatch_contract.TemporalArgsContractTests.test_continue_as_new_uses_args_keyword) ... ok
+test_transport_delivers_multi_arg_workflow_using_args_keyword (test_temporal_dispatch_contract.TemporalArgsContractTests.test_transport_delivers_multi_arg_workflow_using_args_keyword) ... ok
+test_native_workflow_postgres_and_s3 (test_workflow.NativeServerCase.test_native_workflow_postgres_and_s3)
+Real infrastructure, synthetic activities; NOT a real SFT quality test. ... skipped 'requires explicitly isolated Temporal/PostgreSQL/S3 server test environment'
+test_legacy_stage_sequence_remains_available_for_old_workflows (test_workflow.WorkflowCase.test_legacy_stage_sequence_remains_available_for_old_workflows) ... Executing <Task finished name='Task-150' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.123 seconds
+ok
+test_metadata_cleanup_protects_recovery_and_keeps_audit (test_workflow.WorkflowCase.test_metadata_cleanup_protects_recovery_and_keeps_audit) ... Executing <Task finished name='Task-159' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.122 seconds
+ok
+test_mock_pause_resume_and_slot_capacity (test_workflow.WorkflowCase.test_mock_pause_resume_and_slot_capacity) ... Executing <Task finished name='Task-164' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.128 seconds
+ok
+test_mock_workflow_end_to_end_and_checkpoint (test_workflow.WorkflowCase.test_mock_workflow_end_to_end_and_checkpoint) ... Executing <Task finished name='Task-175' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.126 seconds
+ok
+test_outbox_duplicate_transport_and_control_priority (test_workflow.WorkflowCase.test_outbox_duplicate_transport_and_control_priority) ... Executing <Task finished name='Task-185' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.123 seconds
+ok
+test_rollup_receipt_and_bounded_series (test_workflow.WorkflowCase.test_rollup_receipt_and_bounded_series) ... Executing <Task finished name='Task-190' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.119 seconds
+ok
+test_service_request_cache_cancel_and_interruption (test_workflow.WorkflowCase.test_service_request_cache_cancel_and_interruption) ... Executing <Task finished name='Task-195' coro=<OpsCase.asyncSetUp() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:15> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.112 seconds
+ERROR
+test_trace_disabled_and_redaction (test_workflow.WorkflowCase.test_trace_disabled_and_redaction) ... ok
+
+======================================================================
+ERROR: test_service_request_cache_cancel_and_interruption (test_workflow.WorkflowCase.test_service_request_cache_cancel_and_interruption)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/seyed/anaconda3/lib/python3.13/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/seyed/anaconda3/lib/python3.13/asyncio/base_events.py", line 725, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/seyed/code/book2sft/tests/test_workflow.py", line 149, in test_service_request_cache_cancel_and_interruption
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+                                                 ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 1022, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1159, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1217, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/home/seyed/code/Data-construction-pipeline/services/ops_control.py'
+
+----------------------------------------------------------------------
+Ran 37 tests in 6.007s
+
+FAILED (errors=1, skipped=1)

@@ -1,0 +1,42 @@
+would reformat /home/seyed/code/book2sft/backend/legacy_security.py
+would reformat /home/seyed/code/book2sft/backend/ops/ingestion.py
+would reformat /home/seyed/code/book2sft/backend/ops/cli.py
+would reformat /home/seyed/code/book2sft/backend/ops/backup.py
+would reformat /home/seyed/code/book2sft/backend/ops/downloads.py
+would reformat /home/seyed/code/book2sft/backend/ops/main.py
+would reformat /home/seyed/code/book2sft/backend/ops/cleanup_worker.py
+would reformat /home/seyed/code/book2sft/backend/monitoring_queries.py
+would reformat /home/seyed/code/book2sft/backend/ops/migration.py
+would reformat /home/seyed/code/book2sft/backend/ops/activities.py
+would reformat /home/seyed/code/book2sft/backend/ops/artifacts.py
+would reformat /home/seyed/code/book2sft/backend/ops/metadata_retention.py
+would reformat /home/seyed/code/book2sft/backend/ops/outbox.py
+would reformat /home/seyed/code/book2sft/backend/ops/auth.py
+would reformat /home/seyed/code/book2sft/backend/ops/queries.py
+would reformat /home/seyed/code/book2sft/backend/ops/db.py
+would reformat /home/seyed/code/book2sft/backend/ops/temporal_workflow.py
+would reformat /home/seyed/code/book2sft/backend/ops/runtime.py
+would reformat /home/seyed/code/book2sft/backend/ops/worker.py
+would reformat /home/seyed/code/book2sft/backend/ops/llm_gateway.py
+would reformat /home/seyed/code/book2sft/backend/ops/analytics.py
+would reformat /home/seyed/code/book2sft/backend/ops/api.py
+would reformat /home/seyed/code/book2sft/backend/ops/telemetry.py
+would reformat /home/seyed/code/book2sft/backend/ops/workflow_logic.py
+would reformat /home/seyed/code/book2sft/tests/test_temporal_dispatch_contract.py
+would reformat /home/seyed/code/book2sft/backend/ops/live_pipeline.py
+would reformat /home/seyed/code/book2sft/tests/test_live_pipeline.py
+would reformat /home/seyed/code/book2sft/tools/task2/compare_monitoring.py
+would reformat /home/seyed/code/book2sft/tools/task2/benchmark_monitoring.py
+would reformat /home/seyed/code/book2sft/backend/monitoring.py
+would reformat /home/seyed/code/book2sft/backend/ops/schema.py
+would reformat /home/seyed/code/book2sft/backend/ops/retention.py
+would reformat /home/seyed/code/book2sft/backend/ops/web_routes.py
+would reformat /home/seyed/code/book2sft/backend/ops/pipeline_adapter.py
+would reformat /home/seyed/code/book2sft/tests/test_workflow.py
+would reformat /home/seyed/code/book2sft/backend/ops/store.py
+would reformat /home/seyed/code/book2sft/tools/sft_jsonl_to_review_pdf_audit.py
+would reformat /home/seyed/code/book2sft/tests/test_ops.py
+would reformat /home/seyed/code/book2sft/backend/main.py
+
+Oh no! 💥 💔 💥
+39 files would be reformatted, 2 files would be left unchanged.

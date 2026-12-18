@@ -1,0 +1,31 @@
+..................................F.s                                    [100%]
+=================================== FAILURES ===================================
+_______ WorkflowCase.test_service_request_cache_cancel_and_interruption ________
+
+self = <test_workflow.WorkflowCase testMethod=test_service_request_cache_cancel_and_interruption>
+
+    async def test_service_request_cache_cancel_and_interruption(self):
+        import importlib.util
+        from fastapi import HTTPException
+        path=Path(__file__).resolve().parents[2]/'Data-construction-pipeline/services/ops_control.py'
+        spec=importlib.util.spec_from_file_location('test_request_control',path)
+>       module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+
+tests/test_workflow.py:149:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+<frozen importlib._bootstrap_external>:1022: in exec_module
+    ???
+<frozen importlib._bootstrap_external>:1159: in get_code
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <_frozen_importlib_external.SourceFileLoader object at 0x7ddbd71d20f0>
+path = '/home/seyed/code/Data-construction-pipeline/services/ops_control.py'
+
+>   ???
+E   FileNotFoundError: [Errno 2] No such file or directory: '/home/seyed/code/Data-construction-pipeline/services/ops_control.py'
+
+<frozen importlib._bootstrap_external>:1217: FileNotFoundError
+=========================== short test summary info ============================
+FAILED tests/test_workflow.py::WorkflowCase::test_service_request_cache_cancel_and_interruption
+1 failed, 35 passed, 1 skipped in 4.16s
