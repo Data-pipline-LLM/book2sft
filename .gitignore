@@ -10,6 +10,8 @@ data/jobs/*
 *.ops-backup.jsonl
 __pycache__/
 .env.staging
+.env.staging.*
+!.env.staging.example
 .env.production
 
 # Runtime snapshots are not source code
