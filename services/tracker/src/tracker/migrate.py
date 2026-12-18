@@ -10,7 +10,8 @@ import asyncpg
 async def run():
     connection = await asyncpg.connect(os.environ["TRACKER_DATABASE_URL"])
     try:
-        await connection.execute(Path("/app/migrations/001_outbox.sql").read_text())
+        for path in sorted(Path("/app/migrations").glob("*.sql")):
+            await connection.execute(path.read_text())
     finally:
         await connection.close()
 
