@@ -1,5 +1,22 @@
 # Phase 0 report — gate open
 
+## Rabbit pipeline progress (2026-12-18)
+
+Commits `c55efd2`, `83fd8f7`, `801a3ec`, `06d2e1f`, `989573b`, and
+`73b8e93` added fenced OCR and Chunker result acceptance, independent
+Chunker and SFT queue workers, per-chunk SFT claims, and Tracker fan-in.
+`reports/migration/ocr-to-chunker-live.txt`,
+`reports/migration/chunker-to-sft-live.txt`,
+`reports/migration/sft-to-review-live.txt`, and
+`reports/migration/sft-two-chunk-live.txt` record disposable local stack
+probes. The last probe completed two SFT chunks before scheduling Review.
+`reports/migration/pytest-components.txt` records 55 passed and one
+infrastructure skip; local API golden still matches baseline.
+
+These probes use synthetic external HTTP fixtures. Review and Publish workers,
+book-level SFT selection, complete public downloads, shadow comparisons,
+cutover and retirement gates remain open. No production traffic moved.
+
 ## Incremental migration work (2026-12-18)
 
 Rabbit ownership slice: schema version 3 records each job's engine without

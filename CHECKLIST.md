@@ -26,6 +26,7 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 ## Phase 4 — shadow tracker
 
 - [ ] RabbitMQ relay, tracker tests, three full-book shadow comparisons without mismatch — pending.
+- [x] **done (local pipeline slice)** OCR → Chunker → two SFT chunks → Review task on disposable RabbitMQ/PostgreSQL/MinIO stack; `reports/migration/{ocr-to-chunker,chunker-to-sft,sft-to-review,sft-two-chunk}-live.txt`; commits `c55efd2`, `801a3ec`, `989573b`, `73b8e93`. Shadow comparison and Review execution remain unverified.
 
 ## Phase 5 — flagged cutover
 
