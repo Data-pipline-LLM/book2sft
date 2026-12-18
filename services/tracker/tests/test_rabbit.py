@@ -6,10 +6,27 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from tracker.rabbit import QUEUES, WORK_QUEUES, declare, publish
+from tracker.rabbit import QUEUES, WORK_QUEUES, connect, declare, publish
 
 
 class RabbitCase(unittest.TestCase):
+    def test_connection_requires_confirm_and_unroutable_detection(self):
+        options = []
+
+        class Connection:
+            async def channel(self, **kwargs):
+                options.append(kwargs)
+                return object()
+
+        fake = types.SimpleNamespace(
+            connect_robust=lambda url: asyncio.sleep(0, result=Connection())
+        )
+        with patch.dict(sys.modules, {"aio_pika": fake}):
+            asyncio.run(connect("amqp://test"))
+        self.assertEqual(
+            options, [{"publisher_confirms": True, "on_return_raises": True}]
+        )
+
     def test_quorum_topology_and_dead_letter_binding(self):
         declared = []
 

@@ -16,7 +16,9 @@ async def connect(url: str):
     import aio_pika
 
     connection = await aio_pika.connect_robust(url)
-    return connection, await connection.channel(publisher_confirms=True)
+    return connection, await connection.channel(
+        publisher_confirms=True, on_return_raises=True
+    )
 
 
 async def declare(channel):
