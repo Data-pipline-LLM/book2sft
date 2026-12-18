@@ -28,7 +28,8 @@ async def main():
     digest = hashlib.sha256(content).hexdigest()
     input_key = uuid.uuid4().hex + "/" + digest
     objects.put_object(Bucket=bucket, Key=input_key, Body=content)
-    jid = output_key = sft_artifact = None
+    jid = output_key = None
+    sft_artifacts = []
     sft = os.getenv("CHUNKER_PROBE_SFT") == "1"
     try:
         for name in ("q.commands", "q.chunker", "q.events", "q.sft", "q.review"):
@@ -102,8 +103,23 @@ async def main():
                     {"id": jid},
                 )
             ).scalar_one()
-        assert stage == "completed" and receipt == (2 if sft else 1)
+        expected_receipts = (
+            3 if sft and os.getenv("CHUNKER_PROBE_TWO") == "1" else 2 if sft else 1
+        )
+        assert stage == "completed" and receipt == expected_receipts
         assert chunk == ("completed" if sft else "pending")
+        if sft and os.getenv("CHUNKER_PROBE_TWO") == "1":
+            async with db.transaction() as conn:
+                counts = (
+                    await conn.execute(
+                        text(
+                            "SELECT count(*) AS total,count(*) FILTER (WHERE status='completed') AS done "
+                            "FROM ops_chunks WHERE job_id=:id"
+                        ),
+                        {"id": jid},
+                    )
+                ).one()
+            assert tuple(counts) == (2, 2)
         if os.getenv("CHUNKER_PROBE_CLAIM_SFT") == "1":
             pool = await asyncpg.create_pool(os.environ["TRACKER_DATABASE_URL"])
             try:
@@ -123,14 +139,18 @@ async def main():
                         {"id": jid},
                     )
                 ).scalar_one()
-                sft_artifact = (
-                    await conn.execute(
-                        text(
-                            "SELECT key FROM ops_artifacts WHERE job_id=:id AND key<>:key"
-                        ),
-                        {"id": jid, "key": output_key},
+                sft_artifacts = (
+                    (
+                        await conn.execute(
+                            text(
+                                "SELECT key FROM ops_artifacts WHERE job_id=:id AND key<>:key"
+                            ),
+                            {"id": jid, "key": output_key},
+                        )
                     )
-                ).scalar_one()
+                    .scalars()
+                    .all()
+                )
             assert sft_stage == "completed"
             print("Chunker -> Tracker -> SFT /run -> fan-in -> Review task: passed")
         else:
@@ -177,8 +197,8 @@ async def main():
         objects.delete_object(Bucket=bucket, Key=input_key)
         if output_key:
             objects.delete_object(Bucket=bucket, Key=output_key)
-        if sft_artifact:
-            objects.delete_object(Bucket=bucket, Key=sft_artifact)
+        for key in sft_artifacts:
+            objects.delete_object(Bucket=bucket, Key=key)
         await broker.close()
         await db.close()
 

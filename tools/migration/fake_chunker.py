@@ -1,6 +1,7 @@
 """Disposable OCR-only HTTP fixture for local queue integration tests."""
 
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -23,7 +24,10 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/v1/jobs/probe-ocr/download/ocr.json":
             self.reply(200, {"pages": [{"cells": [{"text": "probe"}]}]})
         elif self.path == "/v1/jobs/probe-chunker/download/chunks.jsonl":
-            self.reply_bytes(200, b'{"id":"probe-chunk-1","text":"probe"}\n')
+            data = b'{"id":"probe-chunk-1","text":"probe"}\n'
+            if os.getenv("FAKE_CHUNKER_TWO") == "1":
+                data += b'{"id":"probe-chunk-2","text":"probe two"}\n'
+            self.reply_bytes(200, data)
         else:
             self.send_error(404)
 
