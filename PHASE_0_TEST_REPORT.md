@@ -12,6 +12,19 @@ The failing test `WorkflowCase.test_service_request_cache_cancel_and_interruptio
 
 Phase 0 exit criteria are not met; no baseline tag or phase 1 move has been made.
 
+## Supplied checkout pinned and tested
+
+With user authorization, `external_codes/Data-construction-pipeline` was detached at `4b7f4101e8dbffd9b8f5710a2282c7b83024133c`. `tests/test_workflow.py` now reads the supplied checkout, with the original sibling layout as a fallback. `pytest.ini` limits root collection to this repository's `tests/`; external test suites have their own import setup. `external_codes/` is excluded from Git and Docker build contexts.
+
+| Command | Result | Evidence |
+| --- | --- | --- |
+| `python -m pytest -q tests/test_workflow.py` | 8 passed, 1 skipped | `reports/phase0/workflow-pinned-external.txt` |
+| `python -m pytest -q` | 36 passed, 1 skipped | `reports/phase0/pytest-pinned-external.txt` |
+| `python -m unittest discover -s tests -q` | 37 run, 1 skipped | `reports/phase0/unittest-pinned-external.txt` |
+| `python -m tools.golden.capture` | Golden matched | `reports/phase0/golden-pinned-external.txt` |
+
+The user explicitly accepted skipping the native infrastructure test for this step. That test remains marked skipped rather than passed. Phase 0 still lacks a true HTTP SSE reconnect capture, migration checksum parity coverage, a passing formatting gate, and a baseline tag. Its gate remains open.
+
 ## Isolated compatible-revision check
 
 The user supplied `external_codes/Data-construction-pipeline` at `1bce138dffda1788643ed4ec474fb8d04c9d5c4e`. Its local Git history contains `4b7f410`. An isolated `/tmp/book2sft-phase0-compatible/` copy used Book2SFT commit `f59607c` and an archive of that external commit; neither external checkout was modified.

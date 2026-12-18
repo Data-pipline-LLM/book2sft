@@ -144,7 +144,8 @@ class WorkflowCase(unittest.IsolatedAsyncioTestCase):
     async def test_service_request_cache_cancel_and_interruption(self):
         import importlib.util
         from fastapi import HTTPException
-        path=Path(__file__).resolve().parents[2]/'Data-construction-pipeline/services/ops_control.py'
+        path=Path(__file__).resolve().parents[1]/'external_codes/Data-construction-pipeline/services/ops_control.py'
+        if not path.exists(): path=Path(__file__).resolve().parents[2]/'Data-construction-pipeline/services/ops_control.py'
         spec=importlib.util.spec_from_file_location('test_request_control',path)
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         control=module.RequestControl(Path(self.temp.name)/'requests')

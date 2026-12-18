@@ -8,6 +8,8 @@ External history check: `services/ops_control.py` was added in `4b7f410`, reacha
 
 Isolated revision check: `reports/phase0/pytest-compatible-external.txt` records 36 passed, 1 skipped with external commit `4b7f410`; `reports/phase0/golden-compatible-external.txt` records an exact local golden match. This does not close the native infrastructure or formatting gates.
 
+User-authorized local pin: `external_codes/Data-construction-pipeline` is now at `4b7f4101e8dbffd9b8f5710a2282c7b83024133c`. `reports/phase0/pytest-pinned-external.txt` records 36 passed and 1 explicitly accepted infrastructure skip; `reports/phase0/golden-pinned-external.txt` matches. The phase gate remains open for other unmet Phase 0 checks, listed in `PHASE_0_TEST_REPORT.md`.
+
 ## Evidence and results
 
 | Check | Result | Evidence |

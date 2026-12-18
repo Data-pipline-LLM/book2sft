@@ -13,6 +13,7 @@ __pycache__/
 .env.staging.*
 !.env.staging.example
 .env.production
+external_codes/
 
 # Runtime snapshots are not source code
 data/monitoring/*.sqlite3*
