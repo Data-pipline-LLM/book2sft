@@ -2,6 +2,8 @@
 
 Date: 2026-12-18. Source baseline: `887bf2584c3c35c7f695fa8155466108162c2463`. Phase 0 commits: `a7c5cf5` (stop tracking env snapshots), `bb025b8` (golden and guard checks). No baseline tag exists. The phase gate remains open.
 
+Recheck at `cf4175bb55b602ecbe7656b694ced2b333d7f79f`: `reports/phase0/golden-recheck.txt` matched; `reports/phase0/pytest-recheck.txt` recorded 35 passed, 1 failed, 1 skipped; `reports/phase0/black-recheck.txt` recorded 39 files requiring formatting. The sibling `Data-construction-pipeline` checkout exists at `1bce138dffda1788643ed4ec474fb8d04c9d5c4e`, but its tree has no `services/ops_control.py`. No code or external contract was changed. Gate remains open; phase 1 is not started.
+
 ## Evidence and results
 
 | Check | Result | Evidence |

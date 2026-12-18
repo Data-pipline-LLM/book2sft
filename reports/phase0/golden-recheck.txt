@@ -1,0 +1,2 @@
+golden matched: /home/seyed/code/book2sft/tools/golden/baseline.json
+exit=0

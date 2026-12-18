@@ -5,10 +5,10 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 ## Phase 0 — baseline
 
 - [ ] **blocked** Complete repository and deployed inventory — source draft: `INVENTORY.md`, `reports/phase0/routes.txt`; deployed cron/systemd unknown; evidence commit `bb025b8` for route output.
-- [ ] **blocked** Existing full test suite green — `reports/phase0/pytest-base.txt`: 35 passed, 1 failed, 1 skipped; evidence commit `bb025b8`; missing sibling repository causes failure.
+- [ ] **blocked** Existing full test suite green — `reports/phase0/pytest-recheck.txt`: 35 passed, 1 failed, 1 skipped at `cf4175b`; sibling checkout lacks `services/ops_control.py`.
 - [x] **done (local ops baseline)** HTTP/SSE/download golden capture and baseline file — `reports/phase0/golden-verify.txt`, `tools/golden/baseline.json`; commit `bb025b8`. Live-stack replay remains unverified.
 - [ ] **unverified** Missing section 38 scenarios automated on current code — guard tests and mutations in `reports/phase0/mutation-results.txt`, commit `bb025b8`; real worker interruption and migration parity remain.
-- [ ] **blocked** Lint/format, schema dump, baseline tag — schema in `reports/phase0/schema.sql`, commit `bb025b8`; Black fails on existing files in `reports/phase0/black-check.txt`; no tag until gate green.
+- [ ] **blocked** Lint/format, schema dump, baseline tag — schema in `reports/phase0/schema.sql`, commit `bb025b8`; Black fails on existing files in `reports/phase0/black-recheck.txt` at `cf4175b`; no tag until gate green.
 
 ## Phase 1 — layout
 
