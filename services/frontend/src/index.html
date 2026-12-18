@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Book2SFT</title>
+  <link rel="stylesheet" href="/static/styles.css?v=live-pipeline-1" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header-inner">
+      <a class="brand" href="#upload" aria-label="Book2SFT"> <span class="brand-mark">B<span>2</span></span><span><strong>Book2SFT</strong><small>PIPELINE CONTROL CENTER</small></span></a>
+      <nav class="nav-tabs" aria-label="بخش‌های سامانه">
+        <button type="button" class="nav-tab active" data-view="upload">آپلود تکی</button>
+        <button type="button" class="nav-tab" data-view="monitor">مانیتورینگ <span class="nav-dot"></span></button>
+      </nav>
+      <span class="header-caption">DATA OPERATIONS <span class="header-live">●</span></span>
+    </div>
+  </header>
+  <main class="shell">
+    <div id="uploadView">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">BOOK2SFT · FULL PIPELINE</p>
+        <h1>تبدیل کتاب به دیتاست SFT</h1>
+        <p class="muted">PDF / OCR JSON → (OCR فقط برای PDF) → Semantic Chunker → SFT Generator → Book Selection → JSONL + Review PDF</p>
+      </div>
+      <span id="health" class="pill">در حال بررسی سرویس‌ها…</span>
+    </section>
+
+    <section class="card upload-card">
+      <form id="uploadForm">
+        <div class="input-mode-header"><div><strong>نوع ورودی کتاب</strong><p class="muted">از PDF خام یا JSON خروجی OCR استفاده کنید.</p></div>
+          <div class="segmented" role="group" aria-label="نوع فایل">
+            <button type="button" class="mode-button active" data-kind="pdf">PDF</button>
+            <button type="button" class="mode-button" data-kind="ocr_json">OCR JSON</button>
+          </div>
+        </div>
+        <label class="drop" for="pdfFile">
+          <strong><span id="inputHint">فایل PDF را انتخاب کنید</span></strong>
+          <span id="fileName">هنوز فایلی انتخاب نشده</span>
+          <input id="pdfFile" name="input_file" type="file" accept=".pdf,application/pdf" required />
+          <small class="muted" id="inputDescription">مسیر کامل OCR → Chunker → SFT اجرا می‌شود.</small>
+        </label>
+        <div class="form-grid">
+          <label><span>عنوان کتاب (اختیاری)</span><input id="bookTitle" type="text" placeholder="از نام فایل استفاده می‌شود" /></label>
+          <label><span>کتگوری (اختیاری)</span><input id="category" type="text" placeholder="مثلاً فلسفه" /></label>
+          <label><span>Domain سرویس SFT</span><input id="domain" type="text" placeholder="general" /></label>
+        </div>
+        <button id="submitBtn" type="submit">شروع کل Pipeline</button>
+      </form>
+    </section>
+
+    <section id="jobPanel" class="card hidden">
+      <div class="row between wrap">
+        <div>
+          <h2 id="jobTitle">Job</h2>
+          <p id="jobMessage" class="muted">—</p>
+        </div>
+        <span id="jobStatus" class="pill">queued</span>
+      </div>
+
+      <div class="progress-block">
+        <div class="row between"><span>پیشرفت کل Pipeline</span><strong id="overallPct">0%</strong></div>
+        <div class="bar"><div id="overallBar" class="bar-fill"></div></div>
+        <small class="muted">درصد کل، برآورد وزنی مراحل است؛ درصد داخل هر مرحله از work counter واقعی سرویس‌ها می‌آید.</small>
+      </div>
+
+      <div class="stats">
+        <div><span>مرحله فعلی</span><strong id="stageName">queued</strong></div>
+        <div><span>پیشرفت مرحله</span><strong id="stagePct">0%</strong></div>
+        <div><span>زمان کل</span><strong id="elapsed">0.0s</strong></div>
+        <div><span>ETA</span><strong id="eta">—</strong></div>
+      </div>
+
+      <h3>زمان هر مرحله</h3>
+      <div id="timings" class="timings"></div>
+
+      <section id="sftPanel" class="subcard hidden">
+        <div class="row between wrap">
+          <div>
+            <p class="eyebrow">DATA GENERATOR</p>
+            <h3>جزئیات SFT Generator</h3>
+          </div>
+          <strong id="sftChunks">0 / 0 chunks</strong>
+        </div>
+        <div class="mini-grid">
+          <div><span>Active chunks</span><strong id="sftActive">0</strong></div>
+          <div><span>Live targets</span><strong id="sftTargets">—</strong></div>
+          <div><span>Generated pairs</span><strong id="sftGenerated">0</strong></div>
+          <div><span>Quality pass</span><strong id="sftQuality">0</strong></div>
+          <div><span>Selected final</span><strong id="sftSelected">0</strong></div>
+          <div><span>Failed chunks</span><strong id="sftFailed">0</strong></div>
+        </div>
+        <div id="currentTargets" class="current-targets"></div>
+        <details open>
+          <summary>Timing زیرماژول‌های Data Generator</summary>
+          <div id="sftTimings" class="timings compact"></div>
+        </details>
+      </section>
+
+      <section id="resultSummary" class="subcard hidden">
+        <h3>خروجی نهایی</h3>
+        <div class="mini-grid">
+          <div><span>Chunks</span><strong id="resultChunks">0</strong></div>
+          <div><span>All evaluated pairs</span><strong id="resultAllPairs">0</strong></div>
+          <div><span>Selected SFT pairs</span><strong id="resultSelected">0</strong></div>
+        </div>
+        <div id="warnings" class="warning hidden"></div>
+      </section>
+
+      <div id="downloads" class="downloads hidden"></div>
+      <pre id="errorBox" class="error hidden"></pre>
+    </section>
+    </div>
+
+    <section id="monitorView" class="hidden monitoring-view" aria-label="مانیتورینگ کتاب‌ها">
+      <div class="monitor-title-row">
+        <div><p class="eyebrow monitor-eyebrow">OPERATIONS / BOOK2SFT</p>
+          <h1>مانیتورینگ پایپلاین</h1>
+          <p class="muted">همان مرکز کنترل Book2SFT — آمار پایدار، مدیریت کتاب‌ها، بررسی چانک‌ها و ردگیری SFT</p>
+        </div>
+        <div class="monitor-controls"><span id="monitorUpdated" class="muted monitor-freshness" aria-live="polite">—</span>
+          <button type="button" id="monitorRefresh" class="ghost-btn">↻ بروزرسانی</button></div>
+      </div>
+      <div id="monitorAlert" class="monitor-alert hidden" role="status"></div>
+      <div class="monitor-toolbar"><label>بازه تحلیل
+        <select id="monitorDays"><option value="1">۲۴ ساعت</option><option value="7" selected>۷ روز</option><option value="30">۳۰ روز</option><option value="90">۹۰ روز</option></select></label>
+        <label class="monitor-auto"><input type="checkbox" id="monitorAuto" checked> تازه‌سازی هر ۱۵ ثانیه</label>
+        <span class="muted mini-explain">نمودارها از Aggregateهای ثبت‌شده؛ بدون بارگذاری کل کتاب‌ها در حافظه</span></div>
+      <section class="overview-grid" aria-label="شاخص‌های کلیدی">
+        <article class="kpi"><span>کتاب‌ها</span><strong id="kpiBooks">—</strong><small>کل کتاب‌های ثبت‌شده</small></article>
+        <article class="kpi"><span>در صف / اجرا</span><strong id="kpiActive">—</strong><small id="kpiActiveSub">—</small></article>
+        <article class="kpi"><span>موفق / ناموفق</span><strong id="kpiSuccess">—</strong><small>اجراهای پایان‌یافته</small></article>
+        <article class="kpi"><span>Chunkها</span><strong id="kpiChunks">—</strong><small id="kpiChunksSub">—</small></article>
+        <article class="kpi"><span>خروجی SFT</span><strong id="kpiPairs">—</strong><small id="kpiPairsSub">—</small></article>
+        <article class="kpi"><span>زمان باقی‌مانده</span><strong id="kpiEta">—</strong><small>برآورد فقط برای چانک‌های شناخته‌شده</small></article>
+      </section>
+      <section class="dashboard-card live-pipeline-card" aria-label="مانیتورینگ زنده پایپلاین">
+        <div class="section-heading"><div><span class="small-label">LIVE PIPELINE · هر ۵ ثانیه</span><h2>کتاب‌ها الان کجا هستند؟</h2></div><small id="livePipelineUpdated">در انتظار داده…</small></div>
+        <div class="live-stage-grid" id="liveStageCounters" aria-live="polite"></div>
+        <p class="muted mini-explain">عدد هر مرحله، تعداد Jobهایی است که همین الان آن Stage را اجرا می‌کنند؛ «بین مراحل» یعنی Job در حال اجراست اما Stage فعالی ثبت نشده.</p>
+        <div class="section-heading live-section-heading"><div><span class="small-label">LIVE BOOKS</span><h3>وضعیت آخرین کتاب‌ها</h3></div><small>برای مشاهده جزئیات روی کتاب کلیک کن · حداکثر ۵۰ کتاب اخیر</small></div>
+        <div class="live-book-table-wrap"><table class="live-book-table"><thead><tr><th>کتاب / ورودی</th><th>وضعیت</th><th>مرحله فعلی</th><th>پیشرفت</th><th>SFT Chunk</th><th>تلاش Chunk</th><th>آخرین ثبت</th></tr></thead><tbody id="liveBookRows"><tr><td colspan="7">در انتظار اطلاعات زنده…</td></tr></tbody></table></div>
+        <small class="muted" id="liveBooksNote">تلاش Chunk معادل تعداد Call واقعی به vLLM نیست؛ شمارنده تفکیکی LLM هر کتاب هنوز ثبت نمی‌شود.</small>
+      </section>
+      <section class="dashboard-card live-llm-card" aria-label="درخواست‌های زنده LLM">
+        <div class="section-heading"><div><span class="small-label">LLM GATEWAY · ظرفیت مشترک</span><h2>مدل الان چند درخواست گرفته؟</h2></div><small id="liveLLMUpdated">در انتظار داده…</small></div>
+        <div id="liveLLMNumbers" class="live-llm-numbers" aria-live="polite"></div>
+        <div class="live-llm-meter"><div id="liveLLMMeterFill"></div></div>
+        <div id="liveLLMClients" class="live-clients"></div>
+        <p class="muted mini-explain">Active درخواست‌های در حال عبور از Gateway است؛ الزاماً برابر با Running Sequence داخل vLLM نیست. شمارنده‌های موفق/ناموفق با Restart شدن Gateway صفر می‌شوند.</p>
+      </section>
+      <section class="monitor-analytics-grid" aria-label="نمودارهای تحلیلی">
+        <article class="dashboard-card graph-large"><div class="section-heading"><div><span class="small-label">THROUGHPUT</span><h3>تولید و پذیرش کیفیت SFT</h3></div><small>جفت در هر بازه · Quality Pass ≠ انتخاب نهایی کتاب</small></div><div id="pairsChart" class="chart-holder" aria-live="polite"></div></article>
+        <article class="dashboard-card graph-small"><div class="section-heading"><div><span class="small-label">LIVE STATUS</span><h3>وضعیت Jobها</h3></div></div><div id="statusChart" class="chart-holder"></div></article>
+        <article class="dashboard-card graph-large"><div class="section-heading"><div><span class="small-label">COMPLETIONS</span><h3>کتاب‌های تکمیل‌شده و شکست‌خورده</h3></div><small>بازه زمانی به UTC</small></div><div id="bookChart" class="chart-holder"></div></article>
+        <article class="dashboard-card graph-small"><div class="section-heading"><div><span class="small-label">REJECTION</span><h3>دلایل رد داده</h3></div></div><div id="rejectChart" class="chart-holder"></div></article>
+        <article class="dashboard-card graph-large"><div class="section-heading"><div><span class="small-label">RELIABILITY</span><h3>خطا و Retry در طول زمان</h3></div><small>تعداد تلاش‌های ثبت‌شده در SFT</small></div><div id="retryChart" class="chart-holder"></div></article>
+        <article class="dashboard-card graph-small"><div class="section-heading"><div><span class="small-label">LATENCY</span><h3>زمان هر تلاش SFT</h3></div><small>میانگین هر بازه؛ نه زمان اجرای کل کتاب</small></div><div id="durationChart" class="chart-holder"></div></article>
+        <article class="dashboard-card graph-wide"><div class="section-heading"><div><span class="small-label">CONTENT QUALITY</span><h3>روند میانگین Quality Score ثبت‌شده</h3></div><small>فقط تلاش‌هایی که واقعاً امتیاز ثبت کرده‌اند؛ بدون تخمین یا داده ساختگی</small></div><div id="qualityChart" class="chart-holder"></div></article>
+      </section>
+      <section class="dashboard-card health-card"><div class="section-heading"><div><span class="small-label">SERVICE HEALTH</span><h3>سلامت سرویس‌ها و ظرفیت</h3></div><button type="button" class="ghost-btn" id="serviceRefresh">بررسی مجدد</button></div><div id="serviceHealth" class="service-health-grid"></div><div id="workerHealth" class="service-health-grid"></div><p class="muted mini-explain" id="observabilityStatus">Langfuse: —</p></section>
+      <section class="dashboard-card history-card"><div class="section-heading"><div><span class="small-label">JOB EXPLORER</span><h2>کتاب‌ها و Jobها</h2></div><small>صفحه‌بندی و فیلتر روی سرور؛ قابل استفاده برای تاریخچه بسیار بزرگ</small></div>
+        <div class="history-filters">
+          <input id="historySearch" type="search" maxlength="120" placeholder="شناسه Job، شناسه کتاب یا عنوان…" aria-label="جستجوی Job">
+          <select id="historyStatus" aria-label="وضعیت"><option value="">همه وضعیت‌ها</option><option value="queued">در صف</option><option value="running">در حال اجرا</option><option value="paused">مکث</option><option value="pause_requested">در حال توقف</option><option value="resume_requested">در حال ادامه</option><option value="cancel_requested">در حال لغو</option><option value="completed">موفق</option><option value="failed">ناموفق</option><option value="cancelled">لغوشده</option><option value="archived">آرشیو</option></select>
+          <select id="historyPageSize"><option value="25">۲۵ در صفحه</option><option value="50">۵۰ در صفحه</option><option value="100">۱۰۰ در صفحه</option></select>
+          <button type="button" class="ghost-btn" id="historyReload">اعمال فیلتر</button>
+        </div>
+        <div class="history-table-wrap"><table class="history-table"><thead><tr><th>انتخاب</th><th>کتاب / Job</th><th>وضعیت</th><th>آخرین بروزرسانی</th><th>تلاش</th><th>شناسه</th><th>عملیات</th></tr></thead><tbody id="historyRows"><tr><td colspan="7" class="empty-state">هنوز داده‌ای دریافت نشده است.</td></tr></tbody></table></div>
+        <div class="history-footer"><div class="bulk-controls"><select id="bulkAction"><option value="pause">مکث انتخاب‌شده‌ها</option><option value="resume">ادامه انتخاب‌شده‌ها</option><option value="cancel">لغو انتخاب‌شده‌ها</option><option value="retry">تلاش مجدد انتخاب‌شده‌ها</option><option value="archive">آرشیو انتخاب‌شده‌ها</option></select><button id="bulkApply" type="button" class="ghost-btn">اعمال گروهی</button><small id="selectedCount" class="muted">۰ انتخاب</small></div>
+          <div class="pagination"><button id="historyPrev" type="button" class="ghost-btn">قبلی</button><span id="historyPage">صفحه ۱</span><button id="historyNext" type="button" class="ghost-btn">بعدی</button></div></div>
+      </section>
+      <section class="dashboard-card retention-card"><div class="section-heading"><div><span class="small-label">DATA LIFECYCLE</span><h3>مدت نگهداری داده‌ها</h3></div><span class="pill">حذف خودکار پیش‌فرض غیرفعال</span></div>
+        <p class="muted">تنظیمات این بخش فقط به داده‌های واجد شرایط اعمال می‌شود. حذف داده‌های موردنیاز Job فعال یا قابل Resume مجاز نیست. هماهنگی پاک‌سازی با Cache پایین‌دستی و Langfuse هنوز باید روی سرور آزموده شود.</p>
+        <div id="retentionRows" class="retention-grid"></div>
+        <div class="retention-actions"><button type="button" class="ghost-btn" id="retentionPreview">پیش‌نمایش حذف (بدون حذف)</button><button type="button" class="ghost-btn" id="retentionDryRun">اجرای آزمایشی Dry-run</button><span class="muted" id="retentionStatus">—</span></div>
+      </section>
+    </section>
+  </main>
+  <div id="jobDrawer" class="drawer-overlay hidden" role="dialog" aria-modal="true" aria-label="جزئیات Job">
+    <div id="drawerBackdrop" class="drawer-backdrop"></div>
+    <aside class="job-drawer"><div class="drawer-head"><div><p class="small-label">BOOK / JOB INSPECTOR</p><h2 id="drawerTitle">—</h2><span id="drawerId" class="mono muted"></span></div><button type="button" id="drawerClose" class="close-drawer" aria-label="بستن">×</button></div>
+    <div class="drawer-body" id="drawerBody"></div></aside>
+  </div>
+  <script src="/static/app.js"></script>
+  <script src="/static/monitoring.js?v=live-pipeline-1"></script>
+</body>
+</html>
