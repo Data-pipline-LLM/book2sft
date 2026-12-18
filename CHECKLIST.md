@@ -8,7 +8,7 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 - [x] **done (infrastructure skip explicitly accepted)** Existing local suite — `reports/phase0/pytest-pinned-external.txt`: 36 passed, 1 skipped; `reports/phase0/unittest-pinned-external.txt`: 37 run, 1 skipped; evidence commit `f1f8e13`; external pin `4b7f410`. Native case remains unverified.
 - [x] **done (local ops baseline)** HTTP/SSE/download golden capture and baseline file — `reports/phase0/golden-verify.txt`, `tools/golden/baseline.json`; commit `bb025b8`. Live-stack replay remains unverified.
 - [ ] **unverified** Missing section 38 scenarios automated on current code — guard tests and mutations in `reports/phase0/mutation-results.txt`, commit `bb025b8`; real worker interruption and migration parity remain.
-- [ ] **blocked** Lint/format, schema dump, baseline tag — schema in `reports/phase0/schema.sql`, commit `bb025b8`; Black fails on existing files in `reports/phase0/black-recheck.txt` at `cf4175b`; no tag until gate green.
+- [x] **done (local baseline)** Black check, schema dump, baseline tag — `reports/migration/black-check.txt`, `reports/migration/pytest-after-black.txt`, `reports/migration/golden-after-black.txt`; format commit `d9e12a0`; `baseline-pre-refactor` points to `887bf258`.
 
 ## Phase 1 — layout
 
@@ -21,6 +21,7 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 ## Phase 3 — container and environment
 
 - [ ] Service Dockerfiles, Compose, scoped env, successful stack golden comparison — pending.
+- [x] **done (infra only)** Isolated PostgreSQL/RabbitMQ/MinIO Compose started and probed — `reports/migration/{rabbit,minio,postgres}-live.txt`; commit `2da5243` for initial probes. Application images remain pending.
 
 ## Phase 4 — shadow tracker
 

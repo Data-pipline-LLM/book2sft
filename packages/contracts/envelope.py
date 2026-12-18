@@ -19,20 +19,34 @@ class Envelope:
 
     def __post_init__(self):
         if self.schema_version != 1 or self.attempt < 1 or self.epoch < 0:
-            raise ValueError('unsupported message version or invalid attempt/epoch')
-        if not all((self.event_id, self.event_type, self.job_id, self.book_id, self.idempotency_key)):
-            raise ValueError('missing message identity')
+            raise ValueError("unsupported message version or invalid attempt/epoch")
+        if not all(
+            (
+                self.event_id,
+                self.event_type,
+                self.job_id,
+                self.book_id,
+                self.idempotency_key,
+            )
+        ):
+            raise ValueError("missing message identity")
         if not isinstance(self.payload, dict):
-            raise ValueError('payload must be an object')
+            raise ValueError("payload must be an object")
 
     @classmethod
     def from_json(cls, data: bytes):
         value = json.loads(data)
         if not isinstance(value, dict):
-            raise ValueError('message must be an object')
+            raise ValueError("message must be an object")
         return cls(**value)
 
     def to_json(self) -> bytes:
         from dataclasses import asdict
-        return json.dumps(asdict(self), ensure_ascii=False, sort_keys=True,
-                          separators=(',', ':'), allow_nan=False).encode()
+
+        return json.dumps(
+            asdict(self),
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode()

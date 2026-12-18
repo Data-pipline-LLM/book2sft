@@ -2,6 +2,19 @@
 
 ## Incremental migration work (2026-12-18)
 
+Later local recheck: `d9e12a0` formatted the existing Python tree with Black;
+`reports/migration/pytest-after-black.txt` has 46 passed, 1 infrastructure
+skip, `reports/migration/golden-after-black.txt` matches baseline, and
+`reports/migration/black-check.txt` is green. The `baseline-pre-refactor` tag
+points to `887bf2584c3c35c7f695fa8155466108162c2463`.
+
+Disposable Compose stack `book2sft-migration-test` started with loopback-only
+ports. `reports/migration/rabbit-live.txt` records quorum declaration,
+confirmed publish/receive/ack and the 30-second TTL retry route; MinIO
+checksum and PostgreSQL migration checks passed in their respective
+`reports/migration/*-live.txt` files. These checks do not prove the new
+application services run end to end.
+
 The user authorized using the supplied Chunker `ocr-only` endpoint for the
 separate OCR worker. Commits `d2653df`, `6f23ac7`, `61cad0e`, `f0794e9`,
 `308d7bf`, `9d4a777`, `b2f38c1`, and `c24a6df` add a versioned message
