@@ -1,5 +1,23 @@
 # Phase 0 report — gate open
 
+## Incremental migration work (2026-12-18)
+
+The user authorized using the supplied Chunker `ocr-only` endpoint for the
+separate OCR worker. Commits `d2653df`, `6f23ac7`, `61cad0e`, `f0794e9`,
+`308d7bf`, `9d4a777`, `b2f38c1`, and `c24a6df` add a versioned message
+envelope, external HTTP contracts, separate HTTP adapters for OCR/Chunker/SFT,
+pure Tracker decisions, RabbitMQ quorum queue topology, and an infra Compose
+definition. `python -m pytest -q services/ocr-worker/tests
+services/chunker-worker/tests services/sft-worker/tests services/tracker/tests
+tests` reported 46 passed, 1 skipped. `docker compose -f
+deploy/compose.infra.yml config --quiet` passed with temporary local test
+environment values.
+
+These are incremental components, not a working RabbitMQ pipeline. Queue
+consumers, transactional claims/outboxes, persistence integration, service
+images, shadow comparisons and end-to-end stack tests remain open. No cutover
+occurred; existing endpoints and Temporal path remain active.
+
 Date: 2026-12-18. Source baseline: `887bf2584c3c35c7f695fa8155466108162c2463`. Phase 0 commits: `a7c5cf5` (stop tracking env snapshots), `bb025b8` (golden and guard checks). No baseline tag exists. The phase gate remains open.
 
 Recheck at `cf4175bb55b602ecbe7656b694ced2b333d7f79f`: `reports/phase0/golden-recheck.txt` matched; `reports/phase0/pytest-recheck.txt` recorded 35 passed, 1 failed, 1 skipped; `reports/phase0/black-recheck.txt` recorded 39 files requiring formatting. The sibling `Data-construction-pipeline` checkout exists at `1bce138dffda1788643ed4ec474fb8d04c9d5c4e`, but its tree has no `services/ops_control.py`. No code or external contract was changed. Gate remains open; phase 1 is not started.
