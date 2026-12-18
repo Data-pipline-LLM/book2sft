@@ -6,6 +6,8 @@ Recheck at `cf4175bb55b602ecbe7656b694ced2b333d7f79f`: `reports/phase0/golden-re
 
 External history check: `services/ops_control.py` was added in `4b7f410`, reachable from `origin/feature/pipeline-edits`. The current checkout was left untouched. Phase 0 test details are in `PHASE_0_TEST_REPORT.md`.
 
+Isolated revision check: `reports/phase0/pytest-compatible-external.txt` records 36 passed, 1 skipped with external commit `4b7f410`; `reports/phase0/golden-compatible-external.txt` records an exact local golden match. This does not close the native infrastructure or formatting gates.
+
 ## Evidence and results
 
 | Check | Result | Evidence |

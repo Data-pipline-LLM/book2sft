@@ -1,0 +1,2 @@
+golden matched: /tmp/book2sft-phase0-compatible/book2sft/tools/golden/baseline.json
+exit=0
