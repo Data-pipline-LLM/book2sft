@@ -1,0 +1,142 @@
+"""Disposable live Chunker result and SFT fan-out probe."""
+
+import asyncio
+import hashlib
+import os
+import uuid
+
+import aio_pika
+import boto3
+from sqlalchemy import text
+
+from backend.ops.db import Database
+from backend.ops.store import Store
+from packages.contracts import Envelope
+from tracker.rabbit import connect
+
+
+async def main():
+    if os.getenv("CHUNKER_PROBE_DISPOSABLE") != "1":
+        raise RuntimeError("probe purges test queues; set CHUNKER_PROBE_DISPOSABLE=1")
+    db = Database(os.environ["OPS_DATABASE_URL"])
+    broker, channel = await connect(os.environ["RABBITMQ_URL"])
+    objects = boto3.client("s3", endpoint_url=os.environ["OPS_S3_ENDPOINT"])
+    bucket = "book2sft-ocr-probe"
+    content = b'{"pages":[{"cells":[{"text":"probe"}]}]}'
+    digest = hashlib.sha256(content).hexdigest()
+    input_key = uuid.uuid4().hex + "/" + digest
+    objects.put_object(Bucket=bucket, Key=input_key, Body=content)
+    jid = output_key = None
+    try:
+        for name in ("q.commands", "q.chunker", "q.events", "q.sft"):
+            await (await channel.get_queue(name)).purge()
+        jid = await Store(db).create(
+            "Chunker queue probe",
+            {
+                "input_type": "ocr_json",
+                "filename": "ocr.json",
+                "input_object": {
+                    "key": input_key,
+                    "sha256": digest,
+                    "size": len(content),
+                },
+            },
+            "probe",
+            "operator",
+            "probe-" + uuid.uuid4().hex,
+        )
+        queue = await channel.get_queue("q.sft")
+        for _ in range(300):
+            try:
+                message = await queue.get()
+                break
+            except aio_pika.exceptions.QueueEmpty:
+                await asyncio.sleep(0.1)
+        else:
+            raise AssertionError("Chunker did not fan out SFT within 30 seconds")
+        task = Envelope.from_json(message.body)
+        await message.ack()
+        assert (task.event_type, task.job_id, task.chunk_id) == (
+            "sft.requested",
+            jid,
+            "probe-chunk-1",
+        )
+        assert task.payload["chunk"]["text"] == "probe"
+        async with db.transaction() as conn:
+            stage = (
+                await conn.execute(
+                    text(
+                        "SELECT status FROM ops_stages WHERE job_id=:id AND name='chunker'"
+                    ),
+                    {"id": jid},
+                )
+            ).scalar_one()
+            chunk = (
+                await conn.execute(
+                    text(
+                        "SELECT status FROM ops_chunks WHERE job_id=:id AND id='probe-chunk-1'"
+                    ),
+                    {"id": jid},
+                )
+            ).scalar_one()
+            artifact = (
+                await conn.execute(
+                    text("SELECT key FROM ops_artifacts WHERE job_id=:id"), {"id": jid}
+                )
+            ).scalar_one()
+            receipt = (
+                await conn.execute(
+                    text("SELECT outcome FROM tracker_event_receipts WHERE job_id=:id"),
+                    {"id": jid},
+                )
+            ).scalar_one()
+        assert (stage, chunk, receipt) == ("completed", "pending", "accepted")
+        output_key = artifact
+        print("Chunker queue -> HTTP -> checksum -> Tracker -> SFT fan-out: passed")
+    finally:
+        if jid:
+            async with db.transaction() as conn:
+                bid = (
+                    await conn.execute(
+                        text("SELECT book_id FROM ops_jobs WHERE id=:id"), {"id": jid}
+                    )
+                ).scalar_one()
+                rows = (
+                    await conn.execute(text("SELECT id,body FROM tracker_outbox"))
+                ).all()
+                for row in rows:
+                    if Envelope.from_json(row.body).job_id == jid:
+                        await conn.execute(
+                            text("DELETE FROM tracker_outbox WHERE id=:id"),
+                            {"id": row.id},
+                        )
+                for table in (
+                    "tracker_event_receipts",
+                    "ops_artifacts",
+                    "ops_chunks",
+                    "ops_stages",
+                    "ops_events",
+                    "ops_commands",
+                    "ops_job_owners",
+                ):
+                    await conn.execute(
+                        text(f"DELETE FROM {table} WHERE job_id=:id"), {"id": jid}
+                    )
+                await conn.execute(
+                    text("DELETE FROM ops_jobs WHERE id=:id"), {"id": jid}
+                )
+                await conn.execute(
+                    text("DELETE FROM ops_books WHERE id=:id"), {"id": bid}
+                )
+                await conn.execute(
+                    text("DELETE FROM ops_audit WHERE target=:id"), {"id": jid}
+                )
+        objects.delete_object(Bucket=bucket, Key=input_key)
+        if output_key:
+            objects.delete_object(Bucket=bucket, Key=output_key)
+        await broker.close()
+        await db.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

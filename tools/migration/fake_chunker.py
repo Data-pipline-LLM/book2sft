@@ -8,25 +8,29 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length)
+        ocr = self.headers.get("X-Chunker-Mode") == "ocr-only"
         if (
             self.path != "/v1/jobs"
-            or self.headers.get("X-Chunker-Mode") != "ocr-only"
-            or b'name="pdf_file"' not in body
+            or (b'name="pdf_file"' if ocr else b'name="ocr_file"') not in body
         ):
             self.send_error(400)
             return
-        self.reply(202, {"job_id": "probe-child"})
+        self.reply(202, {"job_id": "probe-ocr" if ocr else "probe-chunker"})
 
     def do_GET(self):
-        if self.path == "/v1/jobs/probe-child":
+        if self.path in {"/v1/jobs/probe-ocr", "/v1/jobs/probe-chunker"}:
             self.reply(200, {"status": "completed"})
-        elif self.path == "/v1/jobs/probe-child/download/ocr.json":
+        elif self.path == "/v1/jobs/probe-ocr/download/ocr.json":
             self.reply(200, {"pages": [{"cells": [{"text": "probe"}]}]})
+        elif self.path == "/v1/jobs/probe-chunker/download/chunks.jsonl":
+            self.reply_bytes(200, b'{"id":"probe-chunk-1","text":"probe"}\n')
         else:
             self.send_error(404)
 
     def reply(self, status, value):
-        data = json.dumps(value).encode()
+        self.reply_bytes(status, json.dumps(value).encode())
+
+    def reply_bytes(self, status, data):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
