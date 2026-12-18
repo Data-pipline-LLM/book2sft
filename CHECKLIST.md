@@ -30,6 +30,7 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 ## Phase 5 — flagged cutover
 
 - [ ] One owner per job, queue workers, ten successful books, section 38 and load checks — pending.
+- [x] **done (ownership slice)** `OPS_ENGINE` is stored per job in the create transaction; Temporal outbox ignores Rabbit jobs; `reports/migration/owner-migration-live.txt`, `reports/migration/command-live.txt`, commit `4ee3bc7` and `25f6d4a`.
 
 ## Phase 6 — Temporal retirement
 

@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from tracker.rabbit import QUEUES, WORK_QUEUES, connect, declare, publish
+from tracker.rabbit import QUEUES, RETRY_QUEUES, connect, declare, publish
 
 
 class RabbitCase(unittest.TestCase):
@@ -66,7 +66,7 @@ class RabbitCase(unittest.TestCase):
                 declared,
             )
             self.assertIn(("bind", name), declared)
-        for name in WORK_QUEUES:
+        for name in RETRY_QUEUES:
             self.assertIn(
                 (
                     name + ".retry",

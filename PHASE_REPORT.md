@@ -2,6 +2,17 @@
 
 ## Incremental migration work (2026-12-18)
 
+Rabbit ownership slice: schema version 3 records each job's engine without
+changing public job rows. `reports/migration/owner-migration-live.txt` proves
+historical rows backfill to Temporal; `reports/migration/command-live.txt`
+proves a Rabbit-owned create writes a command outbox row atomically and the
+Tracker container relays it. `reports/migration/tracker-command-live.txt`
+proves the Tracker consumer schedules the first OCR task. The local cancel
+probe in `reports/migration/cancel-live.txt` proves an active stage delays
+final cancellation and a delayed create does not schedule OCR afterward.
+These are local synthetic inputs; OCR workers and full-book publishing remain
+open.
+
 Later local recheck: `d9e12a0` formatted the existing Python tree with Black;
 `reports/migration/pytest-after-black.txt` has 46 passed, 1 infrastructure
 skip, `reports/migration/golden-after-black.txt` matches baseline, and

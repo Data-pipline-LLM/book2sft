@@ -1,0 +1,1 @@
+Rabbit command admission, dedup and first OCR task: passed

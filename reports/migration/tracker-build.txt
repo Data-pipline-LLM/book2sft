@@ -1,11 +1,11 @@
 #0 building with "default" instance using docker driver
 
 #1 [internal] load build definition from Dockerfile
-#1 transferring dockerfile: 529B done
+#1 transferring dockerfile: 559B done
 #1 DONE 0.0s
 
 #2 [internal] load metadata for docker.io/library/python:3.11-slim
-#2 DONE 0.2s
+#2 DONE 0.0s
 
 #3 [internal] load .dockerignore
 #3 transferring context: 253B done
@@ -13,75 +13,39 @@
 
 #4 [build 1/2] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 #4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
-#4 CACHED
+#4 DONE 0.0s
 
 #5 [internal] load build context
-#5 transferring context: 1.00kB done
+#5 transferring context: 1.51kB done
 #5 DONE 0.0s
 
-#6 [build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     aio-pika==9.6.2 asyncpg==0.31.0
-#6 4.926 Collecting aio-pika==9.6.2
-#6 25.79   Downloading aio_pika-9.6.2-py3-none-any.whl.metadata (15 kB)
-#6 42.15 Collecting asyncpg==0.31.0
-#6 42.35   Downloading asyncpg-0.31.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (4.4 kB)
-#6 51.72 Collecting aiormq<7,>=6.8 (from aio-pika==9.6.2)
-#6 51.91   Downloading aiormq-6.9.4-py3-none-any.whl.metadata (19 kB)
-#6 121.0 Collecting yarl (from aio-pika==9.6.2)
-#6 121.3   Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (111 kB)
-#6 138.5      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 111.6/111.6 kB 6.2 kB/s eta 0:00:00
-#6 138.7 Collecting pamqp==3.3.0 (from aiormq<7,>=6.8->aio-pika==9.6.2)
-#6 139.0   Downloading pamqp-3.3.0-py2.py3-none-any.whl.metadata (4.7 kB)
-#6 139.8 Collecting idna>=2.0 (from yarl->aio-pika==9.6.2)
-#6 140.0   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
-#6 143.3 Collecting multidict>=4.0 (from yarl->aio-pika==9.6.2)
-#6 143.6   Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (6.1 kB)
-#6 144.4 Collecting propcache>=0.2.1 (from yarl->aio-pika==9.6.2)
-#6 145.0   Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (25 kB)
-#6 149.3 Downloading aio_pika-9.6.2-py3-none-any.whl (56 kB)
-#6 157.3    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 56.3/56.3 kB 9.1 kB/s eta 0:00:00
-#6 157.6 Downloading asyncpg-0.31.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (3.0 MB)
-#6 264.8    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.0/3.0 MB 91.9 kB/s eta 0:00:00
-#6 265.0 Downloading aiormq-6.9.4-py3-none-any.whl (32 kB)
-#6 265.1 Downloading pamqp-3.3.0-py2.py3-none-any.whl (33 kB)
-#6 265.3 Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (117 kB)
-#6 265.4    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 117.7/117.7 kB 1.7 MB/s eta 0:00:00
-#6 265.6 Downloading idna-3.22-py3-none-any.whl (70 kB)
-#6 265.6    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 71.4 MB/s eta 0:00:00
-#6 265.8 Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (542 kB)
-#6 266.3    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 542.2/542.2 kB 1.4 MB/s eta 0:00:00
-#6 266.4 Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (235 kB)
-#6 266.5    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.4/235.4 kB 2.7 MB/s eta 0:00:00
-#6 266.6 Installing collected packages: propcache, pamqp, multidict, idna, asyncpg, yarl, aiormq, aio-pika
-#6 266.7 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
-#6 266.7 Successfully installed aio-pika-9.6.2 aiormq-6.9.4 asyncpg-0.31.0 idna-3.22 multidict-7.3.0 pamqp-3.3.0 propcache-0.5.4 yarl-1.25.1
-#6 267.4 
-#6 267.4 [notice] A new release of pip is available: 24.0 -> 26.3.1
-#6 267.4 [notice] To update, run: pip install --upgrade pip
-#6 DONE 267.5s
+#6 [stage-1 4/7] COPY services/tracker/src/ /app/
+#6 CACHED
 
-#7 [stage-1 2/6] COPY --from=build /install /usr/local
-#7 DONE 0.0s
+#7 [stage-1 6/7] COPY services/tracker/migrations/ /app/migrations/
+#7 CACHED
 
-#8 [stage-1 3/6] WORKDIR /app
-#8 DONE 0.0s
+#8 [stage-1 2/7] COPY --from=build /install /usr/local
+#8 CACHED
 
-#9 [stage-1 4/6] COPY services/tracker/src/ /app/
-#9 DONE 0.0s
+#9 [stage-1 5/7] COPY packages/ /app/packages/
+#9 CACHED
 
-#10 [stage-1 5/6] COPY services/tracker/migrations/ /app/migrations/
-#10 DONE 0.0s
+#10 [stage-1 3/7] WORKDIR /app
+#10 CACHED
 
-#11 [stage-1 6/6] RUN useradd --uid 10001 --create-home tracker
-#11 DONE 0.1s
+#11 [build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     aio-pika==9.6.2 asyncpg==0.31.0
+#11 CACHED
 
-#12 exporting to image
-#12 exporting layers
-#12 exporting layers 0.6s done
-#12 exporting manifest sha256:722b217e6c6546562418f9a5c190d19b2b3744cd4a495be093a249251e396b52
-#12 exporting manifest sha256:722b217e6c6546562418f9a5c190d19b2b3744cd4a495be093a249251e396b52 done
-#12 exporting config sha256:86ca96f1deaad91a22a98f79ca7b5fb4dc0e4a635a433ce9161eabcacbe9c328 done
-#12 exporting attestation manifest sha256:65c47ebe4ee292a3f88ef68efe012807dc4574b2b786f717393e369169277a71 0.0s done
-#12 exporting manifest list sha256:cfae2a7d3f0c0125b3fc68bb25a1ad69cf7c5e33ff9c6c419ce40cdeae6ea704 done
-#12 naming to docker.io/library/book2sft-tracker:migration-test done
-#12 unpacking to docker.io/library/book2sft-tracker:migration-test 0.1s done
-#12 DONE 0.8s
+#12 [stage-1 7/7] RUN useradd --uid 10001 --create-home tracker
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers done
+#13 exporting manifest sha256:1d6e2b5ae12f29bab15751c22aec141499bee56de2325b37f44531091873e9be done
+#13 exporting config sha256:6d83328a75a344e6fbda1a079d33618a69e69c3493befc1271c86ea7ad63990d done
+#13 exporting attestation manifest sha256:21aa7d2afcba3fdede160bc6770587935e076d5f3fda49c0695d81dbd2ceeb63 0.0s done
+#13 exporting manifest list sha256:fbbed3c991ce81f3ac2a5113f2ddf90999f5c0d59b2af5a11d9efd61c7787e12 done
+#13 naming to docker.io/library/book2sft-tracker:migration-test done
+#13 unpacking to docker.io/library/book2sft-tracker:migration-test done
+#13 DONE 0.1s

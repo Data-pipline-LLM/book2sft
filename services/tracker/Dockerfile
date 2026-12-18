@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY --from=build /install /usr/local
 WORKDIR /app
 COPY services/tracker/src/ /app/
+COPY packages/ /app/packages/
 COPY services/tracker/migrations/ /app/migrations/
 RUN useradd --uid 10001 --create-home tracker
 USER tracker

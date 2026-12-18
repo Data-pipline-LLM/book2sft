@@ -10,6 +10,7 @@ QUEUES = (
     "q.commands",
 )
 WORK_QUEUES = ("q.ocr", "q.chunker", "q.sft", "q.review", "q.publish")
+RETRY_QUEUES = WORK_QUEUES + ("q.commands", "q.events")
 
 
 async def connect(url: str):
@@ -40,7 +41,7 @@ async def declare(channel):
             name + ".dlq", durable=True, arguments={"x-queue-type": "quorum"}
         )
         await dlq.bind(dead, routing_key=name)
-        if name in WORK_QUEUES:
+        if name in RETRY_QUEUES:
             await channel.declare_queue(
                 name + ".retry",
                 durable=True,
@@ -53,16 +54,17 @@ async def declare(channel):
             )
 
 
-async def publish(channel, queue: str, message: bytes):
+async def publish(channel, queue: str, message: bytes, headers: dict | None = None):
     import aio_pika
 
-    if queue not in QUEUES and queue not in {name + ".retry" for name in WORK_QUEUES}:
+    if queue not in QUEUES and queue not in {name + ".retry" for name in RETRY_QUEUES}:
         raise ValueError("unknown queue")
     result = await channel.default_exchange.publish(
         aio_pika.Message(
             body=message,
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
             content_type="application/json",
+            headers=headers or {},
         ),
         routing_key=queue,
         mandatory=True,
