@@ -28,9 +28,10 @@ async def main():
     digest = hashlib.sha256(content).hexdigest()
     input_key = uuid.uuid4().hex + "/" + digest
     objects.put_object(Bucket=bucket, Key=input_key, Body=content)
-    jid = output_key = None
+    jid = output_key = sft_artifact = None
+    sft = os.getenv("CHUNKER_PROBE_SFT") == "1"
     try:
-        for name in ("q.commands", "q.chunker", "q.events", "q.sft"):
+        for name in ("q.commands", "q.chunker", "q.events", "q.sft", "q.review"):
             await (await channel.get_queue(name)).purge()
         jid = await Store(db).create(
             "Chunker queue probe",
@@ -47,7 +48,7 @@ async def main():
             "operator",
             "probe-" + uuid.uuid4().hex,
         )
-        queue = await channel.get_queue("q.sft")
+        queue = await channel.get_queue("q.review" if sft else "q.sft")
         for _ in range(300):
             try:
                 message = await queue.get()
@@ -55,15 +56,19 @@ async def main():
             except aio_pika.exceptions.QueueEmpty:
                 await asyncio.sleep(0.1)
         else:
-            raise AssertionError("Chunker did not fan out SFT within 30 seconds")
+            raise AssertionError("pipeline did not advance within 30 seconds")
         task = Envelope.from_json(message.body)
         await message.ack()
-        assert (task.event_type, task.job_id, task.chunk_id) == (
-            "sft.requested",
-            jid,
-            "probe-chunk-1",
-        )
-        assert task.payload["chunk"]["text"] == "probe"
+        if sft:
+            assert (task.event_type, task.job_id) == ("review.requested", jid)
+        else:
+            assert (task.event_type, task.job_id, task.chunk_id) == (
+                "sft.requested",
+                jid,
+                "probe-chunk-1",
+            )
+            assert task.payload["chunk"]["text"] == "probe"
+            assert task.payload["request"]["mode"] == "instruction"
         async with db.transaction() as conn:
             stage = (
                 await conn.execute(
@@ -83,16 +88,22 @@ async def main():
             ).scalar_one()
             artifact = (
                 await conn.execute(
-                    text("SELECT key FROM ops_artifacts WHERE job_id=:id"), {"id": jid}
+                    text(
+                        "SELECT key FROM ops_artifacts WHERE job_id=:id ORDER BY created LIMIT 1"
+                    ),
+                    {"id": jid},
                 )
             ).scalar_one()
             receipt = (
                 await conn.execute(
-                    text("SELECT outcome FROM tracker_event_receipts WHERE job_id=:id"),
+                    text(
+                        "SELECT count(*) FROM tracker_event_receipts WHERE job_id=:id AND outcome='accepted'"
+                    ),
                     {"id": jid},
                 )
             ).scalar_one()
-        assert (stage, chunk, receipt) == ("completed", "pending", "accepted")
+        assert stage == "completed" and receipt == (2 if sft else 1)
+        assert chunk == ("completed" if sft else "pending")
         if os.getenv("CHUNKER_PROBE_CLAIM_SFT") == "1":
             pool = await asyncpg.create_pool(os.environ["TRACKER_DATABASE_URL"])
             try:
@@ -102,7 +113,28 @@ async def main():
             finally:
                 await pool.close()
         output_key = artifact
-        print("Chunker queue -> HTTP -> checksum -> Tracker -> SFT fan-out: passed")
+        if sft:
+            async with db.transaction() as conn:
+                sft_stage = (
+                    await conn.execute(
+                        text(
+                            "SELECT status FROM ops_stages WHERE job_id=:id AND name='sft'"
+                        ),
+                        {"id": jid},
+                    )
+                ).scalar_one()
+                sft_artifact = (
+                    await conn.execute(
+                        text(
+                            "SELECT key FROM ops_artifacts WHERE job_id=:id AND key<>:key"
+                        ),
+                        {"id": jid, "key": output_key},
+                    )
+                ).scalar_one()
+            assert sft_stage == "completed"
+            print("Chunker -> Tracker -> SFT /run -> fan-in -> Review task: passed")
+        else:
+            print("Chunker queue -> HTTP -> checksum -> Tracker -> SFT fan-out: passed")
     finally:
         if jid:
             async with db.transaction() as conn:
@@ -145,6 +177,8 @@ async def main():
         objects.delete_object(Bucket=bucket, Key=input_key)
         if output_key:
             objects.delete_object(Bucket=bucket, Key=output_key)
+        if sft_artifact:
+            objects.delete_object(Bucket=bucket, Key=sft_artifact)
         await broker.close()
         await db.close()
 

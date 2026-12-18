@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import re
 import time
 import uuid
@@ -13,6 +14,64 @@ from .rabbit import publish
 
 
 KEY = re.compile(r"^[a-f0-9]{32}/[a-f0-9]{64}$")
+
+
+def neighbor(row):
+    if row is None:
+        return None
+    return {
+        "chunk_id": str(row.get("id") or row.get("original_id") or "chunk"),
+        "content": str(row.get("text") or ""),
+        "doc": str(row.get("doc") or ""),
+        "source_file": str(row.get("src") or row.get("doc") or ""),
+        "metadata": {
+            "source_doc": row.get("doc"),
+            "source_title": row.get("src"),
+            "section": row.get("sec"),
+            "ps": row.get("ps"),
+            "pe": row.get("pe"),
+            "start": row.get("start"),
+            "end": row.get("end"),
+        },
+    }
+
+
+def sft_request(job, rows, index, chunk_id):
+    row = rows[index]
+    config = json.loads(job["config"])
+    return {
+        "mode": "instruction",
+        "text": str(row.get("text") or ""),
+        "chunk_id": chunk_id,
+        "source_file": config.get("filename", "book.pdf"),
+        "source_language": os.getenv("SFT_SOURCE_LANGUAGE", "fa"),
+        "target_language": os.getenv("SFT_TARGET_LANGUAGE", "fa"),
+        "domain": config.get("domain") or os.getenv("SFT_DEFAULT_DOMAIN", "general"),
+        "num_variations_per_task": 1,
+        "max_pairs": int(os.getenv("SFT_MAX_PAIRS_PER_CHUNK", "12")),
+        "pair_concurrency": int(os.getenv("SFT_PAIR_CONCURRENCY", "2")),
+        "previous_chunk": neighbor(rows[index - 1]) if index else None,
+        "next_chunk": neighbor(rows[index + 1]) if index + 1 < len(rows) else None,
+        "enable_context_expansion": True,
+        "standalone_sft": True,
+        "metadata": {
+            "input_kind": "book_chunk",
+            "source_doc": row.get("doc"),
+            "source_title": job["title"]
+            or row.get("src")
+            or config.get("filename", "book.pdf"),
+            "category": config.get("category", ""),
+            "section": row.get("sec"),
+            "ps": row.get("ps"),
+            "pe": row.get("pe"),
+            "page_labels": row.get("page_labels"),
+            "start": row.get("start"),
+            "end": row.get("end"),
+            "original_index": index,
+            "book2sft_job_id": job["id"],
+            "telemetry_run_id": f'{job["id"]}-{index:06d}-{uuid.uuid4().hex[:8]}',
+        },
+    }
 
 
 def verify_artifact(objects, bucket, manifest, parse_chunks=False):
@@ -70,6 +129,8 @@ def verify_artifact(objects, bucket, manifest, parse_chunks=False):
 
 
 async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
+    if event.event_type in {"sft.completed", "sft.failed"}:
+        return await apply_sft_result(pool, event, objects, bucket)
     stage_name = event.event_type.split(".", 1)[0]
     if stage_name not in {"ocr", "chunker"} or event.event_type not in {
         stage_name + ".completed",
@@ -114,7 +175,7 @@ async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
     async with pool.acquire() as conn:
         async with conn.transaction():
             job = await conn.fetchrow(
-                "SELECT j.id,j.book_id,j.status,j.epoch,j.attempt,j.revision,o.engine "
+                "SELECT j.id,j.book_id,j.status,j.epoch,j.attempt,j.revision,j.title,j.config,o.engine "
                 "FROM ops_jobs j JOIN ops_job_owners o ON o.job_id=j.id "
                 "WHERE j.id=$1 FOR UPDATE OF j",
                 event.job_id,
@@ -262,7 +323,10 @@ async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
                             job["attempt"],
                             job["epoch"],
                             f'sft:{job["id"]}:{job["epoch"]}:{chunk_id}',
-                            {"chunk": row},
+                            {
+                                "chunk": row,
+                                "request": sft_request(job, chunks, index, chunk_id),
+                            },
                         )
                         await conn.execute(
                             "INSERT INTO tracker_outbox(id,routing_key,body,created_at) "
@@ -277,6 +341,215 @@ async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
                 event.event_id,
                 event.job_id,
                 "accepted",
+            )
+            return True
+
+
+async def apply_sft_result(pool, event: Envelope, objects, bucket) -> bool:
+    lease = event.payload.get("lease")
+    if not event.chunk_id or not isinstance(lease, str) or not lease:
+        raise ValueError("SFT result has no chunk or lease")
+    manifest = event.payload.get("artifact")
+    if event.event_type == "sft.completed" and not isinstance(manifest, dict):
+        raise ValueError("SFT result manifest missing")
+    async with pool.acquire() as conn:
+        if await conn.fetchval(
+            "SELECT id FROM tracker_event_receipts WHERE id=$1", event.event_id
+        ):
+            return False
+        preflight = await conn.fetchrow(
+            "SELECT j.status,j.epoch,j.attempt,j.book_id,o.engine,c.status AS chunk_status,"
+            "c.attempt AS chunk_attempt,a.status AS attempt_status,a.number "
+            "FROM ops_jobs j JOIN ops_job_owners o ON o.job_id=j.id "
+            "LEFT JOIN ops_chunks c ON c.job_id=j.id AND c.id=$2 "
+            "LEFT JOIN ops_attempts a ON a.id=$3 AND a.job_id=j.id "
+            "WHERE j.id=$1",
+            event.job_id,
+            event.chunk_id,
+            lease,
+        )
+    likely_current = bool(
+        preflight
+        and preflight["engine"] == "rabbit"
+        and preflight["book_id"] == event.book_id
+        and preflight["status"] == "running"
+        and preflight["epoch"] == event.epoch
+        and preflight["attempt"] == event.attempt
+        and preflight["chunk_status"] == "running"
+        and preflight["attempt_status"] == "running"
+        and preflight["chunk_attempt"] == preflight["number"]
+    )
+    if likely_current and event.event_type == "sft.completed":
+        await asyncio.to_thread(verify_artifact, objects, bucket, manifest)
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            job = await conn.fetchrow(
+                "SELECT j.id,j.book_id,j.status,j.epoch,j.attempt,o.engine "
+                "FROM ops_jobs j JOIN ops_job_owners o ON o.job_id=j.id "
+                "WHERE j.id=$1 FOR UPDATE OF j",
+                event.job_id,
+            )
+            if await conn.fetchval(
+                "SELECT id FROM tracker_event_receipts WHERE id=$1", event.event_id
+            ):
+                return False
+            chunk = (
+                await conn.fetchrow(
+                    "SELECT status,attempt,input_ref FROM ops_chunks "
+                    "WHERE job_id=$1 AND id=$2 FOR UPDATE",
+                    event.job_id,
+                    event.chunk_id,
+                )
+                if job
+                else None
+            )
+            attempt = (
+                await conn.fetchrow(
+                    "SELECT status,number FROM ops_attempts WHERE id=$1 AND job_id=$2 "
+                    "AND chunk_id=$3 FOR UPDATE",
+                    lease,
+                    event.job_id,
+                    event.chunk_id,
+                )
+                if chunk
+                else None
+            )
+            current = bool(
+                job
+                and chunk
+                and attempt
+                and job["engine"] == "rabbit"
+                and job["book_id"] == event.book_id
+                and job["status"] == "running"
+                and job["epoch"] == event.epoch
+                and job["attempt"] == event.attempt
+                and chunk["status"] == "running"
+                and attempt["status"] == "running"
+                and chunk["attempt"] == attempt["number"]
+            )
+            if not current:
+                await conn.execute(
+                    "INSERT INTO tracker_event_receipts(id,job_id,outcome) VALUES($1,$2,'discarded')",
+                    event.event_id,
+                    event.job_id,
+                )
+                return False
+            if event.event_type == "sft.completed" and not likely_current:
+                raise RuntimeError("SFT claim changed during manifest verification")
+            now = time.time()
+            if event.event_type == "sft.completed":
+                artifact_id = str(uuid.uuid4())
+                await conn.execute(
+                    "INSERT INTO ops_artifacts "
+                    "(id,job_id,category,key,sha256,size,created,required,status) "
+                    "VALUES($1,$2,'generated_artifacts',$3,$4,$5,$6,1,'available')",
+                    artifact_id,
+                    event.job_id,
+                    manifest["key"],
+                    manifest["sha256"],
+                    manifest["size"],
+                    now,
+                )
+                await conn.execute(
+                    "UPDATE ops_attempts SET status='completed',ended=$2,output_ref=$3 "
+                    "WHERE id=$1",
+                    lease,
+                    now,
+                    artifact_id,
+                )
+                await conn.execute(
+                    "UPDATE ops_chunks SET status='completed',output_ref=$3,output_hash=$4,"
+                    "updated=$5 WHERE job_id=$1 AND id=$2",
+                    event.job_id,
+                    event.chunk_id,
+                    artifact_id,
+                    manifest["sha256"],
+                    now,
+                )
+                counts = await conn.fetchrow(
+                    "SELECT count(*) AS total,count(*) FILTER (WHERE status='completed') AS done "
+                    "FROM ops_chunks WHERE job_id=$1",
+                    event.job_id,
+                )
+                if counts["total"] and counts["total"] == counts["done"]:
+                    await conn.execute(
+                        "INSERT INTO ops_stages(job_id,name,status,snapshot,started,updated,ended) "
+                        "VALUES($1,'sft','completed',$2,$3,$3,$3)",
+                        event.job_id,
+                        json.dumps({"chunk_count": counts["total"]}),
+                        now,
+                    )
+                    task_id = str(uuid.uuid4())
+                    task = Envelope(
+                        task_id,
+                        "review.requested",
+                        1,
+                        event.job_id,
+                        event.book_id,
+                        None,
+                        event.attempt,
+                        event.epoch,
+                        f"review:{event.job_id}:{event.epoch}",
+                        {"chunk_count": counts["total"]},
+                    )
+                    await conn.execute(
+                        "INSERT INTO tracker_outbox(id,routing_key,body,created_at) "
+                        "VALUES($1,'q.review',$2,now())",
+                        task_id,
+                        task.to_json(),
+                    )
+            else:
+                await conn.execute(
+                    "UPDATE ops_attempts SET status='failed',ended=$2,error=$3 WHERE id=$1",
+                    lease,
+                    now,
+                    json.dumps({"type": event.payload.get("error_type", "unknown")}),
+                )
+                if chunk["attempt"] < 3:
+                    await conn.execute(
+                        "UPDATE ops_chunks SET status='pending',updated=$3 WHERE job_id=$1 AND id=$2",
+                        event.job_id,
+                        event.chunk_id,
+                        now,
+                    )
+                    task_id = str(uuid.uuid4())
+                    task = Envelope(
+                        task_id,
+                        "sft.requested",
+                        1,
+                        event.job_id,
+                        event.book_id,
+                        event.chunk_id,
+                        event.attempt,
+                        event.epoch,
+                        f"sft:{event.job_id}:{event.epoch}:{event.chunk_id}:{chunk['attempt'] + 1}",
+                        {
+                            "chunk": json.loads(chunk["input_ref"]),
+                            "request": event.payload.get("request"),
+                        },
+                    )
+                    await conn.execute(
+                        "INSERT INTO tracker_outbox(id,routing_key,body,created_at) "
+                        "VALUES($1,'q.sft',$2,now())",
+                        task_id,
+                        task.to_json(),
+                    )
+                else:
+                    await conn.execute(
+                        "UPDATE ops_chunks SET status='failed',updated=$3 WHERE job_id=$1 AND id=$2",
+                        event.job_id,
+                        event.chunk_id,
+                        now,
+                    )
+                    await conn.execute(
+                        "UPDATE ops_jobs SET status='failed',revision=revision+1,updated=$2 WHERE id=$1",
+                        event.job_id,
+                        now,
+                    )
+            await conn.execute(
+                "INSERT INTO tracker_event_receipts(id,job_id,outcome) VALUES($1,$2,'accepted')",
+                event.event_id,
+                event.job_id,
             )
             return True
 
