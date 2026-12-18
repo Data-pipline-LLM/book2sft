@@ -1,0 +1,25 @@
+# Phase 0 report — gate open
+
+Date: 2026-12-18. Source baseline: `887bf2584c3c35c7f695fa8155466108162c2463`. Phase 0 commits: `a7c5cf5` (stop tracking env snapshots), `bb025b8` (golden and guard checks). No baseline tag exists. The phase gate remains open.
+
+## Evidence and results
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Repository inventory | Source routes, containers and env names captured; deployed cron/systemd unknown | `INVENTORY.md`, `tools/golden/env_names.txt`, `reports/phase0/routes.txt` |
+| Conda `base` Python full unittest suite | 34 run; 4 errors due to missing `fastapi`; 1 skipped native infrastructure test | `python -m unittest discover -s tests -v`; Python is `/home/seyed/anaconda3/bin/python` |
+| Conda `base` API dependencies | Pinned `requirements.txt` installed with user authorization | `python -m pip install -r requirements.txt` |
+| Conda `base` pytest suite after new guard tests | 35 passed, 1 failed, 1 skipped | `reports/phase0/pytest-base.txt` |
+| Conda `base` unittest suite after new guard tests | 37 run; 1 error, 1 skipped | `reports/phase0/unittest-base.txt` |
+| Local tests excluding absent external repository test | 35 passed, 1 skipped, 1 deselected | `reports/phase0/pytest-local.txt` |
+| Documented `base_env` invocation | No `base_env` exists in `conda info --envs`; `conda run` also reports `NoWritableEnvsDirError` | `/tmp/book2sft-phase0-unittest.log` (local transient log) |
+| Docker server | Version 29.2.1 when read outside sandbox; full Compose stack still blocked by absent sibling repositories | `docker info --format '{{.ServerVersion}}'` |
+| Golden HTTP/SSE/download capture | Local ASGI baseline created and matched; HTTP SSE reconnect and live stack unverified | `tools/golden/baseline.json`, `reports/phase0/golden-verify.txt` |
+| Scenario coverage | Existing unit tests cover late cancel, chunk retry, pause/resume, dry-run retention, backup/restore checksum and crash fencing; real worker interruption and migration parity remain unverified | `tests/test_ops.py`, `tests/test_workflow.py` |
+| PostgreSQL schema dump | Captured from SQLAlchemy metadata | `reports/phase0/schema.sql` |
+| Black check | Failed on 39 pre-existing files; no bulk rewrite made | `reports/phase0/black-check.txt` |
+| Guard mutation checks | Five deliberate faults made five tests red | `reports/phase0/mutation-results.txt` |
+
+The remaining failure reads `/home/seyed/code/Data-construction-pipeline/services/ops_control.py`, which is absent from this workspace. The skipped case requires isolated Temporal/PostgreSQL/S3 infrastructure. Golden diff: exact match on the local ops ASGI harness; live stack comparison unavailable. Rollback for `a7c5cf5`: restore Git tracking only after replacing sensitive values; local snapshot files remain on disk. Do not start phase 1.
+
+Risk: `.env.staging.backup`, `.env.staging.before-generator-fix`, and `.env.staging.before-performance-fix` contained populated sensitive variables. `a7c5cf5` removed them from current Git tracking, but history still contains them. Their contents were not copied into this report. Rotate affected credentials before image work. The current environment cannot prove full phase 0 acceptance.
