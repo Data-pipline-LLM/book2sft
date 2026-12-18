@@ -8,7 +8,9 @@ import json
 import os
 import time
 import uuid
+from datetime import datetime, timezone
 from sqlalchemy import select, func, and_, or_, text
+from packages.contracts import Envelope
 from .schema import (
     jobs,
     job_owners,
@@ -20,6 +22,7 @@ from .schema import (
     artifacts,
     books,
     policies,
+    tracker_outbox,
 )
 
 
@@ -79,6 +82,28 @@ class Store:
                 action=action,
                 target=target,
                 detail=encoded(detail),
+            )
+        )
+
+    async def _rabbit_outbox(self, conn, command_id, action, job):
+        message = Envelope(
+            command_id,
+            "command." + action,
+            1,
+            job["id"],
+            job["book_id"],
+            None,
+            job["attempt"],
+            job["epoch"],
+            command_id,
+            {"command_id": command_id, "action": action},
+        )
+        await conn.execute(
+            tracker_outbox.insert().values(
+                id=command_id,
+                routing_key="q.commands",
+                body=message.to_json(),
+                created_at=datetime.fromtimestamp(self.clock(), timezone.utc),
             )
         )
 
@@ -203,9 +228,10 @@ class Store:
                 )
             )
             await conn.execute(job_owners.insert().values(job_id=jid, engine=engine))
+            cid = uid()
             await conn.execute(
                 commands.insert().values(
-                    id=uid(),
+                    id=cid,
                     job_id=jid,
                     actor=actor,
                     key=key,
@@ -215,6 +241,13 @@ class Store:
                     created=now,
                 )
             )
+            if engine == "rabbit" and not historical_status:
+                await self._rabbit_outbox(
+                    conn,
+                    cid,
+                    "create",
+                    {"id": jid, "book_id": bid, "attempt": 1, "epoch": 1},
+                )
             await self._audit(conn, actor, "create", jid, {"status": "queued"})
             return jid
 
@@ -257,6 +290,11 @@ class Store:
             if old:
                 return old
             job = await self._job(conn, job_id)
+            engine = (
+                await conn.execute(
+                    select(job_owners.c.engine).where(job_owners.c.job_id == job_id)
+                )
+            ).scalar_one()
             status, values = job["status"], {}
             if action == "pause" and status in {"queued", "running", "recovering"}:
                 target = "pause_requested"
@@ -357,6 +395,17 @@ class Store:
                     completed=self.clock() if immediate else None,
                 )
             )
+            if engine == "rabbit" and not immediate:
+                await self._rabbit_outbox(
+                    conn,
+                    cid,
+                    action,
+                    {
+                        **job,
+                        "epoch": values.get("epoch", job["epoch"]),
+                        "attempt": values.get("attempt", job["attempt"]),
+                    },
+                )
             await self._audit(
                 conn,
                 actor,

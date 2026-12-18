@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-co
 COPY requirements*.txt ./
 RUN pip install --no-cache-dir -r requirements-production.txt
 COPY backend ./backend
+COPY packages ./packages
 COPY frontend ./frontend
 COPY tools ./tools
 RUN useradd --uid 10001 --create-home ops && mkdir /data && chown ops:ops /data

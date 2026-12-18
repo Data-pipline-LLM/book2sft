@@ -11,6 +11,8 @@ from sqlalchemy import (
     Index,
     ForeignKey,
     UniqueConstraint,
+    LargeBinary,
+    DateTime,
 )
 
 metadata = MetaData()
@@ -267,4 +269,13 @@ book_receipts = Table(
     C("job_id", ForeignKey("ops_jobs.id"), primary_key=True),
     C("attempt", I, primary_key=True),
     C("status", S(32), primary_key=True),
+)
+tracker_outbox = Table(
+    "tracker_outbox",
+    metadata,
+    C("id", T, primary_key=True),
+    C("routing_key", T, nullable=False),
+    C("body", LargeBinary, nullable=False),
+    C("created_at", DateTime(timezone=True), nullable=False),
+    C("delivered_at", DateTime(timezone=True)),
 )

@@ -18,8 +18,10 @@ from backend.ops.schema import (
     slots,
     jobs,
     job_owners,
+    tracker_outbox,
     audit,
 )
+from packages.contracts import Envelope
 from backend.ops.analytics import Analytics
 from backend.ops.metadata_retention import MetadataRetention
 
@@ -186,6 +188,32 @@ class WorkflowCase(unittest.IsolatedAsyncioTestCase):
                 )
             ).scalar_one()
         self.assertEqual(owner, "rabbit")
+        async with self.db.transaction() as conn:
+            body = (
+                await conn.execute(
+                    select(tracker_outbox.c.body).where(
+                        tracker_outbox.c.routing_key == "q.commands"
+                    )
+                )
+            ).scalar_one()
+        created = Envelope.from_json(body)
+        self.assertEqual(
+            (created.event_type, created.job_id, created.epoch),
+            ("command.create", rabbit, 1),
+        )
+        cancel = await self.store.command(
+            rabbit, "cancel", "op", "operator", "cancel-rabbit"
+        )
+        async with self.db.transaction() as conn:
+            cancelled_body = (
+                await conn.execute(
+                    select(tracker_outbox.c.body).where(
+                        tracker_outbox.c.id == cancel["id"]
+                    )
+                )
+            ).scalar_one()
+        cancelled = Envelope.from_json(cancelled_body)
+        self.assertEqual((cancelled.event_type, cancelled.epoch), ("command.cancel", 2))
         self.assertEqual(
             await self.store.create("Rabbit book", {}, "op", "operator", "rabbit-key"),
             rabbit,
