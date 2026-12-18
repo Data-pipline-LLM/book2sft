@@ -6,6 +6,7 @@ import os
 import uuid
 
 import aio_pika
+import asyncpg
 import boto3
 from sqlalchemy import text
 
@@ -13,6 +14,7 @@ from backend.ops.db import Database
 from backend.ops.store import Store
 from packages.contracts import Envelope
 from tracker.rabbit import connect
+from tracker.claims import claim, heartbeat
 
 
 async def main():
@@ -91,6 +93,14 @@ async def main():
                 )
             ).scalar_one()
         assert (stage, chunk, receipt) == ("completed", "pending", "accepted")
+        if os.getenv("CHUNKER_PROBE_CLAIM_SFT") == "1":
+            pool = await asyncpg.create_pool(os.environ["TRACKER_DATABASE_URL"])
+            try:
+                lease = await claim(pool, task)
+                assert lease and await heartbeat(pool, task, lease)
+                assert await claim(pool, task) is None
+            finally:
+                await pool.close()
         output_key = artifact
         print("Chunker queue -> HTTP -> checksum -> Tracker -> SFT fan-out: passed")
     finally:
@@ -113,6 +123,7 @@ async def main():
                 for table in (
                     "tracker_event_receipts",
                     "ops_artifacts",
+                    "ops_attempts",
                     "ops_chunks",
                     "ops_stages",
                     "ops_events",
