@@ -18,7 +18,12 @@ from typing import Any, AsyncIterator
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 
 
@@ -45,9 +50,15 @@ def clamp(value: float, low: float, high: float) -> float:
 
 
 DATA_ROOT = Path(os.getenv("DATA_ROOT", "/data/jobs"))
-CHUNKER_BASE_URL = os.getenv("CHUNKER_BASE_URL", "http://host.docker.internal:8080").rstrip("/")
-SFT_ORCHESTRATOR_BASE_URL = os.getenv("SFT_ORCHESTRATOR_BASE_URL", "http://host.docker.internal:9100").rstrip("/")
-SFT_GENERATOR_BASE_URL = os.getenv("SFT_GENERATOR_BASE_URL", "http://host.docker.internal:9102").rstrip("/")
+CHUNKER_BASE_URL = os.getenv(
+    "CHUNKER_BASE_URL", "http://host.docker.internal:8080"
+).rstrip("/")
+SFT_ORCHESTRATOR_BASE_URL = os.getenv(
+    "SFT_ORCHESTRATOR_BASE_URL", "http://host.docker.internal:9100"
+).rstrip("/")
+SFT_GENERATOR_BASE_URL = os.getenv(
+    "SFT_GENERATOR_BASE_URL", "http://host.docker.internal:9102"
+).rstrip("/")
 CHUNKER_TIMEOUT_SEC = env_float("CHUNKER_TIMEOUT_SEC", 7200.0)
 SFT_TIMEOUT_SEC = env_float("SFT_TIMEOUT_SEC", 7200.0)
 POLL_INTERVAL_SEC = max(0.25, env_float("POLL_INTERVAL_SEC", 1.0))
@@ -63,11 +74,17 @@ SFT_REQUEST_RETRIES = max(0, env_int("SFT_REQUEST_RETRIES", 0))
 SFT_SOURCE_LANGUAGE = os.getenv("SFT_SOURCE_LANGUAGE", "fa")
 SFT_TARGET_LANGUAGE = os.getenv("SFT_TARGET_LANGUAGE", "fa")
 SFT_DEFAULT_DOMAIN = os.getenv("SFT_DEFAULT_DOMAIN", "general")
-SFT_BOOK_SELECTION_TIMEOUT_SEC = max(30.0, env_float("SFT_BOOK_SELECTION_TIMEOUT_SEC", 900.0))
+SFT_BOOK_SELECTION_TIMEOUT_SEC = max(
+    30.0, env_float("SFT_BOOK_SELECTION_TIMEOUT_SEC", 900.0)
+)
 logger = logging.getLogger("book2sft.sft")
-MONITOR_DB_PATH = Path(os.getenv("MONITOR_DB_PATH", "/data/monitoring/monitoring.sqlite3"))
+MONITOR_DB_PATH = Path(
+    os.getenv("MONITOR_DB_PATH", "/data/monitoring/monitoring.sqlite3")
+)
 MONITOR_RECONCILE_SEC = max(60, env_int("MONITOR_RECONCILE_SEC", 300))
-PDF_SCRIPT = Path(os.getenv("SFT_REVIEW_PDF_SCRIPT", "/app/tools/sft_jsonl_to_review_pdf_audit.py"))
+PDF_SCRIPT = Path(
+    os.getenv("SFT_REVIEW_PDF_SCRIPT", "/app/tools/sft_jsonl_to_review_pdf_audit.py")
+)
 
 
 STAGE_ORDER = [
@@ -183,7 +200,9 @@ def first_text(*values: Any) -> str:
 
 
 def source_chunk_id(pair: dict[str, Any]) -> str:
-    source_pair = pair.get("source_pair") if isinstance(pair.get("source_pair"), dict) else {}
+    source_pair = (
+        pair.get("source_pair") if isinstance(pair.get("source_pair"), dict) else {}
+    )
     metadata = pair.get("metadata") if isinstance(pair.get("metadata"), dict) else {}
     return first_text(
         source_pair.get("source_chunk_id"),
@@ -199,11 +218,17 @@ def pair_question_answer(pair: dict[str, Any]) -> tuple[str, str]:
         value = pair.get(key)
         if isinstance(value, dict):
             blocks.append(value)
-    source_pair = pair.get("source_pair") if isinstance(pair.get("source_pair"), dict) else {}
+    source_pair = (
+        pair.get("source_pair") if isinstance(pair.get("source_pair"), dict) else {}
+    )
     blocks.extend([pair, source_pair])
     for block in blocks:
-        q = first_text(block.get("question"), block.get("instruction"), block.get("prompt"))
-        a = first_text(block.get("response"), block.get("answer"), block.get("completion"))
+        q = first_text(
+            block.get("question"), block.get("instruction"), block.get("prompt")
+        )
+        a = first_text(
+            block.get("response"), block.get("answer"), block.get("completion")
+        )
         if q and a:
             return q, a
     return "", ""
@@ -217,8 +242,13 @@ def nested_numeric_timings(value: Any, prefix: str = "") -> dict[str, float]:
         full = f"{prefix}.{key}" if prefix else str(key)
         if isinstance(item, dict):
             out.update(nested_numeric_timings(item, full))
-        elif isinstance(item, (int, float)) and not isinstance(item, bool) and (
-            str(key).endswith("_sec") or str(key) in {"wall_sec", "elapsed_sec", "total_sec"}
+        elif (
+            isinstance(item, (int, float))
+            and not isinstance(item, bool)
+            and (
+                str(key).endswith("_sec")
+                or str(key) in {"wall_sec", "elapsed_sec", "total_sec"}
+            )
         ):
             out[full] = float(item)
     return out
@@ -261,7 +291,11 @@ class JobState:
         total_elapsed_sec: float | None = None
         if self.started_at:
             start = datetime.fromisoformat(self.started_at)
-            end = datetime.fromisoformat(self.completed_at) if self.completed_at else datetime.now(timezone.utc)
+            end = (
+                datetime.fromisoformat(self.completed_at)
+                if self.completed_at
+                else datetime.now(timezone.utc)
+            )
             total_elapsed_sec = max(0.0, (end - start).total_seconds())
 
         return {
@@ -280,7 +314,9 @@ class JobState:
             "progress_basis": "weighted_pipeline_estimate; stage progress uses downstream work counters",
             "message": self.message,
             "eta_sec": None if self.eta_sec is None else round(self.eta_sec, 1),
-            "total_elapsed_sec": None if total_elapsed_sec is None else round(total_elapsed_sec, 3),
+            "total_elapsed_sec": (
+                None if total_elapsed_sec is None else round(total_elapsed_sec, 3)
+            ),
             "created_at": self.created_at,
             "updated_at": self.updated_at,
             "started_at": self.started_at,
@@ -297,10 +333,10 @@ class JobManager:
     resume_children = False
 
     def sft_request_headers(self, job, index):
-        return {'X-Service-Token': os.getenv('OPS_SERVICE_TOKEN', '')}
+        return {"X-Service-Token": os.getenv("OPS_SERVICE_TOKEN", "")}
 
     def chunker_request_headers(self, job):
-        return {'X-Service-Token': os.getenv('OPS_SERVICE_TOKEN', '')}
+        return {"X-Service-Token": os.getenv("OPS_SERVICE_TOKEN", "")}
 
     def __init__(self) -> None:
         self.jobs: dict[str, JobState] = {}
@@ -317,11 +353,17 @@ class JobManager:
         DATA_ROOT.mkdir(parents=True, exist_ok=True)
         try:
             await asyncio.to_thread(self.monitor.initialize)
-            self._monitor_task = asyncio.create_task(self.reconcile_monitor(), name="monitor-index")
+            self._monitor_task = asyncio.create_task(
+                self.reconcile_monitor(), name="monitor-index"
+            )
         except Exception:
-            logger.exception("Monitoring database initialization failed; pipeline remains enabled")
+            logger.exception(
+                "Monitoring database initialization failed; pipeline remains enabled"
+            )
         for idx in range(JOB_WORKERS):
-            self.worker_tasks.append(asyncio.create_task(self.worker(idx), name=f"job-worker-{idx}"))
+            self.worker_tasks.append(
+                asyncio.create_task(self.worker(idx), name=f"job-worker-{idx}")
+            )
 
     async def reconcile_monitor(self) -> None:
         while True:
@@ -331,8 +373,11 @@ class JobManager:
                 logger.exception("Monitoring history reconciliation failed")
             # Keep the in-memory registry bounded. Historical jobs are loaded
             # on demand from job.json, not held for the lifetime of the API.
-            done = [(j.updated_at, jid) for jid, j in self.jobs.items()
-                    if j.status in {"completed", "failed"} and not self.subscribers.get(jid)]
+            done = [
+                (j.updated_at, jid)
+                for jid, j in self.jobs.items()
+                if j.status in {"completed", "failed"} and not self.subscribers.get(jid)
+            ]
             for _, jid in sorted(done, reverse=True)[200:]:
                 self.jobs.pop(jid, None)
                 self._monitor_updated.pop(jid, None)
@@ -371,11 +416,18 @@ class JobManager:
                     await asyncio.to_thread(self.monitor.upsert, job.as_dict())
                 except Exception:
                     # Index failure must not stop generation of user data.
-                    logger.exception("Monitoring index write failed for job=%s", job.job_id)
+                    logger.exception(
+                        "Monitoring index write failed for job=%s", job.job_id
+                    )
                 if job.status in {"failed", "completed"}:
                     self._monitor_updated.pop(job.job_id, None)
 
-    async def emit(self, job: JobState, event_type: str = "progress", extra: dict[str, Any] | None = None) -> None:
+    async def emit(
+        self,
+        job: JobState,
+        event_type: str = "progress",
+        extra: dict[str, Any] | None = None,
+    ) -> None:
         event = {"type": event_type, "ts": utcnow(), "job": job.as_dict()}
         if extra:
             event.update(extra)
@@ -417,7 +469,9 @@ class JobManager:
         job.status = "running" if stage not in {"completed", "failed"} else stage
         if message:
             job.message = message
-        fraction_pct = local_progress if local_progress is not None else downstream_progress
+        fraction_pct = (
+            local_progress if local_progress is not None else downstream_progress
+        )
         job.stage_progress = clamp(float(fraction_pct or 0.0), 0.0, 100.0)
         job.progress = self.calculate_overall_progress(stage, job.stage_progress)
         if eta_sec is not None:
@@ -438,7 +492,9 @@ class JobManager:
         fraction = clamp(stage_progress / 100.0, 0.0, 1.0)
         return min(99.5, 100.0 * (completed_weight + stage_weight * fraction))
 
-    async def finish_stage(self, job: JobState, stage: str, status: str = "completed") -> None:
+    async def finish_stage(
+        self, job: JobState, stage: str, status: str = "completed"
+    ) -> None:
         timing = job.timings.get(stage)
         if not timing or timing.get("status") != "running":
             return
@@ -473,7 +529,10 @@ class JobManager:
                 if size > MAX_UPLOAD_MB * 1024 * 1024:
                     out.close()
                     shutil.rmtree(job_dir, ignore_errors=True)
-                    raise HTTPException(status_code=413, detail=f"File exceeds MAX_UPLOAD_MB={MAX_UPLOAD_MB}")
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File exceeds MAX_UPLOAD_MB={MAX_UPLOAD_MB}",
+                    )
                 out.write(block)
 
         # Validate before queueing: malformed OCR must never reach the Chunker.
@@ -481,31 +540,50 @@ class JobManager:
             if input_type == "pdf":
                 with dest.open("rb") as fh:
                     if fh.read(5) != b"%PDF-":
-                        raise HTTPException(status_code=400, detail="Invalid PDF signature")
+                        raise HTTPException(
+                            status_code=400, detail="Invalid PDF signature"
+                        )
             else:
                 try:
                     with dest.open("r", encoding="utf-8-sig") as fh:
                         obj = json.load(fh)
                     pages = obj.get("pages") if isinstance(obj, dict) else None
                     if not isinstance(pages, list) or not pages:
-                        raise ValueError("OCR JSON must contain a non-empty pages array")
+                        raise ValueError(
+                            "OCR JSON must contain a non-empty pages array"
+                        )
                     if not any(
-                        isinstance(cell, dict) and (
+                        isinstance(cell, dict)
+                        and (
                             str(cell.get("plain_text") or "").strip()
                             or str(cell.get("text") or "").strip()
                         )
-                        for page in pages if isinstance(page, dict)
-                        for cell in (page.get("cells") if isinstance(page.get("cells"), list)
-                                     else page.get("blocks") if isinstance(page.get("blocks"), list) else [])
+                        for page in pages
+                        if isinstance(page, dict)
+                        for cell in (
+                            page.get("cells")
+                            if isinstance(page.get("cells"), list)
+                            else (
+                                page.get("blocks")
+                                if isinstance(page.get("blocks"), list)
+                                else []
+                            )
+                        )
                     ):
-                        raise ValueError("OCR pages must contain text in cells or blocks")
+                        raise ValueError(
+                            "OCR pages must contain text in cells or blocks"
+                        )
                 except (ValueError, UnicodeError, json.JSONDecodeError) as exc:
-                    raise HTTPException(status_code=400, detail=f"Invalid OCR JSON: {exc}") from exc
+                    raise HTTPException(
+                        status_code=400, detail=f"Invalid OCR JSON: {exc}"
+                    ) from exc
         except Exception:
             shutil.rmtree(job_dir, ignore_errors=True)
             raise
 
-        filename = upload.filename or ("ocr.json" if input_type == "ocr_json" else "book.pdf")
+        filename = upload.filename or (
+            "ocr.json" if input_type == "ocr_json" else "book.pdf"
+        )
         resolved_title = book_title.strip() or Path(filename).stem
         job = JobState(
             job_id=job_id,
@@ -524,8 +602,10 @@ class JobManager:
         }
         if input_type == "ocr_json":
             job.timings["ocr"] = {
-                "started_at": None, "finished_at": None,
-                "elapsed_sec": 0.0, "status": "skipped",
+                "started_at": None,
+                "finished_at": None,
+                "elapsed_sec": 0.0,
+                "status": "skipped",
             }
         self.jobs[job_id] = job
         self.session_jobs.add(job_id)
@@ -545,11 +625,19 @@ class JobManager:
             except Exception as exc:
                 job = self.jobs.get(job_id)
                 if job:
-                    await self.fail(job, "ORCHESTRATOR_EXCEPTION", f"{type(exc).__name__}: {exc}")
+                    await self.fail(
+                        job, "ORCHESTRATOR_EXCEPTION", f"{type(exc).__name__}: {exc}"
+                    )
             finally:
                 self.queue.task_done()
 
-    async def fail(self, job: JobState, code: str, details: str, downstream: dict[str, Any] | None = None) -> None:
+    async def fail(
+        self,
+        job: JobState,
+        code: str,
+        details: str,
+        downstream: dict[str, Any] | None = None,
+    ) -> None:
         await self.finish_stage(job, job.stage, "failed")
         job.status = "failed"
         job.stage = "failed"
@@ -558,7 +646,12 @@ class JobManager:
         job.message = "Pipeline failed"
         job.completed_at = utcnow()
         job.eta_sec = 0.0
-        job.error = {"code": code, "message": "Pipeline failed", "details": details, "downstream": downstream}
+        job.error = {
+            "code": code,
+            "message": "Pipeline failed",
+            "details": details,
+            "downstream": downstream,
+        }
         await self.persist(job)
         await self.emit(job, "failed")
 
@@ -581,17 +674,30 @@ class JobManager:
         # The operational adapter may split OCR and semantic chunking into
         # separate Temporal stages while keeping the public JobState input type
         # (PDF vs supplied OCR JSON) unchanged.
-        is_ocr = bool(getattr(job, "_chunker_use_ocr_input", job.input_type == "ocr_json"))
+        is_ocr = bool(
+            getattr(job, "_chunker_use_ocr_input", job.input_type == "ocr_json")
+        )
         await self.set_stage(
-            job, "chunker_submit",
-            message="Submitting OCR JSON to Chunker API (skip OCR)" if is_ocr else "Submitting PDF to Chunker API",
+            job,
+            "chunker_submit",
+            message=(
+                "Submitting OCR JSON to Chunker API (skip OCR)"
+                if is_ocr
+                else "Submitting PDF to Chunker API"
+            ),
             local_progress=0,
         )
-        input_path = self.job_dir(job.job_id) / "input" / ("ocr.json" if is_ocr else "book.pdf")
+        input_path = (
+            self.job_dir(job.job_id) / "input" / ("ocr.json" if is_ocr else "book.pdf")
+        )
         upload_filename = getattr(job, "_chunker_upload_filename", job.filename)
-        job.metrics.setdefault("pipeline", {}).setdefault("chunker", {})["ocr_skipped"] = is_ocr
+        job.metrics.setdefault("pipeline", {}).setdefault("chunker", {})[
+            "ocr_skipped"
+        ] = is_ocr
         timeout = httpx.Timeout(CHUNKER_TIMEOUT_SEC, connect=30.0)
-        async with httpx.AsyncClient(timeout=timeout, headers=self.chunker_request_headers(job)) as client:
+        async with httpx.AsyncClient(
+            timeout=timeout, headers=self.chunker_request_headers(job)
+        ) as client:
             downstream_job_id = job.downstream_job_id if self.resume_children else None
             submit = {}
             if not downstream_job_id:
@@ -601,7 +707,9 @@ class JobManager:
                         headers=self.chunker_request_headers(job),
                         files={
                             "ocr_file" if is_ocr else "pdf_file": (
-                                upload_filename, fh, "application/json" if is_ocr else "application/pdf"
+                                upload_filename,
+                                fh,
+                                "application/json" if is_ocr else "application/pdf",
                             )
                         },
                     )
@@ -611,7 +719,9 @@ class JobManager:
                 submit = response.json()
                 downstream_job_id = submit.get("job_id")
             if not downstream_job_id:
-                await self.fail(job, "CHUNKER_BAD_RESPONSE", json.dumps(submit, ensure_ascii=False))
+                await self.fail(
+                    job, "CHUNKER_BAD_RESPONSE", json.dumps(submit, ensure_ascii=False)
+                )
                 return
             job.downstream_job_id = downstream_job_id
             job.metrics["pipeline"]["chunker"]["job_id"] = downstream_job_id
@@ -620,7 +730,9 @@ class JobManager:
 
             last_stage: str | None = None
             while True:
-                status_resp = await client.get(f"{CHUNKER_BASE_URL}/v1/jobs/{downstream_job_id}")
+                status_resp = await client.get(
+                    f"{CHUNKER_BASE_URL}/v1/jobs/{downstream_job_id}"
+                )
                 if status_resp.status_code >= 400:
                     await self.fail(job, "CHUNKER_STATUS_FAILED", status_resp.text)
                     return
@@ -628,12 +740,19 @@ class JobManager:
                 ds_status = str(downstream.get("status") or "queued").strip().lower()
                 ds_stage = str(downstream.get("stage") or "queued").strip().lower()
                 try:
-                    ds_progress = float(downstream.get("progress")) if downstream.get("progress") is not None else 0.0
+                    ds_progress = (
+                        float(downstream.get("progress"))
+                        if downstream.get("progress") is not None
+                        else 0.0
+                    )
                 except Exception:
                     ds_progress = 0.0
                 # A queued Chunker job has NOT completed OCR or normalization.
                 # Keep the wait separate from OCR/Chunker execution and timing.
-                if ds_status in {"queued", "pending"} or ds_stage in {"queued", "pending"}:
+                if ds_status in {"queued", "pending"} or ds_stage in {
+                    "queued",
+                    "pending",
+                }:
                     mapped_stage = "chunker_waiting"
                     ds_progress = 0.0
                 elif ds_status == "completed":
@@ -642,7 +761,8 @@ class JobManager:
                     # Never pretend that an unknown downstream stage is chunking.
                     # Preserve the last recognized running stage if present.
                     mapped_stage = CHUNKER_STAGE_MAP.get(ds_stage) or (
-                        last_stage if last_stage and last_stage != "chunker_waiting"
+                        last_stage
+                        if last_stage and last_stage != "chunker_waiting"
                         else "chunker_waiting"
                     )
                 last_stage = mapped_stage
@@ -652,14 +772,21 @@ class JobManager:
                     message=str(downstream.get("message") or f"Chunker: {ds_stage}"),
                     downstream_progress=ds_progress,
                 )
-                job.metrics["pipeline"]["chunker"].update({
-                    "status": ds_status,
-                    "stage": ds_stage,
-                    "progress": ds_progress,
-                    "updated_at": utcnow(),
-                })
+                job.metrics["pipeline"]["chunker"].update(
+                    {
+                        "status": ds_status,
+                        "stage": ds_stage,
+                        "progress": ds_progress,
+                        "updated_at": utcnow(),
+                    }
+                )
                 if ds_status == "failed":
-                    await self.fail(job, "CHUNKER_FAILED", "Downstream Chunker job failed", downstream=downstream)
+                    await self.fail(
+                        job,
+                        "CHUNKER_FAILED",
+                        "Downstream Chunker job failed",
+                        downstream=downstream,
+                    )
                     return
                 if ds_status == "completed":
                     break
@@ -667,28 +794,59 @@ class JobManager:
 
             if last_stage:
                 await self.finish_stage(job, last_stage)
-            await self.set_stage(job, "chunker_artifacts", message="Downloading Chunker artifacts", local_progress=0)
+            await self.set_stage(
+                job,
+                "chunker_artifacts",
+                message="Downloading Chunker artifacts",
+                local_progress=0,
+            )
             artifacts = self.job_dir(job.job_id) / "artifacts"
             artifacts.mkdir(parents=True, exist_ok=True)
-            chunks_ok = await self.download_chunker_artifact(client, downstream_job_id, "chunks.jsonl", artifacts / "chunks.jsonl")
+            chunks_ok = await self.download_chunker_artifact(
+                client, downstream_job_id, "chunks.jsonl", artifacts / "chunks.jsonl"
+            )
             if not chunks_ok:
-                await self.fail(job, "CHUNKER_ARTIFACT_MISSING", "Chunker completed but chunks.jsonl was not available")
+                await self.fail(
+                    job,
+                    "CHUNKER_ARTIFACT_MISSING",
+                    "Chunker completed but chunks.jsonl was not available",
+                )
                 return
-            await self.set_stage(job, "chunker_artifacts", message="Downloading Chunker artifacts", local_progress=55)
-            await self.download_chunker_artifact(client, downstream_job_id, "ocr.json", artifacts / "ocr.json")
-            await self.set_stage(job, "chunker_artifacts", message="Downloading Chunker artifacts", local_progress=80)
-            await self.download_chunker_artifact(client, downstream_job_id, "chunker.log", artifacts / "chunker.log")
+            await self.set_stage(
+                job,
+                "chunker_artifacts",
+                message="Downloading Chunker artifacts",
+                local_progress=55,
+            )
+            await self.download_chunker_artifact(
+                client, downstream_job_id, "ocr.json", artifacts / "ocr.json"
+            )
+            await self.set_stage(
+                job,
+                "chunker_artifacts",
+                message="Downloading Chunker artifacts",
+                local_progress=80,
+            )
+            await self.download_chunker_artifact(
+                client, downstream_job_id, "chunker.log", artifacts / "chunker.log"
+            )
             await self.finish_stage(job, "chunker_artifacts")
 
         chunks = jsonl_rows(self.job_dir(job.job_id) / "artifacts" / "chunks.jsonl")
         if not chunks:
-            await self.fail(job, "EMPTY_CHUNKER_OUTPUT", "chunks.jsonl contains no chunks")
+            await self.fail(
+                job, "EMPTY_CHUNKER_OUTPUT", "chunks.jsonl contains no chunks"
+            )
             return
         job.metrics["pipeline"]["chunker"]["chunk_count"] = len(chunks)
         await self.persist(job)
 
-    async def download_chunker_artifact(self, client: httpx.AsyncClient, downstream_job_id: str, name: str, dest: Path) -> bool:
-        response = await client.get(f"{CHUNKER_BASE_URL}/v1/jobs/{downstream_job_id}/download/{name}")
+    async def download_chunker_artifact(
+        self, client: httpx.AsyncClient, downstream_job_id: str, name: str, dest: Path
+    ) -> bool:
+        response = await client.get(
+            f"{CHUNKER_BASE_URL}/v1/jobs/{downstream_job_id}/download/{name}"
+        )
         if response.status_code == 200:
             dest.write_bytes(response.content)
             return True
@@ -721,7 +879,9 @@ class JobManager:
         telemetry_run_id: str,
     ) -> dict[str, Any]:
         chunk = chunks[index]
-        chunk_id = first_text(chunk.get("id"), chunk.get("original_id"), f"chunk_{index:06d}")
+        chunk_id = first_text(
+            chunk.get("id"), chunk.get("original_id"), f"chunk_{index:06d}"
+        )
         text = first_text(chunk.get("text"))
         metadata = {
             "input_kind": "book_chunk",
@@ -749,8 +909,12 @@ class JobManager:
             "num_variations_per_task": 1,
             "max_pairs": SFT_MAX_PAIRS_PER_CHUNK,
             "pair_concurrency": SFT_PAIR_CONCURRENCY,
-            "previous_chunk": self._neighbor_payload(chunks[index - 1] if index > 0 else None),
-            "next_chunk": self._neighbor_payload(chunks[index + 1] if index + 1 < len(chunks) else None),
+            "previous_chunk": self._neighbor_payload(
+                chunks[index - 1] if index > 0 else None
+            ),
+            "next_chunk": self._neighbor_payload(
+                chunks[index + 1] if index + 1 < len(chunks) else None
+            ),
             "enable_context_expansion": True,
             "standalone_sft": True,
             "metadata": metadata,
@@ -767,11 +931,18 @@ class JobManager:
         async with httpx.AsyncClient(timeout=8.0) as client:
             while not stop_event.is_set():
                 try:
-                    response = await client.get(f"{SFT_GENERATOR_BASE_URL}/telemetry/{run_id}", headers={'X-Service-Token': os.getenv('OPS_SERVICE_TOKEN', '')})
+                    response = await client.get(
+                        f"{SFT_GENERATOR_BASE_URL}/telemetry/{run_id}",
+                        headers={"X-Service-Token": os.getenv("OPS_SERVICE_TOKEN", "")},
+                    )
                     if response.status_code == 200:
                         snapshot = response.json()
                         if snapshot.get("status") != "not_found":
-                            progress = snapshot.get("progress") if isinstance(snapshot.get("progress"), dict) else {}
+                            progress = (
+                                snapshot.get("progress")
+                                if isinstance(snapshot.get("progress"), dict)
+                                else {}
+                            )
                             signature = (
                                 snapshot.get("status"),
                                 progress.get("stage"),
@@ -781,7 +952,9 @@ class JobManager:
                             )
                             if signature != last_signature:
                                 last_signature = signature
-                                sft = job.metrics.setdefault("pipeline", {}).setdefault("sft", {})
+                                sft = job.metrics.setdefault("pipeline", {}).setdefault(
+                                    "sft", {}
+                                )
                                 active = sft.setdefault("active", {})
                                 active[chunk_id] = {
                                     "telemetry_run_id": run_id,
@@ -796,7 +969,9 @@ class JobManager:
                     # Telemetry must not change SFT generation behavior.
                     pass
                 try:
-                    await asyncio.wait_for(stop_event.wait(), timeout=SFT_TELEMETRY_POLL_SEC)
+                    await asyncio.wait_for(
+                        stop_event.wait(), timeout=SFT_TELEMETRY_POLL_SEC
+                    )
                 except asyncio.TimeoutError:
                     pass
 
@@ -810,7 +985,9 @@ class JobManager:
         targets_total = 0
         current_targets: list[dict[str, Any]] = []
         for chunk_id, info in active.items():
-            progress = info.get("progress") if isinstance(info.get("progress"), dict) else {}
+            progress = (
+                info.get("progress") if isinstance(info.get("progress"), dict) else {}
+            )
             try:
                 pct = clamp(float(progress.get("percent") or 0.0), 0.0, 100.0)
             except Exception:
@@ -826,17 +1003,23 @@ class JobManager:
                 pc, pt = 0, 0
             targets_completed += pc
             targets_total += pt
-            current_targets.append({
-                "chunk_id": chunk_id,
-                "stage": progress.get("stage"),
-                "completed": pc,
-                "total": pt,
-                "percent": pct,
-                "target_id": progress.get("target_id"),
-                "task_type": progress.get("task_type"),
-                "generated_pairs_so_far": progress.get("generated_pairs_so_far"),
-            })
-        stage_pct = clamp(((completed + active_fraction) / total) * 100.0, 0.0, 99.0 if completed < total else 100.0)
+            current_targets.append(
+                {
+                    "chunk_id": chunk_id,
+                    "stage": progress.get("stage"),
+                    "completed": pc,
+                    "total": pt,
+                    "percent": pct,
+                    "target_id": progress.get("target_id"),
+                    "task_type": progress.get("task_type"),
+                    "generated_pairs_so_far": progress.get("generated_pairs_so_far"),
+                }
+            )
+        stage_pct = clamp(
+            ((completed + active_fraction) / total) * 100.0,
+            0.0,
+            99.0 if completed < total else 100.0,
+        )
 
         timing = job.timings.get("sft_generation", {})
         stage_elapsed = 0.0
@@ -871,14 +1054,18 @@ class JobManager:
         index: int,
     ) -> tuple[int, dict[str, Any], float]:
         chunk = chunks[index]
-        chunk_id = first_text(chunk.get("id"), chunk.get("original_id"), f"chunk_{index:06d}")
+        chunk_id = first_text(
+            chunk.get("id"), chunk.get("original_id"), f"chunk_{index:06d}"
+        )
         telemetry_run_id = f"{job.job_id}-{index:06d}-{uuid.uuid4().hex[:8]}"
         payload = self.build_sft_payload(job, chunks, index, telemetry_run_id)
         async with semaphore:
             started = time.perf_counter()
             stop_event = asyncio.Event()
             monitor = asyncio.create_task(
-                self.monitor_generator_telemetry(job, chunk_id, telemetry_run_id, stop_event),
+                self.monitor_generator_telemetry(
+                    job, chunk_id, telemetry_run_id, stop_event
+                ),
                 name=f"telemetry-{index}",
             )
             result: dict[str, Any]
@@ -886,14 +1073,25 @@ class JobManager:
                 result = {"error": True, "message": "request_not_started"}
                 for attempt in range(SFT_REQUEST_RETRIES + 1):
                     try:
-                        logger.info("SFT /run START job=%s chunk=%s attempt=%d", job.job_id, chunk_id, attempt + 1)
+                        logger.info(
+                            "SFT /run START job=%s chunk=%s attempt=%d",
+                            job.job_id,
+                            chunk_id,
+                            attempt + 1,
+                        )
                         response = await client.post(
                             f"{SFT_ORCHESTRATOR_BASE_URL}/run",
                             json=payload,
                             headers=self.sft_request_headers(job, index),
                             timeout=SFT_TIMEOUT_SEC,
                         )
-                        logger.info("SFT /run END job=%s chunk=%s status=%d elapsed=%.1fs", job.job_id, chunk_id, response.status_code, time.perf_counter() - started)
+                        logger.info(
+                            "SFT /run END job=%s chunk=%s status=%d elapsed=%.1fs",
+                            job.job_id,
+                            chunk_id,
+                            response.status_code,
+                            time.perf_counter() - started,
+                        )
                         if response.status_code >= 400:
                             result = {
                                 "error": True,
@@ -904,8 +1102,17 @@ class JobManager:
                             result = response.json()
                             break
                     except Exception as exc:
-                        logger.exception("SFT /run ERROR job=%s chunk=%s attempt=%d elapsed=%.1fs", job.job_id, chunk_id, attempt + 1, time.perf_counter() - started)
-                        result = {"error": True, "exception": f"{type(exc).__name__}: {exc}"}
+                        logger.exception(
+                            "SFT /run ERROR job=%s chunk=%s attempt=%d elapsed=%.1fs",
+                            job.job_id,
+                            chunk_id,
+                            attempt + 1,
+                            time.perf_counter() - started,
+                        )
+                        result = {
+                            "error": True,
+                            "exception": f"{type(exc).__name__}: {exc}",
+                        }
                     if attempt < SFT_REQUEST_RETRIES:
                         await asyncio.sleep(min(8.0, 1.5 * (attempt + 1)))
             finally:
@@ -923,36 +1130,66 @@ class JobManager:
             }
             return index, result, elapsed
 
-    def aggregate_sft_result(self, sft_metrics: dict[str, Any], result: dict[str, Any]) -> None:
-        timings = result.get("timings") if isinstance(result.get("timings"), dict) else {}
+    def aggregate_sft_result(
+        self, sft_metrics: dict[str, Any], result: dict[str, Any]
+    ) -> None:
+        timings = (
+            result.get("timings") if isinstance(result.get("timings"), dict) else {}
+        )
         timing_sum = sft_metrics.setdefault("timings_sum_sec", {})
         for key, value in nested_numeric_timings(timings).items():
             timing_sum[key] = round(float(timing_sum.get(key, 0.0)) + float(value), 3)
-        telemetry = result.get("telemetry") if isinstance(result.get("telemetry"), dict) else {}
-        for prefix in ("instruction_value_assessment", "instruction_generation", "candidate_processing"):
-            part = telemetry.get(prefix) if isinstance(telemetry.get(prefix), dict) else {}
-            for key, value in nested_numeric_timings(part, f"telemetry.{prefix}").items():
-                timing_sum[key] = round(float(timing_sum.get(key, 0.0)) + float(value), 3)
-        sft_metrics["generated_pairs"] = int(sft_metrics.get("generated_pairs") or 0) + int(result.get("generated_pairs_count") or 0)
-        sft_metrics["quality_pass_pairs"] = int(sft_metrics.get("quality_pass_pairs") or 0) + int(result.get("quality_pass_count") or 0)
-        sft_metrics["per_chunk_selected_pairs"] = int(sft_metrics.get("per_chunk_selected_pairs") or 0) + int(result.get("keep_count") or 0)
+        telemetry = (
+            result.get("telemetry") if isinstance(result.get("telemetry"), dict) else {}
+        )
+        for prefix in (
+            "instruction_value_assessment",
+            "instruction_generation",
+            "candidate_processing",
+        ):
+            part = (
+                telemetry.get(prefix) if isinstance(telemetry.get(prefix), dict) else {}
+            )
+            for key, value in nested_numeric_timings(
+                part, f"telemetry.{prefix}"
+            ).items():
+                timing_sum[key] = round(
+                    float(timing_sum.get(key, 0.0)) + float(value), 3
+                )
+        sft_metrics["generated_pairs"] = int(
+            sft_metrics.get("generated_pairs") or 0
+        ) + int(result.get("generated_pairs_count") or 0)
+        sft_metrics["quality_pass_pairs"] = int(
+            sft_metrics.get("quality_pass_pairs") or 0
+        ) + int(result.get("quality_pass_count") or 0)
+        sft_metrics["per_chunk_selected_pairs"] = int(
+            sft_metrics.get("per_chunk_selected_pairs") or 0
+        ) + int(result.get("keep_count") or 0)
 
-    def quality_candidates(self, raw_results: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    def quality_candidates(
+        self, raw_results: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         candidates: list[dict[str, Any]] = []
         all_pairs: list[dict[str, Any]] = []
         for result in raw_results:
             if result.get("error"):
                 continue
-            run_meta = result.get("_book2sft") if isinstance(result.get("_book2sft"), dict) else {}
+            run_meta = (
+                result.get("_book2sft")
+                if isinstance(result.get("_book2sft"), dict)
+                else {}
+            )
             for pair in result.get("final_pairs", []) or []:
                 if not isinstance(pair, dict):
                     continue
                 cloned = copy.deepcopy(pair)
-                cloned.setdefault("book2sft", {}).update({
-                    "source_chunk_id": run_meta.get("chunk_id"),
-                    "source_chunk_index": run_meta.get("chunk_index"),
-                    "job_id": None,
-                })
+                cloned.setdefault("book2sft", {}).update(
+                    {
+                        "source_chunk_id": run_meta.get("chunk_id"),
+                        "source_chunk_index": run_meta.get("chunk_index"),
+                        "job_id": None,
+                    }
+                )
                 all_pairs.append(cloned)
                 quality = cloned.get("quality_decision")
                 if quality is None:
@@ -963,7 +1200,9 @@ class JobManager:
                     cloned["selected_for_dataset"] = False
                     source_pair = cloned.setdefault("source_pair", {})
                     if isinstance(source_pair, dict):
-                        source_pair.setdefault("source_chunk_id", run_meta.get("chunk_id"))
+                        source_pair.setdefault(
+                            "source_chunk_id", run_meta.get("chunk_id")
+                        )
                     candidates.append(copy.deepcopy(cloned))
         return candidates, all_pairs
 
@@ -971,31 +1210,48 @@ class JobManager:
         artifacts = self.job_dir(job.job_id) / "artifacts"
         chunks_path = artifacts / "chunks.jsonl"
         chunks = jsonl_rows(chunks_path)
-        await self.set_stage(job, "sft_prepare", message=f"Preparing {len(chunks)} chunks for SFT", local_progress=0)
+        await self.set_stage(
+            job,
+            "sft_prepare",
+            message=f"Preparing {len(chunks)} chunks for SFT",
+            local_progress=0,
+        )
         if not chunks:
-            await self.fail(job, "SFT_NO_CHUNKS", "No chunks available for SFT generation")
+            await self.fail(
+                job, "SFT_NO_CHUNKS", "No chunks available for SFT generation"
+            )
             return
 
         sft_dir = self.job_dir(job.job_id) / "sft"
         sft_dir.mkdir(parents=True, exist_ok=True)
         sft_metrics = job.metrics.setdefault("pipeline", {}).setdefault("sft", {})
-        sft_metrics.update({
-            "total_chunks": len(chunks),
-            "completed_chunks": 0,
-            "failed_chunks": 0,
-            "rejected_chunks": 0,
-            "active": {},
-            "generated_pairs": 0,
-            "quality_pass_pairs": 0,
-            "selected_pairs": 0,
-            "sft_concurrency": SFT_CONCURRENCY,
-            "pair_concurrency": SFT_PAIR_CONCURRENCY,
-            "max_pairs_per_chunk": SFT_MAX_PAIRS_PER_CHUNK,
-        })
+        sft_metrics.update(
+            {
+                "total_chunks": len(chunks),
+                "completed_chunks": 0,
+                "failed_chunks": 0,
+                "rejected_chunks": 0,
+                "active": {},
+                "generated_pairs": 0,
+                "quality_pass_pairs": 0,
+                "selected_pairs": 0,
+                "sft_concurrency": SFT_CONCURRENCY,
+                "pair_concurrency": SFT_PAIR_CONCURRENCY,
+                "max_pairs_per_chunk": SFT_MAX_PAIRS_PER_CHUNK,
+            }
+        )
         await self.finish_stage(job, "sft_prepare")
-        await self.set_stage(job, "sft_generation", message=f"SFT generation: 0/{len(chunks)} chunks", local_progress=0)
+        await self.set_stage(
+            job,
+            "sft_generation",
+            message=f"SFT generation: 0/{len(chunks)} chunks",
+            local_progress=0,
+        )
 
-        limits = httpx.Limits(max_connections=max(20, SFT_CONCURRENCY * 3), max_keepalive_connections=max(10, SFT_CONCURRENCY * 2))
+        limits = httpx.Limits(
+            max_connections=max(20, SFT_CONCURRENCY * 3),
+            max_keepalive_connections=max(10, SFT_CONCURRENCY * 2),
+        )
         timeout = httpx.Timeout(SFT_TIMEOUT_SEC, connect=30.0)
         semaphore = asyncio.Semaphore(SFT_CONCURRENCY)
         raw_results_by_index: dict[int, dict[str, Any]] = {}
@@ -1004,19 +1260,34 @@ class JobManager:
 
         async with httpx.AsyncClient(timeout=timeout, limits=limits) as client:
             tasks = [
-                asyncio.create_task(self.run_one_sft_chunk(client, semaphore, job, chunks, i), name=f"sft-{i}")
+                asyncio.create_task(
+                    self.run_one_sft_chunk(client, semaphore, job, chunks, i),
+                    name=f"sft-{i}",
+                )
                 for i in range(len(chunks))
             ]
             for task in asyncio.as_completed(tasks):
                 index, result, elapsed = await task
                 raw_results_by_index[index] = result
-                sft_metrics["completed_chunks"] = int(sft_metrics.get("completed_chunks") or 0) + 1
+                sft_metrics["completed_chunks"] = (
+                    int(sft_metrics.get("completed_chunks") or 0) + 1
+                )
                 if result.get("error"):
-                    sft_metrics["failed_chunks"] = int(sft_metrics.get("failed_chunks") or 0) + 1
-                    errors.append({"chunk_index": index, "chunk_id": result.get("_book2sft", {}).get("chunk_id"), "result": result})
+                    sft_metrics["failed_chunks"] = (
+                        int(sft_metrics.get("failed_chunks") or 0) + 1
+                    )
+                    errors.append(
+                        {
+                            "chunk_index": index,
+                            "chunk_id": result.get("_book2sft", {}).get("chunk_id"),
+                            "result": result,
+                        }
+                    )
                 else:
                     if result.get("final_decision") == "reject":
-                        sft_metrics["rejected_chunks"] = int(sft_metrics.get("rejected_chunks") or 0) + 1
+                        sft_metrics["rejected_chunks"] = (
+                            int(sft_metrics.get("rejected_chunks") or 0) + 1
+                        )
                     self.aggregate_sft_result(sft_metrics, result)
                 sft_metrics["last_completed_chunk"] = {
                     "index": index,
@@ -1027,13 +1298,17 @@ class JobManager:
                 await self.update_sft_stage(job, emit=True)
 
         await self.finish_stage(job, "sft_generation")
-        sft_metrics["generation_wall_sec"] = round(time.monotonic() - generation_started, 3)
+        sft_metrics["generation_wall_sec"] = round(
+            time.monotonic() - generation_started, 3
+        )
         raw_results = [raw_results_by_index[i] for i in sorted(raw_results_by_index)]
         write_jsonl(sft_dir / "sft_raw_results.jsonl", raw_results)
         write_jsonl(sft_dir / "sft_errors.jsonl", errors)
 
         if int(sft_metrics.get("failed_chunks") or 0) >= len(chunks):
-            await self.fail(job, "SFT_ALL_CHUNKS_FAILED", "Every SFT /run request failed")
+            await self.fail(
+                job, "SFT_ALL_CHUNKS_FAILED", "Every SFT /run request failed"
+            )
             return
 
         candidates, all_pairs = self.quality_candidates(raw_results)
@@ -1044,28 +1319,60 @@ class JobManager:
         write_jsonl(sft_dir / "all_evaluated_pairs.jsonl", all_pairs)
         write_jsonl(sft_dir / "quality_pass_candidates.jsonl", candidates)
 
-        await self.set_stage(job, "sft_book_selection", message=f"Book-level selection from {len(candidates)} quality candidates", local_progress=5)
+        await self.set_stage(
+            job,
+            "sft_book_selection",
+            message=f"Book-level selection from {len(candidates)} quality candidates",
+            local_progress=5,
+        )
         selected_pairs: list[dict[str, Any]] = []
         selection_response: dict[str, Any] = {}
         selection_started = time.monotonic()
         if candidates:
-            book_budget = SFT_BOOK_MAX_PAIRS if SFT_BOOK_MAX_PAIRS > 0 else max(1, len(chunks) * SFT_MAX_PAIRS_PER_CHUNK)
+            book_budget = (
+                SFT_BOOK_MAX_PAIRS
+                if SFT_BOOK_MAX_PAIRS > 0
+                else max(1, len(chunks) * SFT_MAX_PAIRS_PER_CHUNK)
+            )
             payload = {
                 "book_id": job.book_title or job.filename,
                 "pairs": candidates,
                 "max_pairs": book_budget,
                 "max_per_concept": SFT_MAX_PER_CONCEPT,
             }
-            logger.info("SFT selection START job=%s candidates=%d budget=%d", job.job_id, len(candidates), book_budget)
+            logger.info(
+                "SFT selection START job=%s candidates=%d budget=%d",
+                job.job_id,
+                len(candidates),
+                book_budget,
+            )
             try:
-                async with httpx.AsyncClient(timeout=httpx.Timeout(SFT_BOOK_SELECTION_TIMEOUT_SEC, connect=30.0)) as client:
-                    response = await client.post(f"{SFT_ORCHESTRATOR_BASE_URL}/select_instruction_book", json=payload,
-                        headers={'X-Service-Token': os.getenv('OPS_SERVICE_TOKEN', '')})
+                async with httpx.AsyncClient(
+                    timeout=httpx.Timeout(SFT_BOOK_SELECTION_TIMEOUT_SEC, connect=30.0)
+                ) as client:
+                    response = await client.post(
+                        f"{SFT_ORCHESTRATOR_BASE_URL}/select_instruction_book",
+                        json=payload,
+                        headers={"X-Service-Token": os.getenv("OPS_SERVICE_TOKEN", "")},
+                    )
             except httpx.HTTPError as exc:
-                logger.exception("SFT selection ERROR job=%s elapsed=%.1fs", job.job_id, time.monotonic() - selection_started)
-                await self.fail(job, "SFT_BOOK_SELECTION_REQUEST_FAILED", f"{type(exc).__name__}: {exc}")
+                logger.exception(
+                    "SFT selection ERROR job=%s elapsed=%.1fs",
+                    job.job_id,
+                    time.monotonic() - selection_started,
+                )
+                await self.fail(
+                    job,
+                    "SFT_BOOK_SELECTION_REQUEST_FAILED",
+                    f"{type(exc).__name__}: {exc}",
+                )
                 return
-            logger.info("SFT selection END job=%s status=%d elapsed=%.1fs", job.job_id, response.status_code, time.monotonic() - selection_started)
+            logger.info(
+                "SFT selection END job=%s status=%d elapsed=%.1fs",
+                job.job_id,
+                response.status_code,
+                time.monotonic() - selection_started,
+            )
             if response.status_code >= 400:
                 await self.fail(job, "SFT_BOOK_SELECTION_FAILED", response.text)
                 return
@@ -1079,14 +1386,26 @@ class JobManager:
                 "selected_pairs": [],
                 "reason": "no_quality_pass_candidates",
             }
-        sft_metrics["book_selection_wall_sec"] = round(time.monotonic() - selection_started, 3)
+        sft_metrics["book_selection_wall_sec"] = round(
+            time.monotonic() - selection_started, 3
+        )
         sft_metrics["selected_pairs"] = len(selected_pairs)
         write_json(sft_dir / "sft_book_selection.json", selection_response)
         write_jsonl(sft_dir / "sft_pairs.jsonl", selected_pairs)
-        await self.set_stage(job, "sft_book_selection", message=f"Selected {len(selected_pairs)} SFT pairs", local_progress=100)
+        await self.set_stage(
+            job,
+            "sft_book_selection",
+            message=f"Selected {len(selected_pairs)} SFT pairs",
+            local_progress=100,
+        )
         await self.finish_stage(job, "sft_book_selection")
 
-        await self.set_stage(job, "sft_finalize", message="Building enriched and Axolotl SFT artifacts", local_progress=10)
+        await self.set_stage(
+            job,
+            "sft_finalize",
+            message="Building enriched and Axolotl SFT artifacts",
+            local_progress=10,
+        )
         chunk_index: dict[str, dict[str, Any]] = {}
         for chunk in chunks:
             for key in ("id", "original_id", "chunk_id"):
@@ -1100,30 +1419,41 @@ class JobManager:
             enriched.append({"sft": pair, "chunk": source_chunk})
             question, answer = pair_question_answer(pair)
             if question and answer:
-                axolotl.append({
-                    "messages": [
-                        {"role": "user", "content": question},
-                        {"role": "assistant", "content": answer},
-                    ],
-                    "metadata": {
-                        "book": job.book_title,
-                        "category": job.category,
-                        "chunk_id": chunk_id,
-                        "page_start": source_chunk.get("ps"),
-                        "page_end": source_chunk.get("pe"),
-                        "page_labels": source_chunk.get("page_labels"),
-                        "section": source_chunk.get("sec"),
-                    },
-                })
+                axolotl.append(
+                    {
+                        "messages": [
+                            {"role": "user", "content": question},
+                            {"role": "assistant", "content": answer},
+                        ],
+                        "metadata": {
+                            "book": job.book_title,
+                            "category": job.category,
+                            "chunk_id": chunk_id,
+                            "page_start": source_chunk.get("ps"),
+                            "page_end": source_chunk.get("pe"),
+                            "page_labels": source_chunk.get("page_labels"),
+                            "section": source_chunk.get("sec"),
+                        },
+                    }
+                )
         write_jsonl(sft_dir / "sft_pairs_with_chunks.jsonl", enriched)
-        await self.set_stage(job, "sft_finalize", message="Building enriched and Axolotl SFT artifacts", local_progress=60)
+        await self.set_stage(
+            job,
+            "sft_finalize",
+            message="Building enriched and Axolotl SFT artifacts",
+            local_progress=60,
+        )
         write_jsonl(sft_dir / "sft_axolotl.jsonl", axolotl)
         write_json(sft_dir / "sft_metrics.json", sft_metrics)
-        await self.set_stage(job, "sft_finalize", message="SFT artifacts finalized", local_progress=100)
+        await self.set_stage(
+            job, "sft_finalize", message="SFT artifacts finalized", local_progress=100
+        )
         await self.finish_stage(job, "sft_finalize")
         await self.persist(job)
 
-    async def run_pdf_command(self, args: list[str], log_path: Path) -> tuple[bool, str]:
+    async def run_pdf_command(
+        self, args: list[str], log_path: Path
+    ) -> tuple[bool, str]:
         process = await asyncio.create_subprocess_exec(
             *args,
             stdout=asyncio.subprocess.PIPE,
@@ -1141,9 +1471,13 @@ class JobManager:
         return process.returncode == 0, text[-4000:]
 
     async def run_review_pdf(self, job: JobState) -> None:
-        await self.set_stage(job, "review_pdf", message="Generating SFT review PDF", local_progress=0)
+        await self.set_stage(
+            job, "review_pdf", message="Generating SFT review PDF", local_progress=0
+        )
         if not PDF_SCRIPT.exists():
-            await self.fail(job, "PDF_TOOL_MISSING", f"Review PDF script not found: {PDF_SCRIPT}")
+            await self.fail(
+                job, "PDF_TOOL_MISSING", f"Review PDF script not found: {PDF_SCRIPT}"
+            )
             return
         base = self.job_dir(job.job_id)
         artifacts = base / "artifacts"
@@ -1166,16 +1500,24 @@ class JobManager:
             pdf_metrics["selected_pdf_skipped"] = "no_selected_pairs"
             if all_count == 0:
                 pdf_metrics["all_pdf_skipped"] = "no_evaluated_pairs"
-                await self.set_stage(job, "review_pdf", message="No SFT pairs available for PDF", local_progress=100)
+                await self.set_stage(
+                    job,
+                    "review_pdf",
+                    message="No SFT pairs available for PDF",
+                    local_progress=100,
+                )
                 await self.finish_stage(job, "review_pdf")
                 return
         common = [
             sys.executable,
             str(PDF_SCRIPT),
-            "--chunks", str(chunks),
+            "--chunks",
+            str(chunks),
             *(["--book-pdf", str(book_pdf)] if book_pdf.exists() else []),
-            "--book-title", job.book_title,
-            "--language", "fa",
+            "--book-title",
+            job.book_title,
+            "--language",
+            "fa",
             "--include-reference-text",
         ]
         if selected_count > 0:
@@ -1187,17 +1529,28 @@ class JobManager:
             if not ok:
                 await self.fail(job, "SELECTED_PDF_FAILED", tail)
                 return
-        await self.set_stage(job, "review_pdf", message="Generating audit PDF", local_progress=55)
+        await self.set_stage(
+            job, "review_pdf", message="Generating audit PDF", local_progress=55
+        )
         if all_count > 0:
             ok, tail = await self.run_pdf_command(
-                [*common, "--pairs", str(all_pairs), "--output", str(all_pdf), "--include-rejected"],
+                [
+                    *common,
+                    "--pairs",
+                    str(all_pairs),
+                    "--output",
+                    str(all_pdf),
+                    "--include-rejected",
+                ],
                 pdf_dir / "review_all_evaluated.log",
             )
             pdf_metrics["all_pdf_ok"] = ok
             if not ok:
                 await self.fail(job, "AUDIT_PDF_FAILED", tail)
                 return
-        await self.set_stage(job, "review_pdf", message="Review PDFs generated", local_progress=100)
+        await self.set_stage(
+            job, "review_pdf", message="Review PDFs generated", local_progress=100
+        )
         await self.finish_stage(job, "review_pdf")
 
     async def complete(self, job: JobState) -> None:
@@ -1212,14 +1565,18 @@ class JobManager:
         warnings: list[str] = []
         failed_chunks = int(sft_metrics.get("failed_chunks") or 0)
         if failed_chunks:
-            warnings.append(f"{failed_chunks} SFT chunk request(s) failed; see sft_errors.jsonl")
+            warnings.append(
+                f"{failed_chunks} SFT chunk request(s) failed; see sft_errors.jsonl"
+            )
         if not selected:
             warnings.append("No SFT pair survived book-level selection")
         job.status = "completed"
         job.stage = "completed"
         job.stage_progress = 100.0
         job.progress = 100.0
-        job.message = f"Completed: {len(chunks)} chunks → {len(selected)} selected SFT pairs"
+        job.message = (
+            f"Completed: {len(chunks)} chunks → {len(selected)} selected SFT pairs"
+        )
         job.completed_at = utcnow()
         job.eta_sec = 0.0
         job.result = {
@@ -1237,8 +1594,16 @@ class JobManager:
                 "all_evaluated_jsonl": f"/v1/jobs/{job.job_id}/download/all_evaluated_pairs.jsonl",
                 "sft_errors_jsonl": f"/v1/jobs/{job.job_id}/download/sft_errors.jsonl",
                 "sft_metrics_json": f"/v1/jobs/{job.job_id}/download/sft_metrics.json",
-                "review_pdf": f"/v1/jobs/{job.job_id}/download/review_selected.pdf" if (review / "review_selected.pdf").exists() else None,
-                "review_all_pdf": f"/v1/jobs/{job.job_id}/download/review_all_evaluated.pdf" if (review / "review_all_evaluated.pdf").exists() else None,
+                "review_pdf": (
+                    f"/v1/jobs/{job.job_id}/download/review_selected.pdf"
+                    if (review / "review_selected.pdf").exists()
+                    else None
+                ),
+                "review_all_pdf": (
+                    f"/v1/jobs/{job.job_id}/download/review_all_evaluated.pdf"
+                    if (review / "review_all_evaluated.pdf").exists()
+                    else None
+                ),
             },
         }
         await self.persist(job)
@@ -1262,9 +1627,21 @@ class JobManager:
             domain=data.get("domain", SFT_DEFAULT_DOMAIN),
         )
         for key in [
-            "created_at", "updated_at", "started_at", "completed_at", "status", "stage",
-            "progress", "stage_progress", "message", "eta_sec", "error", "result", "downstream_job_id",
-            "timings", "metrics",
+            "created_at",
+            "updated_at",
+            "started_at",
+            "completed_at",
+            "status",
+            "stage",
+            "progress",
+            "stage_progress",
+            "message",
+            "eta_sec",
+            "error",
+            "result",
+            "downstream_job_id",
+            "timings",
+            "metrics",
         ]:
             if key in data:
                 setattr(job, key, data[key])
@@ -1275,7 +1652,11 @@ class JobManager:
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=200)
         self.subscribers.setdefault(job_id, set()).add(queue)
         try:
-            yield {"type": "snapshot", "ts": utcnow(), "job": self.get(job_id).as_dict()}
+            yield {
+                "type": "snapshot",
+                "ts": utcnow(),
+                "job": self.get(job_id).as_dict(),
+            }
             while True:
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=15.0)
@@ -1300,6 +1681,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Book2SFT", version="0.2.0-full-pipeline", lifespan=lifespan)
 from .legacy_security import LegacySecurity
+
 app.add_middleware(LegacySecurity)
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
@@ -1340,7 +1722,11 @@ async def ready() -> JSONResponse:
     return JSONResponse(
         {
             "status": "ready" if ok else "not_ready",
-            "services": {"chunker": chunker, "sft_orchestrator": orchestrator, "sft_generator": generator},
+            "services": {
+                "chunker": chunker,
+                "sft_orchestrator": orchestrator,
+                "sft_generator": generator,
+            },
         },
         status_code=200 if ok else 503,
     )
@@ -1362,13 +1748,20 @@ async def create_job(
 ) -> dict[str, Any]:
     supplied = [f for f in (pdf_file, ocr_file, input_file) if f is not None]
     if len(supplied) != 1:
-        raise HTTPException(status_code=422, detail="Supply exactly one of pdf_file, ocr_file, input_file")
+        raise HTTPException(
+            status_code=422,
+            detail="Supply exactly one of pdf_file, ocr_file, input_file",
+        )
     upload = supplied[0]
     ext = Path(upload.filename or "").suffix.lower()
     if ext not in {".pdf", ".json"}:
-        raise HTTPException(status_code=415, detail="Only PDF and OCR JSON (.json) files are supported")
+        raise HTTPException(
+            status_code=415, detail="Only PDF and OCR JSON (.json) files are supported"
+        )
     if ocr_file is not None and ext != ".json":
-        raise HTTPException(status_code=415, detail="ocr_file must contain an OCR JSON file")
+        raise HTTPException(
+            status_code=415, detail="ocr_file must contain an OCR JSON file"
+        )
     input_type = "ocr_json" if ext == ".json" else "pdf"
     try:
         job = await manager.create(
@@ -1392,24 +1785,47 @@ async def create_job(
 
 @app.get("/v1/monitoring/jobs")
 async def monitoring_jobs(
-    q: str = "", status: str = "", input_type: str = "", stage: str = "",
-    since: str = "", until: str = "", page: int = 1, page_size: int = 25,
+    q: str = "",
+    status: str = "",
+    input_type: str = "",
+    stage: str = "",
+    since: str = "",
+    until: str = "",
+    page: int = 1,
+    page_size: int = 25,
     sort: str = "newest",
 ) -> dict[str, Any]:
     if not 1 <= page <= 1000000 or not 1 <= page_size <= 100:
-        raise HTTPException(status_code=422, detail="page must be positive and page_size must be 1..100")
+        raise HTTPException(
+            status_code=422, detail="page must be positive and page_size must be 1..100"
+        )
     if len(q) > 120 or len(since) > 45 or len(until) > 45:
         raise HTTPException(status_code=422, detail="Invalid filter length")
-    if status not in {"", "active", "queued", "running", "completed", "failed", "interrupted"}:
+    if status not in {
+        "",
+        "active",
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "interrupted",
+    }:
         raise HTTPException(status_code=422, detail="Unknown status")
     if input_type not in {"", "pdf", "ocr_json"}:
         raise HTTPException(status_code=422, detail="Unknown input type")
     if sort not in {"newest", "oldest", "slowest", "most_failed"}:
         raise HTTPException(status_code=422, detail="Unknown sort")
     return await asyncio.to_thread(
-        manager.monitor.list_jobs, q=q, status=status, input_type=input_type,
-        stage=stage, since=since, until=until, page=page,
-        page_size=page_size, sort=sort,
+        manager.monitor.list_jobs,
+        q=q,
+        status=status,
+        input_type=input_type,
+        stage=stage,
+        since=since,
+        until=until,
+        page=page,
+        page_size=page_size,
+        sort=sort,
     )
 
 
@@ -1433,25 +1849,41 @@ async def monitoring_job_detail(job_id: str) -> dict[str, Any]:
     elif summary:
         # Compact historical information survives the cleanup of data/jobs.
         payload = {
-            "job_id": job_id, "filename": summary["filename"],
-            "book_title": summary["book_title"], "category": summary["category"],
-            "domain": summary["domain"], "input_type": summary["input_type"],
-            "status": summary["status"], "stage": summary["stage"],
-            "progress": summary["progress"], "total_elapsed_sec": summary["duration_sec"],
-            "created_at": summary["created_at"], "updated_at": summary["updated_at"],
-            "started_at": summary["started_at"], "completed_at": summary["completed_at"],
+            "job_id": job_id,
+            "filename": summary["filename"],
+            "book_title": summary["book_title"],
+            "category": summary["category"],
+            "domain": summary["domain"],
+            "input_type": summary["input_type"],
+            "status": summary["status"],
+            "stage": summary["stage"],
+            "progress": summary["progress"],
+            "total_elapsed_sec": summary["duration_sec"],
+            "created_at": summary["created_at"],
+            "updated_at": summary["updated_at"],
+            "started_at": summary["started_at"],
+            "completed_at": summary["completed_at"],
             "message": "Only monitoring metadata remains; job artifacts have been cleaned up.",
-            "timings": summary["timings"], "eta_sec": None,
-            "metrics": {"pipeline": {
-                "chunker": {"chunk_count": summary["chunk_count"]},
-                "sft": {"total_chunks": summary["chunk_count"],
+            "timings": summary["timings"],
+            "eta_sec": None,
+            "metrics": {
+                "pipeline": {
+                    "chunker": {"chunk_count": summary["chunk_count"]},
+                    "sft": {
+                        "total_chunks": summary["chunk_count"],
                         "completed_chunks": summary["completed_chunks"],
                         "failed_chunks": summary["failed_chunks"],
                         "generated_pairs": summary["generated_pairs"],
                         "selected_pairs": summary["selected_pairs"],
-                        "timings_sum_sec": summary["internal_timings_sum_sec"]},
-            }},
-            "error": {"code": summary["error_code"], "details": summary["error_details"]} if summary["error_code"] else None,
+                        "timings_sum_sec": summary["internal_timings_sum_sec"],
+                    },
+                }
+            },
+            "error": (
+                {"code": summary["error_code"], "details": summary["error_details"]}
+                if summary["error_code"]
+                else None
+            ),
         }
     else:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -1460,8 +1892,12 @@ async def monitoring_job_detail(job_id: str) -> dict[str, Any]:
         for name, (relative, _) in ARTIFACTS.items()
         if (manager.job_dir(job_id) / relative).is_file()
     }
-    return {"job": payload, "summary": summary, "downloads": available,
-            "artifacts_present": bool(summary and summary.get("artifacts_present", 1))}
+    return {
+        "job": payload,
+        "summary": summary,
+        "downloads": available,
+        "artifacts_present": bool(summary and summary.get("artifacts_present", 1)),
+    }
 
 
 @app.get("/v1/monitoring/jobs/{job_id}/errors")
@@ -1472,8 +1908,13 @@ async def monitoring_job_errors(job_id: str, limit: int = 15) -> dict[str, Any]:
     if not summary and not manager.state_path(job_id).is_file():
         raise HTTPException(status_code=404, detail="Job not found")
     if not manager.job_dir(job_id).is_dir():
-        return {"available": False, "reason": "artifacts_purged", "sampled": 0,
-                "http_statuses": [], "examples": []}
+        return {
+            "available": False,
+            "reason": "artifacts_purged",
+            "sampled": 0,
+            "http_statuses": [],
+            "examples": [],
+        }
     return await asyncio.to_thread(inspect_errors, manager.job_dir(job_id), limit=limit)
 
 
@@ -1489,7 +1930,10 @@ async def job_events(job_id: str, request: Request) -> StreamingResponse:
             if await request.is_disconnected():
                 break
             yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+    return StreamingResponse(
+        stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"}
+    )
 
 
 ARTIFACTS: dict[str, tuple[str, str]] = {
@@ -1497,10 +1941,16 @@ ARTIFACTS: dict[str, tuple[str, str]] = {
     "ocr.json": ("artifacts/ocr.json", "application/json"),
     "chunker.log": ("artifacts/chunker.log", "text/plain"),
     "sft_pairs.jsonl": ("sft/sft_pairs.jsonl", "application/jsonl"),
-    "sft_pairs_with_chunks.jsonl": ("sft/sft_pairs_with_chunks.jsonl", "application/jsonl"),
+    "sft_pairs_with_chunks.jsonl": (
+        "sft/sft_pairs_with_chunks.jsonl",
+        "application/jsonl",
+    ),
     "sft_axolotl.jsonl": ("sft/sft_axolotl.jsonl", "application/jsonl"),
     "all_evaluated_pairs.jsonl": ("sft/all_evaluated_pairs.jsonl", "application/jsonl"),
-    "quality_pass_candidates.jsonl": ("sft/quality_pass_candidates.jsonl", "application/jsonl"),
+    "quality_pass_candidates.jsonl": (
+        "sft/quality_pass_candidates.jsonl",
+        "application/jsonl",
+    ),
     "sft_raw_results.jsonl": ("sft/sft_raw_results.jsonl", "application/jsonl"),
     "sft_errors.jsonl": ("sft/sft_errors.jsonl", "application/jsonl"),
     "sft_metrics.json": ("sft/sft_metrics.json", "application/json"),

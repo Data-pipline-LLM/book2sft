@@ -1,0 +1,43 @@
+reformatted /home/seyed/code/book2sft/backend/legacy_security.py
+reformatted /home/seyed/code/book2sft/backend/ops/downloads.py
+reformatted /home/seyed/code/book2sft/backend/ops/ingestion.py
+reformatted /home/seyed/code/book2sft/backend/ops/cli.py
+reformatted /home/seyed/code/book2sft/backend/ops/db.py
+reformatted /home/seyed/code/book2sft/backend/ops/main.py
+reformatted /home/seyed/code/book2sft/backend/ops/backup.py
+reformatted /home/seyed/code/book2sft/backend/monitoring_queries.py
+reformatted /home/seyed/code/book2sft/backend/ops/auth.py
+reformatted /home/seyed/code/book2sft/backend/ops/migration.py
+reformatted /home/seyed/code/book2sft/backend/ops/cleanup_worker.py
+reformatted /home/seyed/code/book2sft/backend/ops/outbox.py
+reformatted /home/seyed/code/book2sft/backend/ops/live_pipeline.py
+reformatted /home/seyed/code/book2sft/backend/ops/metadata_retention.py
+reformatted /home/seyed/code/book2sft/backend/ops/artifacts.py
+reformatted /home/seyed/code/book2sft/backend/ops/queries.py
+reformatted /home/seyed/code/book2sft/backend/ops/temporal_workflow.py
+reformatted /home/seyed/code/book2sft/tests/test_contracts.py
+reformatted /home/seyed/code/book2sft/backend/ops/workflow_logic.py
+reformatted /home/seyed/code/book2sft/backend/ops/runtime.py
+reformatted /home/seyed/code/book2sft/backend/ops/telemetry.py
+reformatted /home/seyed/code/book2sft/backend/ops/worker.py
+reformatted /home/seyed/code/book2sft/backend/ops/api.py
+reformatted /home/seyed/code/book2sft/backend/ops/analytics.py
+reformatted /home/seyed/code/book2sft/tests/test_live_pipeline.py
+reformatted /home/seyed/code/book2sft/backend/ops/schema.py
+reformatted /home/seyed/code/book2sft/tests/test_temporal_dispatch_contract.py
+reformatted /home/seyed/code/book2sft/backend/ops/llm_gateway.py
+reformatted /home/seyed/code/book2sft/backend/ops/activities.py
+reformatted /home/seyed/code/book2sft/tools/task2/benchmark_monitoring.py
+reformatted /home/seyed/code/book2sft/backend/ops/retention.py
+reformatted /home/seyed/code/book2sft/tools/task2/compare_monitoring.py
+reformatted /home/seyed/code/book2sft/backend/ops/web_routes.py
+reformatted /home/seyed/code/book2sft/backend/ops/pipeline_adapter.py
+reformatted /home/seyed/code/book2sft/tests/test_workflow.py
+reformatted /home/seyed/code/book2sft/backend/monitoring.py
+reformatted /home/seyed/code/book2sft/backend/ops/store.py
+reformatted /home/seyed/code/book2sft/tools/sft_jsonl_to_review_pdf_audit.py
+reformatted /home/seyed/code/book2sft/tests/test_ops.py
+reformatted /home/seyed/code/book2sft/backend/main.py
+
+All done! ✨ 🍰 ✨
+40 files reformatted, 3 files left unchanged.

@@ -1,4 +1,5 @@
 """Temporal workflow dispatcher with independently capacity-limited stage queues."""
+
 import asyncio
 import logging
 import os
@@ -32,46 +33,48 @@ async def run():
 
     # Workflow admission is deliberately separate from per-stage execution
     # capacity. A book may wait between stages without occupying an OCR/SFT slot.
-    workflow_capacity = _positive_int('BOOK_WORKFLOW_CAPACITY', 1000, 1000)
-    legacy_activity_capacity = _positive_int('LEGACY_ACTIVITY_WORKERS', 16, 1000)
-    configure('book2sft-worker')
+    workflow_capacity = _positive_int("BOOK_WORKFLOW_CAPACITY", 1000, 1000)
+    legacy_activity_capacity = _positive_int("LEGACY_ACTIVITY_WORKERS", 16, 1000)
+    configure("book2sft-worker")
 
     stage_config = {
-        'ocr': (
-            os.getenv('TEMPORAL_OCR_TASK_QUEUE', 'book2sft-ocr'),
-            _positive_int('OCR_STAGE_WORKERS', 16, 2000),
+        "ocr": (
+            os.getenv("TEMPORAL_OCR_TASK_QUEUE", "book2sft-ocr"),
+            _positive_int("OCR_STAGE_WORKERS", 16, 2000),
         ),
-        'chunker': (
-            os.getenv('TEMPORAL_CHUNKER_TASK_QUEUE', 'book2sft-chunker'),
-            _positive_int('CHUNKER_STAGE_WORKERS', 16, 2000),
+        "chunker": (
+            os.getenv("TEMPORAL_CHUNKER_TASK_QUEUE", "book2sft-chunker"),
+            _positive_int("CHUNKER_STAGE_WORKERS", 16, 2000),
         ),
-        'sft': (
-            os.getenv('TEMPORAL_SFT_TASK_QUEUE', 'book2sft-sft'),
-            _positive_int('SFT_STAGE_WORKERS', 16, 2000),
+        "sft": (
+            os.getenv("TEMPORAL_SFT_TASK_QUEUE", "book2sft-sft"),
+            _positive_int("SFT_STAGE_WORKERS", 16, 2000),
         ),
-        'review': (
-            os.getenv('TEMPORAL_REVIEW_TASK_QUEUE', 'book2sft-review'),
-            _positive_int('REVIEW_STAGE_WORKERS', 4, 1000),
+        "review": (
+            os.getenv("TEMPORAL_REVIEW_TASK_QUEUE", "book2sft-review"),
+            _positive_int("REVIEW_STAGE_WORKERS", 4, 1000),
         ),
-        'publish': (
-            os.getenv('TEMPORAL_PUBLISH_TASK_QUEUE', 'book2sft-publish'),
-            _positive_int('PUBLISH_STAGE_WORKERS', 4, 1000),
+        "publish": (
+            os.getenv("TEMPORAL_PUBLISH_TASK_QUEUE", "book2sft-publish"),
+            _positive_int("PUBLISH_STAGE_WORKERS", 4, 1000),
         ),
     }
     queue_names = [name for name, _ in stage_config.values()]
-    workflow_queue = os.environ.get('TEMPORAL_TASK_QUEUE', 'book2sft-books')
+    workflow_queue = os.environ.get("TEMPORAL_TASK_QUEUE", "book2sft-books")
     if len(queue_names) != len(set(queue_names)) or workflow_queue in queue_names:
-        raise RuntimeError('Workflow and pipeline stages must use distinct Temporal task queues')
+        raise RuntimeError(
+            "Workflow and pipeline stages must use distinct Temporal task queues"
+        )
 
-    db = Database(os.environ['OPS_DATABASE_URL'])
+    db = Database(os.environ["OPS_DATABASE_URL"])
     store = Store(db)
     objects = S3Artifacts(
-        os.environ['OPS_S3_BUCKET'],
-        endpoint_url=os.environ.get('OPS_S3_ENDPOINT') or None,
+        os.environ["OPS_S3_BUCKET"],
+        endpoint_url=os.environ.get("OPS_S3_ENDPOINT") or None,
     )
     client = await Client.connect(
-        os.environ.get('TEMPORAL_ADDRESS', 'temporal:7233'),
-        namespace=os.environ.get('TEMPORAL_NAMESPACE', 'default'),
+        os.environ.get("TEMPORAL_ADDRESS", "temporal:7233"),
+        namespace=os.environ.get("TEMPORAL_NAMESPACE", "default"),
     )
     stage_queues = {stage: queue for stage, (queue, _) in stage_config.items()}
 
@@ -91,13 +94,17 @@ async def run():
             try:
                 runtime = Runtime(store)
                 await runtime.heartbeat(
-                    hostname, 'book-worker', workflow_capacity,
-                    {'task_queue': workflow_queue},
+                    hostname,
+                    "book-worker",
+                    workflow_capacity,
+                    {"task_queue": workflow_queue},
                 )
                 for stage, (task_queue, capacity) in stage_config.items():
                     await runtime.heartbeat(
-                        f'{hostname}:{stage}', 'book-stage', capacity,
-                        {'stage': stage, 'task_queue': task_queue},
+                        f"{hostname}:{stage}",
+                        "book-stage",
+                        capacity,
+                        {"stage": stage, "task_queue": task_queue},
                     )
                 # Workflow descriptions are an expensive Temporal RPC. With a
                 # 512-book admission window, checking every slot every 2s would
@@ -111,7 +118,7 @@ async def run():
             except Exception:
                 # Keep the traceback: an exception class alone cannot identify
                 # whether dispatch, heartbeat or reconciliation has failed.
-                logging.getLogger(__name__).exception('Dispatcher/upkeep retry')
+                logging.getLogger(__name__).exception("Dispatcher/upkeep retry")
             await asyncio.sleep(2)
 
     upkeep_task = asyncio.create_task(upkeep())
@@ -130,7 +137,7 @@ async def run():
             Worker(
                 client,
                 task_queue=task_queue,
-                activities=activities.temporal_bindings(names=('stage',)),
+                activities=activities.temporal_bindings(names=("stage",)),
                 max_concurrent_activities=capacity,
             )
         )
@@ -146,5 +153,5 @@ async def run():
         await db.close()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     asyncio.run(run())

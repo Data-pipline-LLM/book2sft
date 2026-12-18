@@ -5,6 +5,7 @@ fixed pool of admission workers keeps up to MAX_CONCURRENCY requests active at
 the model endpoint. When demand exceeds capacity, requests wait in bounded,
 round-robin per-client queues instead of creating unbounded upstream pressure.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -31,7 +32,9 @@ def _env_int(name: str, default: int, minimum: int, maximum: int) -> int:
 MAX_CONCURRENCY = _env_int("LLM_GATEWAY_MAX_CONCURRENCY", 400, 1, 2000)
 MAX_QUEUE = _env_int("LLM_GATEWAY_MAX_QUEUE", 4000, 0, 100000)
 try:
-    UPSTREAM_TIMEOUT_SEC = max(30.0, float(os.getenv("LLM_GATEWAY_TIMEOUT_SEC", "7200")))
+    UPSTREAM_TIMEOUT_SEC = max(
+        30.0, float(os.getenv("LLM_GATEWAY_TIMEOUT_SEC", "7200"))
+    )
 except (TypeError, ValueError):
     UPSTREAM_TIMEOUT_SEC = 7200.0
 
@@ -40,12 +43,23 @@ _raw_upstream = (
     or os.getenv("VLLM_BASE_URL")
     or "http://model:8000/v1"
 ).rstrip("/")
-UPSTREAM_V1_BASE = _raw_upstream if _raw_upstream.endswith("/v1") else _raw_upstream + "/v1"
-UPSTREAM_API_KEY = os.getenv("LLM_GATEWAY_UPSTREAM_API_KEY") or os.getenv("VLLM_API_KEY", "")
+UPSTREAM_V1_BASE = (
+    _raw_upstream if _raw_upstream.endswith("/v1") else _raw_upstream + "/v1"
+)
+UPSTREAM_API_KEY = os.getenv("LLM_GATEWAY_UPSTREAM_API_KEY") or os.getenv(
+    "VLLM_API_KEY", ""
+)
 
 _HOP_BY_HOP_HEADERS = {
-    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-    "te", "trailers", "transfer-encoding", "upgrade", "host",
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailers",
+    "transfer-encoding",
+    "upgrade",
+    "host",
 }
 
 
@@ -95,7 +109,9 @@ class FairAdmissionScheduler:
             for queue in self._queues.values():
                 for admission in queue:
                     if not admission.ready.done():
-                        admission.ready.set_exception(QueueFull("LLM gateway is shutting down"))
+                        admission.ready.set_exception(
+                            QueueFull("LLM gateway is shutting down")
+                        )
             self._queues.clear()
             self._rotation.clear()
             self._waiting = 0
@@ -149,7 +165,11 @@ class FairAdmissionScheduler:
             self._active_by_client[admission.client] -= 1
             if self._active_by_client[admission.client] <= 0:
                 self._active_by_client.pop(admission.client, None)
-            elapsed_ms = max(0.0, (time.monotonic() - (admission.started_at or time.monotonic())) * 1000.0)
+            elapsed_ms = max(
+                0.0,
+                (time.monotonic() - (admission.started_at or time.monotonic()))
+                * 1000.0,
+            )
             self._service_ms_by_client[admission.client] = elapsed_ms
             if success:
                 self._total_completed += 1
@@ -181,7 +201,8 @@ class FairAdmissionScheduler:
         while True:
             async with self._condition:
                 await self._condition.wait_for(
-                    lambda: self._closed or (self._active < self.capacity and self._waiting > 0)
+                    lambda: self._closed
+                    or (self._active < self.capacity and self._waiting > 0)
                 )
                 if self._closed:
                     return
@@ -200,7 +221,12 @@ class FairAdmissionScheduler:
 
     def snapshot(self) -> dict:
         queued = {client: len(queue) for client, queue in self._queues.items() if queue}
-        clients = set(queued) | set(self._active_by_client) | set(self._completed_by_client) | set(self._failed_by_client)
+        clients = (
+            set(queued)
+            | set(self._active_by_client)
+            | set(self._completed_by_client)
+            | set(self._failed_by_client)
+        )
         return {
             "capacity": self.capacity,
             "active": self._active,
@@ -219,8 +245,12 @@ class FairAdmissionScheduler:
                     "queued": queued.get(client, 0),
                     "completed": self._completed_by_client.get(client, 0),
                     "failed": self._failed_by_client.get(client, 0),
-                    "last_queue_wait_ms": round(self._wait_ms_by_client.get(client, 0.0), 2),
-                    "last_service_ms": round(self._service_ms_by_client.get(client, 0.0), 2),
+                    "last_queue_wait_ms": round(
+                        self._wait_ms_by_client.get(client, 0.0), 2
+                    ),
+                    "last_service_ms": round(
+                        self._service_ms_by_client.get(client, 0.0), 2
+                    ),
                 }
                 for client in sorted(clients)
             },
@@ -239,7 +269,9 @@ async def lifespan(app: FastAPI):
         connect=30.0,
         pool=30.0,
     )
-    app.state.upstream = httpx.AsyncClient(limits=limits, timeout=timeout, follow_redirects=False)
+    app.state.upstream = httpx.AsyncClient(
+        limits=limits, timeout=timeout, follow_redirects=False
+    )
     app.state.scheduler = FairAdmissionScheduler(MAX_CONCURRENCY, MAX_QUEUE)
     await app.state.scheduler.start()
     try:
@@ -261,14 +293,27 @@ async def health() -> dict:
 @app.get("/ready")
 async def ready() -> dict:
     upstream: httpx.AsyncClient = app.state.upstream
-    headers = {"Authorization": f"Bearer {UPSTREAM_API_KEY}"} if UPSTREAM_API_KEY else {}
+    headers = (
+        {"Authorization": f"Bearer {UPSTREAM_API_KEY}"} if UPSTREAM_API_KEY else {}
+    )
     try:
-        response = await upstream.get(f"{UPSTREAM_V1_BASE}/models", headers=headers, timeout=5.0)
+        response = await upstream.get(
+            f"{UPSTREAM_V1_BASE}/models", headers=headers, timeout=5.0
+        )
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=503, detail=f"LLM upstream unavailable: {type(exc).__name__}") from exc
+        raise HTTPException(
+            status_code=503, detail=f"LLM upstream unavailable: {type(exc).__name__}"
+        ) from exc
     if response.status_code >= 400:
-        raise HTTPException(status_code=503, detail=f"LLM upstream readiness returned HTTP {response.status_code}")
-    return {"status": "ready", "upstream_status": response.status_code, "upstream_v1": UPSTREAM_V1_BASE}
+        raise HTTPException(
+            status_code=503,
+            detail=f"LLM upstream readiness returned HTTP {response.status_code}",
+        )
+    return {
+        "status": "ready",
+        "upstream_status": response.status_code,
+        "upstream_v1": UPSTREAM_V1_BASE,
+    }
 
 
 @app.get("/internal/metrics")
@@ -284,8 +329,13 @@ async def metrics() -> dict:
 async def proxy_v1(path: str, request: Request):
     scheduler: FairAdmissionScheduler = request.app.state.scheduler
     upstream: httpx.AsyncClient = request.app.state.upstream
-    client_name = (request.headers.get("x-llm-client") or "unclassified").strip().lower()
-    client_name = "".join(ch for ch in client_name if ch.isalnum() or ch in "-_:")[:48] or "unclassified"
+    client_name = (
+        (request.headers.get("x-llm-client") or "unclassified").strip().lower()
+    )
+    client_name = (
+        "".join(ch for ch in client_name if ch.isalnum() or ch in "-_:")[:48]
+        or "unclassified"
+    )
 
     # Discovery and metadata calls do not consume a generation slot.
     uses_slot = request.method.upper() not in {"GET", "HEAD", "OPTIONS"}
@@ -299,7 +349,9 @@ async def proxy_v1(path: str, request: Request):
         except QueueFull as exc:
             return JSONResponse(
                 status_code=503,
-                content={"error": {"type": "llm_gateway_queue_full", "message": str(exc)}},
+                content={
+                    "error": {"type": "llm_gateway_queue_full", "message": str(exc)}
+                },
                 headers={"Retry-After": "1"},
             )
 
@@ -308,7 +360,11 @@ async def proxy_v1(path: str, request: Request):
         headers: Dict[str, str] = {}
         for key, value in request.headers.items():
             lowered = key.lower()
-            if lowered in _HOP_BY_HOP_HEADERS or lowered in {"content-length", "x-llm-client", "authorization"}:
+            if lowered in _HOP_BY_HOP_HEADERS or lowered in {
+                "content-length",
+                "x-llm-client",
+                "authorization",
+            }:
                 continue
             headers[key] = value
         if UPSTREAM_API_KEY:
@@ -332,6 +388,7 @@ async def proxy_v1(path: str, request: Request):
             if key.lower() not in _HOP_BY_HOP_HEADERS
             and key.lower() not in {"content-length", "content-encoding"}
         }
+
         async def response_stream():
             nonlocal success
             try:
@@ -359,11 +416,16 @@ async def proxy_v1(path: str, request: Request):
     except httpx.TimeoutException as exc:
         if admission is not None:
             await scheduler.release(admission, success=False)
-        raise HTTPException(status_code=504, detail=f"Upstream LLM timeout: {type(exc).__name__}") from exc
+        raise HTTPException(
+            status_code=504, detail=f"Upstream LLM timeout: {type(exc).__name__}"
+        ) from exc
     except httpx.HTTPError as exc:
         if admission is not None:
             await scheduler.release(admission, success=False)
-        raise HTTPException(status_code=502, detail=f"Upstream LLM transport error: {type(exc).__name__}") from exc
+        raise HTTPException(
+            status_code=502,
+            detail=f"Upstream LLM transport error: {type(exc).__name__}",
+        ) from exc
     except Exception:
         if admission is not None:
             await scheduler.release(admission, success=False)
