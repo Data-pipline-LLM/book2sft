@@ -16,7 +16,7 @@ async def extract(client: httpx.AsyncClient, base_url: str, pdf: bytes, filename
     while True:
         response = await client.get(f'{base}/v1/jobs/{job_id}')
         response.raise_for_status()
-        status = response.json().get('status')
+        status = str(response.json().get('status') or 'queued').lower()
         if status == 'completed':
             break
         if status in {'failed', 'cancelled'}:
