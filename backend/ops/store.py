@@ -5,11 +5,13 @@ Temporal owns scheduling; this repository never schedules work from RAM or SQL.
 
 import hashlib
 import json
+import os
 import time
 import uuid
 from sqlalchemy import select, func, and_, or_, text
 from .schema import (
     jobs,
+    job_owners,
     chunks,
     attempts,
     commands,
@@ -154,6 +156,13 @@ class Store:
                 raise ValueError("invalid historical import status")
         if not key or len(key) > 128 or len(title) > 512:
             raise ValueError("invalid idempotency key/title")
+        engine = (
+            "temporal"
+            if historical_status
+            else os.getenv("OPS_ENGINE", "temporal").lower()
+        )
+        if engine not in {"temporal", "rabbit"}:
+            raise ValueError("OPS_ENGINE must be temporal or rabbit")
         semantic_config = dict(config)
         if isinstance(config.get("input_object"), dict):
             semantic_config["input_object"] = {
@@ -193,6 +202,7 @@ class Store:
                     resumable=0 if historical_status else 1,
                 )
             )
+            await conn.execute(job_owners.insert().values(job_id=jid, engine=engine))
             await conn.execute(
                 commands.insert().values(
                     id=uid(),

@@ -30,6 +30,12 @@ jobs = Table(
     C("resumable", I, nullable=False),
     C("config", T, nullable=False),
 )
+job_owners = Table(
+    "ops_job_owners",
+    metadata,
+    C("job_id", ForeignKey("ops_jobs.id"), primary_key=True),
+    C("engine", S(16), nullable=False),
+)
 Index("ops_jobs_status_created", jobs.c.status, jobs.c.created, jobs.c.id)
 Index("ops_jobs_book", jobs.c.book_id, jobs.c.created)
 commands = Table(

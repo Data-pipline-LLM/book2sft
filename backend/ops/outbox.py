@@ -3,7 +3,7 @@
 import asyncio
 import json
 from sqlalchemy import select, and_, func
-from .schema import commands, jobs, slots
+from .schema import commands, jobs, job_owners, slots
 from .runtime import Runtime
 
 
@@ -15,6 +15,9 @@ class Outbox:
     async def tick(self, limit=100):
         if not 1 <= limit <= 250:
             raise ValueError("invalid delivery batch")
+        owned_commands = commands.join(
+            job_owners, job_owners.c.job_id == commands.c.job_id
+        )
         async with self.store.db.transaction() as conn:
             active = (
                 await conn.execute(select(func.count()).select_from(slots))
@@ -22,12 +25,15 @@ class Outbox:
             starting = (
                 await conn.execute(
                     select(func.count())
-                    .select_from(commands.join(jobs, jobs.c.id == commands.c.job_id))
+                    .select_from(
+                        owned_commands.join(jobs, jobs.c.id == commands.c.job_id)
+                    )
                     .where(
                         and_(
                             commands.c.action == "create",
                             commands.c.status == "delivered",
                             jobs.c.status == "queued",
+                            job_owners.c.engine == "temporal",
                         )
                     )
                 )
@@ -36,8 +42,13 @@ class Outbox:
             # Controls must never sit behind a large historical submission backlog.
             control_query = (
                 select(commands)
+                .select_from(owned_commands)
                 .where(
-                    and_(commands.c.status == "pending", commands.c.action != "create")
+                    and_(
+                        commands.c.status == "pending",
+                        commands.c.action != "create",
+                        job_owners.c.engine == "temporal",
+                    )
                 )
                 .order_by(commands.c.created, commands.c.id)
                 .limit(limit)
@@ -47,8 +58,13 @@ class Outbox:
             ]
             create_query = (
                 select(commands)
+                .select_from(owned_commands)
                 .where(
-                    and_(commands.c.status == "pending", commands.c.action == "create")
+                    and_(
+                        commands.c.status == "pending",
+                        commands.c.action == "create",
+                        job_owners.c.engine == "temporal",
+                    )
                 )
                 .order_by(commands.c.created, commands.c.id)
                 .limit(min(budget, limit - len(batch)))

@@ -10,7 +10,16 @@ from backend.ops.activities import BookActivities
 from backend.ops.runtime import Runtime
 from backend.ops.workflow_logic import drive_book, LEGACY_STAGES
 from backend.ops.outbox import Outbox
-from backend.ops.schema import commands, chunks, stages, attempts, slots, jobs, audit
+from backend.ops.schema import (
+    commands,
+    chunks,
+    stages,
+    attempts,
+    slots,
+    jobs,
+    job_owners,
+    audit,
+)
 from backend.ops.analytics import Analytics
 from backend.ops.metadata_retention import MetadataRetention
 
@@ -153,6 +162,34 @@ class WorkflowCase(unittest.IsolatedAsyncioTestCase):
                 ).scalar_one(),
                 "delivered",
             )
+
+    async def test_engine_owner_fences_temporal_outbox(self):
+        with patch.dict("os.environ", {"OPS_ENGINE": "rabbit"}):
+            rabbit = await self.store.create(
+                "Rabbit book", {}, "op", "operator", "rabbit-key"
+            )
+        temporal = await self.store.create(
+            "Temporal book", {}, "op", "operator", "temporal-key"
+        )
+        sent = []
+
+        class Transport:
+            async def deliver(self, jid, message):
+                sent.append(jid)
+
+        self.assertEqual(await Outbox(self.store, Transport(), capacity=2).tick(), 1)
+        self.assertEqual(sent, [temporal])
+        async with self.db.transaction() as conn:
+            owner = (
+                await conn.execute(
+                    select(job_owners.c.engine).where(job_owners.c.job_id == rabbit)
+                )
+            ).scalar_one()
+        self.assertEqual(owner, "rabbit")
+        self.assertEqual(
+            await self.store.create("Rabbit book", {}, "op", "operator", "rabbit-key"),
+            rabbit,
+        )
 
     async def test_rollup_receipt_and_bounded_series(self):
         jid = await self.started()

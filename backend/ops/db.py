@@ -16,6 +16,16 @@ async def backfill_books(conn):
     await conn.execute(books.insert().from_select(["id", "title", "created"], source))
 
 
+async def backfill_job_owners(conn):
+    from sqlalchemy import exists, literal
+    from .schema import job_owners, jobs
+
+    source = select(jobs.c.id, literal("temporal")).where(
+        ~exists(select(job_owners.c.job_id).where(job_owners.c.job_id == jobs.c.id))
+    )
+    await conn.execute(job_owners.insert().from_select(["job_id", "engine"], source))
+
+
 class _TestConnection:
     def __init__(self, conn):
         self.conn = conn
@@ -76,23 +86,29 @@ class Database:
                 await conn.execute(text("SELECT pg_advisory_xact_lock(2074251201)"))
                 await conn.run_sync(metadata.create_all)
                 rows = (await conn.execute(select(versions.c.version))).scalars().all()
-                if any(v > 2 for v in rows):
+                if any(v > 3 for v in rows):
                     raise RuntimeError("database schema is newer than this application")
                 if 1 not in rows:
                     await conn.execute(versions.insert().values(version=1))
                 if 2 not in rows:
                     await backfill_books(conn)
                     await conn.execute(versions.insert().values(version=2))
+                if 3 not in rows:
+                    await backfill_job_owners(conn)
+                    await conn.execute(versions.insert().values(version=3))
             return
         async with self.transaction() as conn:
             rows = (await conn.execute(select(versions.c.version))).scalars().all()
-            if any(v > 2 for v in rows):
+            if any(v > 3 for v in rows):
                 raise RuntimeError("database schema is newer than this application")
             if 1 not in rows:
                 await conn.execute(versions.insert().values(version=1))
             if 2 not in rows:
                 await backfill_books(conn)
                 await conn.execute(versions.insert().values(version=2))
+            if 3 not in rows:
+                await backfill_job_owners(conn)
+                await conn.execute(versions.insert().values(version=3))
 
     async def close(self):
         if self.test_sqlite:
