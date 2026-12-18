@@ -4,6 +4,8 @@ Date: 2026-12-18. Source baseline: `887bf2584c3c35c7f695fa8155466108162c2463`. P
 
 Recheck at `cf4175bb55b602ecbe7656b694ced2b333d7f79f`: `reports/phase0/golden-recheck.txt` matched; `reports/phase0/pytest-recheck.txt` recorded 35 passed, 1 failed, 1 skipped; `reports/phase0/black-recheck.txt` recorded 39 files requiring formatting. The sibling `Data-construction-pipeline` checkout exists at `1bce138dffda1788643ed4ec474fb8d04c9d5c4e`, but its tree has no `services/ops_control.py`. No code or external contract was changed. Gate remains open; phase 1 is not started.
 
+External history check: `services/ops_control.py` was added in `4b7f410`, reachable from `origin/feature/pipeline-edits`. The current checkout was left untouched. Phase 0 test details are in `PHASE_0_TEST_REPORT.md`.
+
 ## Evidence and results
 
 | Check | Result | Evidence |
