@@ -1,0 +1,31 @@
+# External HTTP contracts observed in source
+
+Source: `backend/ops/pipeline_adapter.py`, `backend/main.py`, and the read-only
+`external_codes/` checkouts. These are current calls, not a proposed protocol.
+
+## OCR and Chunker
+
+Both stages currently use `CHUNKER_BASE_URL`. OCR posts a PDF to `POST /v1/jobs`
+as multipart field `pdf_file` with `X-Chunker-Mode: ocr-only`; Chunker posts the
+saved `ocr.json` as multipart field `ocr_file` through the same endpoint. Requests carry `X-Service-Token`,
+`X-Operation-ID`, `X-Input-SHA256`, `X-Book-ID`, and `X-Job-ID`. The response
+provides `job_id`. The caller polls `GET /v1/jobs/{job_id}` until `status` is
+`completed`, `failed`, or `cancelled`, then downloads `ocr.json` or
+`chunks.jsonl` from `/v1/jobs/{job_id}/download/{name}`. Cancel uses
+`POST /v1/jobs/{job_id}/cancel`. The Chunker implementation exposes these
+routes in `external_codes/Chunker_Book/api/main.py`.
+
+There is **no independent OCR checkout** under `external_codes/`. The user
+confirmed that the OCR worker should wrap the existing `ocr-only` Chunker call.
+
+## SFT
+
+The legacy caller posts to `SFT_ORCHESTRATOR_BASE_URL/run` and
+`/select_instruction_book` (see `backend/main.py`). Ops stage calls inherit
+that behavior from `backend.main` and add `X-Service-Token`, `X-Operation-ID`,
+`X-Book-ID`, and `X-Job-ID` per chunk. Cancellation calls
+`POST /v1/ops/requests/{operation}/cancel`. Request deduplication and cancel
+handling are in read-only `external_codes/Data-construction-pipeline/services/ops_control.py`.
+
+Before moving callers, capture exact request bodies, response fields, timeout
+and polling behavior in contract tests against the existing adapter.

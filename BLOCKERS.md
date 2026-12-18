@@ -1,5 +1,9 @@
 # Active blockers
 
+The OCR source question is resolved: the user authorized reusing the existing
+Chunker `ocr-only` HTTP call in a separate OCR worker. See
+`docs/EXTERNAL_CONTRACTS.md`.
+
 | Blocker | Evidence | Needed to unblock |
 | --- | --- | --- |
 | Full native workflow test needs isolated infrastructure | `tests/test_workflow.py::NativeServerCase` skipped; `reports/phase0/pytest-base.txt` | Isolated test PostgreSQL, Temporal and S3/MinIO endpoints and credentials. Docker access works outside sandbox, but Compose depends on absent sibling repositories. |
