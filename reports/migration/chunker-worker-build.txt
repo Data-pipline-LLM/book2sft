@@ -1,0 +1,48 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 623B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.1s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 253B done
+#3 DONE 0.0s
+
+#4 [build 1/2] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 30.79kB done
+#5 DONE 0.0s
+
+#6 [build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36
+#6 CACHED
+
+#7 [stage-1 2/6] COPY --from=build /install /usr/local
+#7 CACHED
+
+#8 [stage-1 3/6] WORKDIR /app
+#8 CACHED
+
+#9 [stage-1 4/6] COPY services/chunker-worker/src/ /app/
+#9 DONE 0.0s
+
+#10 [stage-1 5/6] COPY packages/ /app/packages/
+#10 DONE 0.0s
+
+#11 [stage-1 6/6] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#11 DONE 0.1s
+
+#12 exporting to image
+#12 exporting layers 0.1s done
+#12 exporting manifest sha256:69bf828c0447c275cfe90fbbca0a7a770ecf0ffd60eaca9a4fb518c14d8f0508 done
+#12 exporting config sha256:451aacc61044ca6ae1d5a99190c563d68fd22e84ec0281768f367f3dbecc4f82 done
+#12 exporting attestation manifest sha256:acc77e42a6ad66584b4123d9a4157a603497a850b101231fea948b819b5ff629 0.0s done
+#12 exporting manifest list sha256:0901ccd9e16a957d1ac6c694c8cb6b0331b29a38fd66b8d42673f5dbc9a2ea28 done
+#12 naming to docker.io/library/book2sft-chunker-worker:migration-test done
+#12 unpacking to docker.io/library/book2sft-chunker-worker:migration-test 0.0s done
+#12 DONE 0.2s
