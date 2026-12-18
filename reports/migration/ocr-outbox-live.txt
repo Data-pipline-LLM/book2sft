@@ -1,0 +1,1 @@
+OCR worker SQLite outbox persisted and confirmed one result: passed

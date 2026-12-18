@@ -1,0 +1,1 @@
+OCR queue -> claim+ack -> OCR HTTP -> MinIO -> durable q.events: passed

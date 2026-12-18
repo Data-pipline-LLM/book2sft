@@ -9,7 +9,7 @@ async def chunk(
     base_url: str,
     ocr_json: bytes,
     headers: dict[str, str],
-    poll_interval: float = 2.0,
+    poll_interval: float = 1.0,
 ) -> bytes:
     base = base_url.rstrip("/")
     response = await client.post(

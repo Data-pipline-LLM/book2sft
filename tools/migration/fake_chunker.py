@@ -1,0 +1,38 @@
+"""Disposable OCR-only HTTP fixture for local queue integration tests."""
+
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(length)
+        if (
+            self.path != "/v1/jobs"
+            or self.headers.get("X-Chunker-Mode") != "ocr-only"
+            or b'name="pdf_file"' not in body
+        ):
+            self.send_error(400)
+            return
+        self.reply(202, {"job_id": "probe-child"})
+
+    def do_GET(self):
+        if self.path == "/v1/jobs/probe-child":
+            self.reply(200, {"status": "completed"})
+        elif self.path == "/v1/jobs/probe-child/download/ocr.json":
+            self.reply(200, {"pages": [{"cells": [{"text": "probe"}]}]})
+        else:
+            self.send_error(404)
+
+    def reply(self, status, value):
+        data = json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

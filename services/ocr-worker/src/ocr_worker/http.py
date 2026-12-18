@@ -1,16 +1,17 @@
 """Call the existing Chunker OCR mode without changing its HTTP contract."""
 
 import asyncio
+from typing import BinaryIO
 import httpx
 
 
 async def extract(
     client: httpx.AsyncClient,
     base_url: str,
-    pdf: bytes,
+    pdf: bytes | BinaryIO,
     filename: str,
     headers: dict[str, str],
-    poll_interval: float = 2.0,
+    poll_interval: float = 1.0,
 ) -> bytes:
     base = base_url.rstrip("/")
     response = await client.post(
