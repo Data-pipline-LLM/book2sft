@@ -10,6 +10,7 @@ data/jobs/*
 !data/jobs/.gitkeep
 
 .env.*
+deploy/env/*.env
 .aws
 external_codes/
 

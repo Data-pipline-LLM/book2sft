@@ -13,6 +13,8 @@ __pycache__/
 .env.staging.*
 !.env.staging.example
 .env.production
+deploy/env/*.env
+!deploy/env/*.env.example
 external_codes/
 
 # Runtime snapshots are not source code
