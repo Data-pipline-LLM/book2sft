@@ -1,6 +1,9 @@
 import asyncio
 import hashlib
+import sys
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from packages.contracts import Envelope
 from sft_worker import worker
 
@@ -8,8 +11,8 @@ from sft_worker import worker
 def test_sft_execute_preserves_run_payload_and_uploads_result(monkeypatch):
     seen = {}
 
-    async def fake_generate(client, url, payload, headers, timeout):
-        seen.update(url=url, payload=payload, headers=headers)
+    async def fake_generate(payload):
+        seen.update(payload=payload)
         return {"pairs": [{"instruction": "probe"}]}
 
     async def inline_thread(func, *args):
@@ -34,9 +37,6 @@ def test_sft_execute_preserves_run_payload_and_uploads_result(monkeypatch):
         "idem",
         {"chunk": {"text": "probe"}, "request": request},
     )
-    artifact = asyncio.run(
-        worker.execute(event, Objects(), "bucket", None, "http://sft", "token")
-    )
+    artifact = asyncio.run(worker.execute(event, Objects(), "bucket"))
     assert seen["payload"] == request
-    assert seen["headers"]["X-Job-ID"] == "job"
     assert artifact["sha256"] == hashlib.sha256(seen["stored"]["Body"]).hexdigest()

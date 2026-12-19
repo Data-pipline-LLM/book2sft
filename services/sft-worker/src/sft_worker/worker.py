@@ -10,7 +10,7 @@ import uuid
 import httpx
 
 from packages.contracts import Envelope
-from .http import generate
+from .local import generate
 from .outbox import Outbox
 
 
@@ -36,20 +36,14 @@ async def claim(client, tracker_url, token, event):
     return response.json()["lease"]
 
 
-async def execute(event, objects, bucket, client, sft_url, token):
+async def execute(event, objects, bucket):
     request = event.payload["request"]
     if (
         event.chunk_id != request.get("chunk_id")
         or request.get("mode") != "instruction"
     ):
         raise ValueError("invalid SFT task")
-    headers = {
-        "X-Service-Token": token,
-        "X-Operation-ID": f"{event.job_id}:{event.attempt}:{event.chunk_id}",
-        "X-Book-ID": event.book_id,
-        "X-Job-ID": event.job_id,
-    }
-    result = await generate(client, sft_url, request, headers, 3600)
+    result = await generate(request)
     if not isinstance(result, dict) or result.get("error"):
         raise RuntimeError("SFT orchestrator returned an error")
     data = json.dumps(result, ensure_ascii=False).encode()
@@ -79,11 +73,9 @@ async def with_heartbeat(work, client, tracker_url, token, event, lease):
 async def consume(
     channel,
     tracker,
-    sft,
     objects,
     bucket,
     tracker_url,
-    sft_url,
     token,
     outbox,
     flush_lock,
@@ -138,7 +130,7 @@ async def consume(
                 continue
             try:
                 artifact = await with_heartbeat(
-                    execute(event, objects, bucket, sft, sft_url, token),
+                    execute(event, objects, bucket),
                     tracker,
                     tracker_url,
                     token,
@@ -188,7 +180,6 @@ async def run():
         raise ValueError("OPS_SERVICE_TOKEN is required")
     bucket = os.environ["OPS_S3_BUCKET"]
     tracker_url = os.environ["TRACKER_URL"]
-    sft_url = os.environ["SFT_ORCHESTRATOR_BASE_URL"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
     objects = boto3.client("s3", endpoint_url=os.getenv("OPS_S3_ENDPOINT") or None)
@@ -211,11 +202,9 @@ async def run():
                 consume(
                     channel,
                     client,
-                    client,
                     objects,
                     bucket,
                     tracker_url,
-                    sft_url,
                     token,
                     outbox,
                     lock,
