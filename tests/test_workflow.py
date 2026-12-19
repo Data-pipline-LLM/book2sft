@@ -265,13 +265,8 @@ class WorkflowCase(unittest.IsolatedAsyncioTestCase):
 
         path = (
             Path(__file__).resolve().parents[1]
-            / "external_codes/Data-construction-pipeline/services/ops_control.py"
+            / "services/sft-worker/src/sft_worker/vendor/services/ops_control.py"
         )
-        if not path.exists():
-            path = (
-                Path(__file__).resolve().parents[2]
-                / "Data-construction-pipeline/services/ops_control.py"
-            )
         spec = importlib.util.spec_from_file_location("test_request_control", path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
