@@ -1,0 +1,115 @@
+ Volume book2sft-migration-test_ocr_outbox Creating
+ Volume book2sft-migration-test_ocr_outbox Created
+ Volume book2sft-migration-test_sft_outbox_2 Creating
+ Volume book2sft-migration-test_sft_outbox_2 Created
+ Volume book2sft-migration-test_review_outbox Creating
+ Volume book2sft-migration-test_review_outbox Created
+ Volume book2sft-migration-test_publish_outbox Creating
+ Volume book2sft-migration-test_publish_outbox Created
+ Volume book2sft-migration-test_chunker_outbox Creating
+ Volume book2sft-migration-test_chunker_outbox Created
+ Volume book2sft-migration-test_sft_outbox Creating
+ Volume book2sft-migration-test_sft_outbox Created
+ Volume book2sft-migration-test_sft_outbox_3 Creating
+ Volume book2sft-migration-test_sft_outbox_3 Created
+ Container book2sft-migration-test-minio-1 Running
+ Container book2sft-migration-test-postgres-1 Running
+ Container book2sft-migration-test-rabbitmq-1 Running
+ Container book2sft-migration-test-migrate-1 Recreate
+ Container book2sft-migration-test-migrate-1 Recreated
+ Container book2sft-migration-test-tracker-1 Creating
+ Container book2sft-migration-test-tracker-api-1 Creating
+ Container book2sft-migration-test-tracker-api-1 Created
+ Container book2sft-migration-test-review-1 Creating
+ Container book2sft-migration-test-ocr-worker-1 Creating
+ Container book2sft-migration-test-sft-worker-2-1 Creating
+ Container book2sft-migration-test-publish-1 Creating
+ Container book2sft-migration-test-sft-worker-1 Creating
+ Container book2sft-migration-test-chunker-worker-1 Creating
+ Container book2sft-migration-test-sft-worker-3-1 Creating
+ Container book2sft-migration-test-tracker-1 Created
+ Container book2sft-migration-test-sft-worker-3-1 Created
+ Container book2sft-migration-test-chunker-worker-1 Created
+ Container book2sft-migration-test-sft-worker-2-1 Created
+ Container book2sft-migration-test-sft-worker-1 Created
+ Container book2sft-migration-test-publish-1 Created
+ Container book2sft-migration-test-review-1 Created
+ Container book2sft-migration-test-ocr-worker-1 Created
+ Container book2sft-migration-test-postgres-1 Waiting
+ Container book2sft-migration-test-postgres-1 Healthy
+ Container book2sft-migration-test-ops-migrate-1 Starting
+ Container book2sft-migration-test-ops-migrate-1 Started
+ Container book2sft-migration-test-ops-migrate-1 Waiting
+ Container book2sft-migration-test-ops-migrate-1 Exited
+ Container book2sft-migration-test-migrate-1 Starting
+ Container book2sft-migration-test-migrate-1 Started
+ Container book2sft-migration-test-migrate-1 Waiting
+ Container book2sft-migration-test-rabbitmq-1 Waiting
+ Container book2sft-migration-test-minio-1 Waiting
+ Container book2sft-migration-test-migrate-1 Waiting
+ Container book2sft-migration-test-migrate-1 Exited
+ Container book2sft-migration-test-migrate-1 Exited
+ Container book2sft-migration-test-tracker-api-1 Starting
+ Container book2sft-migration-test-minio-1 Healthy
+ Container book2sft-migration-test-rabbitmq-1 Healthy
+ Container book2sft-migration-test-tracker-1 Starting
+ Container book2sft-migration-test-tracker-api-1 Started
+ Container book2sft-migration-test-tracker-api-1 Waiting
+ Container book2sft-migration-test-rabbitmq-1 Waiting
+ Container book2sft-migration-test-tracker-api-1 Waiting
+ Container book2sft-migration-test-tracker-api-1 Waiting
+ Container book2sft-migration-test-tracker-api-1 Waiting
+ Container book2sft-migration-test-rabbitmq-1 Waiting
+ Container book2sft-migration-test-tracker-api-1 Waiting
+ Container book2sft-migration-test-rabbitmq-1 Waiting
+ Container book2sft-migration-test-rabbitmq-1 Waiting
+ Container book2sft-migration-test-rabbitmq-1 Waiting
+ Container book2sft-migration-test-tracker-api-1 Waiting
+ Container book2sft-migration-test-rabbitmq-1 Waiting
+ Container book2sft-migration-test-rabbitmq-1 Waiting
+ Container book2sft-migration-test-tracker-api-1 Waiting
+ Container book2sft-migration-test-tracker-1 Started
+ Container book2sft-migration-test-rabbitmq-1 Healthy
+ Container book2sft-migration-test-rabbitmq-1 Healthy
+ Container book2sft-migration-test-rabbitmq-1 Healthy
+ Container book2sft-migration-test-rabbitmq-1 Healthy
+ Container book2sft-migration-test-rabbitmq-1 Healthy
+ Container book2sft-migration-test-rabbitmq-1 Healthy
+ Container book2sft-migration-test-rabbitmq-1 Healthy
+ Container book2sft-migration-test-tracker-api-1 Healthy
+ Container book2sft-migration-test-publish-1 Starting
+ Container book2sft-migration-test-tracker-api-1 Healthy
+ Container book2sft-migration-test-chunker-worker-1 Starting
+ Container book2sft-migration-test-tracker-api-1 Healthy
+ Container book2sft-migration-test-review-1 Starting
+ Container book2sft-migration-test-tracker-api-1 Healthy
+ Container book2sft-migration-test-sft-worker-3-1 Starting
+ Container book2sft-migration-test-tracker-api-1 Healthy
+ Container book2sft-migration-test-ocr-worker-1 Starting
+ Container book2sft-migration-test-tracker-api-1 Healthy
+ Container book2sft-migration-test-sft-worker-1 Starting
+ Container book2sft-migration-test-tracker-api-1 Healthy
+ Container book2sft-migration-test-sft-worker-2-1 Starting
+ Container book2sft-migration-test-chunker-worker-1 Started
+ Container book2sft-migration-test-sft-worker-3-1 Started
+ Container book2sft-migration-test-review-1 Started
+ Container book2sft-migration-test-sft-worker-1 Started
+ Container book2sft-migration-test-ocr-worker-1 Started
+ Container book2sft-migration-test-sft-worker-2-1 Started
+ Container book2sft-migration-test-publish-1 Started
+NAME                                       IMAGE                               COMMAND                  SERVICE          CREATED          STATUS                    PORTS
+book2sft-migration-test-chunker-worker-1   local/book2sft-chunker-worker:dev   "python -m chunker_w…"   chunker-worker   13 seconds ago   Up Less than a second
+book2sft-migration-test-frontend-1         local/book2sft-frontend:dev         "/docker-entrypoint.…"   frontend         6 minutes ago    Up 6 minutes (healthy)    80/tcp, 127.0.0.1:18080->8080/tcp
+book2sft-migration-test-minio-1            minio/minio:latest                  "/usr/bin/docker-ent…"   minio            20 hours ago     Up 3 hours (healthy)      127.0.0.1:9000->9000/tcp
+book2sft-migration-test-ocr-worker-1       local/book2sft-ocr-worker:dev       "python -m ocr_worke…"   ocr-worker       13 seconds ago   Up Less than a second
+book2sft-migration-test-ops-api-1          local/book2sft-ops-api:dev          "uvicorn backend.ops…"   ops-api          7 minutes ago    Up 7 minutes (healthy)    8088/tcp
+book2sft-migration-test-postgres-1         postgres:16                         "docker-entrypoint.s…"   postgres         20 hours ago     Up 3 hours (healthy)      127.0.0.1:5433->5432/tcp
+book2sft-migration-test-publish-1          local/book2sft-publish:dev          "python -m publish.w…"   publish          13 seconds ago   Up Less than a second
+book2sft-migration-test-rabbitmq-1         rabbitmq:4-management               "docker-entrypoint.s…"   rabbitmq         20 hours ago     Up 3 hours (healthy)      4369/tcp, 5671/tcp, 15671-15672/tcp, 15691-15692/tcp, 25672/tcp, 127.0.0.1:5672->5672/tcp
+book2sft-migration-test-review-1           local/book2sft-review:dev           "python -m review.wo…"   review           13 seconds ago   Up Less than a second
+book2sft-migration-test-sft-worker-1       local/book2sft-sft-worker:dev       "python -m sft_worke…"   sft-worker       13 seconds ago   Up Less than a second
+book2sft-migration-test-sft-worker-2-1     local/book2sft-sft-worker:dev       "python -m sft_worke…"   sft-worker-2     13 seconds ago   Up Less than a second
+book2sft-migration-test-sft-worker-3-1     local/book2sft-sft-worker:dev       "python -m sft_worke…"   sft-worker-3     13 seconds ago   Up Less than a second
+book2sft-migration-test-tracker-1          local/book2sft-tracker:dev          "python -m tracker.m…"   tracker          13 seconds ago   Up 10 seconds
+book2sft-migration-test-tracker-api-1      local/book2sft-tracker:dev          "uvicorn tracker.api…"   tracker-api      13 seconds ago   Up 10 seconds (healthy)
+book2sft-migration-test-web-edge-1         local/book2sft-web-edge:dev         "uvicorn web_edge.ap…"   web-edge         7 minutes ago    Up 7 minutes (healthy)    8088/tcp

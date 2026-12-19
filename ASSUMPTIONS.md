@@ -1,5 +1,8 @@
 # Assumptions
 
+- 2026-12-19 user direction supersedes the earlier HTTP-adapter rule: OCR, Chunker, and SFT processing must run inside their respective queue workers. The supplied OCR path is an HTTP call to a separate OCR service, with no OCR model code in `external_codes`; local PDF text extraction and vision LLM transcription are used for that stage. Scanned-page quality must be measured against the former OCR service before parity can be claimed.
+- The operations API is kept as an isolated compatibility service in Compose while the public API is migrated. Its local trusted mode is enabled only in disposable test env files; the example remains disabled until authentication is added.
+
 - The new Compose stack keeps the existing operations API external through
   `LEGACY_API_URL` until the legacy cutover gate. Root `.env.example` still
   documents the legacy application; real configuration for each new service

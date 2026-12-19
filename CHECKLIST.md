@@ -20,6 +20,9 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 
 ## Phase 3 — container and environment
 
+- [x] **done (disposable embedded startup)** OCR, Chunker, SFT, Review, Tracker, compatibility API, Web Edge, and Frontend images built and started; `reports/migration/{ocr-build,embedded-worker-build,tracker-build,embedded-services-up}.txt`; commits `288131d`, `967218f`, `a688541`, `a784492`, `d082cd5`. Real LLM processing remains unverified.
+- [x] **done (empty database schema boot)** Operations migration then Tracker migration created required tables on a disposable empty PostgreSQL database; `reports/migration/empty-db-migration.txt`; commit `288131d`.
+
 - [ ] Service Dockerfiles, Compose, scoped env, successful stack golden comparison — pending.
 - [x] **done (local Compose build/start)** Nine application images built; all application containers, migration job and frontend started with disposable env files; `reports/migration/{compose-app-build,compose-full-up}.txt`. Real legacy API and external AI traffic were not tested in this Compose check.
 - [x] **done (infra only)** Isolated PostgreSQL/RabbitMQ/MinIO Compose started and probed — `reports/migration/{rabbit,minio,postgres}-live.txt`; commit `2da5243` for initial probes. Application images remain pending.

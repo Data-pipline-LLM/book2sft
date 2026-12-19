@@ -1,5 +1,11 @@
 # Phase 0 report — gate open
 
+## Embedded processors and stack boot (2026-12-19)
+
+Commits `288131d`, `967218f`, `a688541`, `a784492`, and `d082cd5` run the operations API inside Compose, migrate an empty PostgreSQL database before Tracker, embed OCR/Chunker/SFT processing in separate queue workers, and perform book selection locally in Review. The copied Chunker file and 26 SFT files match the supplied source byte for byte. `reports/migration/empty-db-migration.txt` proves both migration jobs created required tables on a disposable empty database. `reports/migration/embedded-stack-smoke.txt` records frontend-to-edge API health, readiness, 404 and 422 status checks; its first frontend start hit occupied port 8080, then passed on loopback port 18080. `reports/migration/embedded-services-up.txt` records all workers starting without restart loops. `reports/migration/pytest-embedded.txt` has 62 passed, 1 infrastructure skip. `reports/migration/golden-embedded.txt` matches the local baseline. All four changed worker images and the operations API/Tracker images built locally.
+
+The OCR source checkout contained only a call to a separate OCR HTTP service, so embedded OCR uses PyMuPDF text extraction and the configured vision LLM for image-only pages. Real LLM model quality, full book completion on these embedded processors, production authentication, load/chaos, shadow comparison, and Temporal/legacy retirement remain unverified. No production cutover occurred.
+
 ## Rabbit command retry check (2026-12-19)
 
 Tracker now consumes `command.retry` and `command.retry_chunk`, restores pending work from the previous epoch, and emits tasks using the new epoch, attempt, and idempotency key. A disposable PostgreSQL probe drove Chunker through three failures, issued an explicit retry, then verified the new task could claim while an old task could not. A second probe verified a failed SFT chunk could claim after `retry_chunk` in a new epoch. Evidence: `reports/migration/{stage-retry,lease-sweeper}-live.txt`. The service suite recorded 60 passed, 1 skipped in `reports/migration/pytest-full-retry.txt`; the local golden capture matched. Real external AI retry and cutover remain unverified.

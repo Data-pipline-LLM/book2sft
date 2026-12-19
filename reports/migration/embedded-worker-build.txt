@@ -1,0 +1,149 @@
+ Image local/book2sft-chunker-worker:dev Building
+ Image local/book2sft-review:dev Building
+ Image local/book2sft-sft-worker:dev Building
+ Image local/book2sft-ops-api:dev Building
+ Image local/book2sft-tracker:dev Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.33kB done
+#1 DONE 0.0s
+
+#2 [sft-worker internal] load build definition from Dockerfile
+#2 transferring dockerfile: 667B done
+#2 DONE 0.0s
+
+#3 [chunker-worker internal] load build definition from Dockerfile
+#3 transferring dockerfile: 623B done
+#3 DONE 0.0s
+
+#4 [review internal] load build definition from Dockerfile
+#4 transferring dockerfile: 758B done
+#4 DONE 0.0s
+
+#5 [sft-worker internal] load metadata for docker.io/library/python:3.11-slim
+#5 DONE 0.0s
+
+#6 [sft-worker internal] load .dockerignore
+#6 transferring context: 253B done
+#6 DONE 0.0s
+
+#7 [sft-worker build 1/2] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#7 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#7 DONE 0.0s
+
+#8 [chunker-worker internal] load build context
+#8 transferring context: 319.92kB 0.0s done
+#8 DONE 0.0s
+
+#9 [chunker-worker stage-1 4/6] COPY services/chunker-worker/src/ /app/
+#9 CACHED
+
+#10 [chunker-worker stage-1 5/6] COPY packages/ /app/packages/
+#10 CACHED
+
+#11 [chunker-worker stage-1 2/6] COPY --from=build /install /usr/local
+#11 CACHED
+
+#12 [chunker-worker stage-1 3/6] WORKDIR /app
+#12 CACHED
+
+#13 [chunker-worker build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36
+#13 CACHED
+
+#14 [chunker-worker stage-1 6/6] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#14 CACHED
+
+#15 [sft-worker internal] load build context
+#15 transferring context: 1.08MB 0.0s done
+#15 DONE 0.0s
+
+#16 [review internal] load build context
+#16 transferring context: 1.87MB 0.0s done
+#16 DONE 0.0s
+
+#17 [sft-worker build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36     fastapi==0.124.0 aiohttp==3.13.3 tqdm==4.67.1
+#17 CACHED
+
+#18 [sft-worker stage-1 2/6] COPY --from=build /install /usr/local
+#18 CACHED
+
+#19 [sft-worker stage-1 3/6] WORKDIR /app
+#19 CACHED
+
+#20 [review build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36 PyMuPDF==1.26.7 fastapi==0.124.0
+#20 CACHED
+
+#21 [review stage-1 2/8] COPY --from=build /install /usr/local
+#21 CACHED
+
+#22 [review stage-1 3/8] WORKDIR /app
+#22 CACHED
+
+#23 [sft-worker stage-1 4/6] COPY services/sft-worker/src/ /app/
+#23 DONE 0.0s
+
+#24 [review stage-1 4/8] COPY services/review/src/ /app/
+#24 DONE 0.0s
+
+#25 [sft-worker stage-1 5/6] COPY packages/ /app/packages/
+#25 DONE 0.0s
+
+#26 [chunker-worker] exporting to image
+#26 exporting layers done
+#26 exporting manifest sha256:b6998c31a3a26078cd0f1d2f0cf45b421c87309512c2bb27f2bdd2fc6b2e95af done
+#26 exporting config sha256:33848f4767af783fc14b1feff3de084606d4adb699dcb108616d3c9d7e2087df done
+#26 exporting attestation manifest sha256:7e7eed76c8c0dab545804f327ef5e7ba709a39562d391d1ba76ca6669bcef26d 0.0s done
+#26 exporting manifest list sha256:c0fda09bcaab581f2b4fd6a49c57e761b1f5c16f8d724fa43d894472868641a2 done
+#26 naming to docker.io/local/book2sft-chunker-worker:dev done
+#26 unpacking to docker.io/local/book2sft-chunker-worker:dev 0.0s done
+#26 DONE 0.1s
+
+#27 [review stage-1 5/8] COPY services/review/fonts/ /usr/share/fonts/truetype/dejavu/
+#27 DONE 0.0s
+
+#28 [review stage-1 6/8] COPY packages/ /app/packages/
+#28 DONE 0.0s
+
+#29 [chunker-worker] resolving provenance for metadata file
+#29 DONE 0.0s
+
+#30 [review stage-1 7/8] COPY tools/sft_jsonl_to_review_pdf_audit.py /app/tools/
+#30 DONE 0.0s
+
+#31 [sft-worker stage-1 6/6] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#31 DONE 0.2s
+
+#32 [review stage-1 8/8] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#32 DONE 0.2s
+
+#33 [review] exporting to image
+#33 ...
+
+#34 [sft-worker] exporting to image
+#34 exporting layers 0.1s done
+#34 exporting manifest sha256:156f2f2090d1c88bb24ae440f91c1b5077c5436211087723ae063f753677c03f done
+#34 exporting config sha256:c8bf7baa29f78bec6d5397a7595a26d68f9485035b4df5ddf19363923e1fd061 0.0s done
+#34 exporting attestation manifest sha256:5099139cdd33515e0c38f484ad89ab4b45fc072da9479a96dd62ef5ae17e22d1 0.0s done
+#34 exporting manifest list sha256:9da02bf18e3bb7895127c9ee46f958aae15ed6fa488dc0bcceaf27ec7db40050 0.0s done
+#34 naming to docker.io/local/book2sft-sft-worker:dev done
+#34 unpacking to docker.io/local/book2sft-sft-worker:dev 0.1s done
+#34 DONE 0.3s
+
+#33 [review] exporting to image
+#33 exporting layers 0.2s done
+#33 exporting manifest sha256:feb6f9d0604728eba69b91cc8a7c249f081b14c349c7c44850e40771523d62da 0.0s done
+#33 exporting config sha256:d529644c720d67eb6c4088a217d2000dd0f048dcc1457d9d8f04bc4c7f3d3165 done
+#33 exporting attestation manifest sha256:cddfbc1a1a0a381e589285ea8f9c976dfc9d3f6b2edff3cbae80bbfc7394600d 0.0s done
+#33 exporting manifest list sha256:ad641fe876fdbcce75dcccdb10a49760e728f17ec28dd0e84b3911ae9959099a 0.0s done
+#33 naming to docker.io/local/book2sft-review:dev
+#33 naming to docker.io/local/book2sft-review:dev done
+#33 unpacking to docker.io/local/book2sft-review:dev 0.1s done
+#33 DONE 0.3s
+
+#35 [sft-worker] resolving provenance for metadata file
+#35 DONE 0.0s
+
+#36 [review] resolving provenance for metadata file
+#36 DONE 0.0s
+ Image local/book2sft-chunker-worker:dev Built
+ Image local/book2sft-sft-worker:dev Built
+ Image local/book2sft-review:dev Built
