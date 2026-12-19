@@ -1,13 +1,11 @@
-# Active blockers
+# Active migration gates
 
-The OCR source question is resolved: the user authorized reusing the existing
-Chunker `ocr-only` HTTP call in a separate OCR worker. See
-`docs/EXTERNAL_CONTRACTS.md`.
-
-| Blocker | Evidence | Needed to unblock |
+| Gate | Current evidence | Needed to close |
 | --- | --- | --- |
-| Full native workflow test needs isolated infrastructure | `tests/test_workflow.py::NativeServerCase` skipped; `reports/phase0/pytest-base.txt` | Isolated test PostgreSQL, Temporal and S3/MinIO endpoints and credentials. Docker access works outside sandbox, but Compose depends on absent sibling repositories. |
-| Baseline formatting gate is red | `reports/phase0/black-recheck.txt`: 39 existing files would be reformatted | Make a separately reviewed formatting-only baseline commit or adopt explicit scope for unchanged legacy files, then rerun the gate. |
-| Existing tracked secrets in Git history | Removal commit `a7c5cf5`; populated sensitive variable names were counted without displaying values | Rotate affected credentials and decide whether to rewrite Git history after assessing collaborators and remotes. |
+| Real model and book acceptance | `tools/migration/live_llm_e2e.py` and `tests/test_live_llm_e2e.py`; local suite in `reports/migration/pytest-ci-local.txt` | Fill the ignored OCR, Chunker and SFT LLM env files, then run one representative PDF and ten distinct PDFs. The user deferred LLM connection testing. |
+| Shadow parity and cutover | Synthetic RabbitMQ completion and ownership probes in `reports/migration/`; Temporal remains available | Compare at least three real books against the incumbent engine, measure load, then drain active Temporal jobs before retirement. |
+| Production edge and deployment | Disposable Compose stack ran in trusted local mode | Configure and validate authenticated production ingress, deployed inventory, secrets and backups before routing real traffic. |
+| Remote CI and resilience | Local suite, golden and image builds passed; CI workflow exists | Observe a remote CI run and perform live chaos and object-store restore drills. |
+| Historical credentials | Tracking removed in `a7c5cf5`; historical Git objects may still contain values | Rotate affected credentials and decide whether Git history needs rewriting after assessing remotes and collaborators. |
 
-Phase 1 is blocked by the Phase 0 gate. No production data was changed.
+No production data was changed or cut over. Local checks do not close the real-model, production or retirement gates.

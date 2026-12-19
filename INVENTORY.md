@@ -1,6 +1,6 @@
-# Phase 0 inventory
+# Repository inventory
 
-Source snapshot: `887bf2584c3c35c7f695fa8155466108162c2463` (2026-12-18); route/env evidence commit `bb025b8`. This inventories repository declarations, not deployed services. Values of environment variables are deliberately omitted.
+Baseline source snapshot: `887bf2584c3c35c7f695fa8155466108162c2463` (2026-12-18); route/env evidence commit `bb025b8`. The first sections record the baseline. The current migration layout is summarized below. This inventories repository declarations, not deployed services. Values of environment variables are deliberately omitted.
 
 ## HTTP surface
 
@@ -34,4 +34,10 @@ Templates: `.env.example`, `.env.staging.example`. Local files present: `.env.st
 
 ## Scope and compatibility risks
 
-Moving imports touches tests, Compose commands, Docker COPY paths, frontend static paths, CLI invocations and the legacy API. File storage and operational database state must not be deleted. The legacy and ops paths can coexist, so ownership per job must be preserved during later cutover. External Chunker/SFT/model repositories and their contracts are outside this repository's change scope.
+Moving imports touches tests, Compose commands, Docker COPY paths, frontend static paths, CLI invocations and the legacy API. File storage and operational database state must not be deleted. The legacy and ops paths can coexist, so ownership per job must be preserved during later cutover.
+
+## Current migration layout (2026-12-19)
+
+`deploy/compose.infra.yml` starts PostgreSQL, RabbitMQ and MinIO. `deploy/compose.yml` starts the operations API, Web Edge, Tracker, OCR, Chunker, SFT, Review, Publish, LLM Gateway and Frontend, plus migration and bucket initialization jobs. Each application has a Dockerfile under `services/` and an env template under `deploy/env/`. The real env files are ignored by Git. `packages/contracts/` holds the versioned message envelope. The operations API still uses compatible `backend/ops/` code; Temporal and the legacy API remain in the repository pending verified cutover.
+
+OCR extracts PDF text locally and uses a vision LLM for image-only pages. Chunker and SFT execute copies of the supplied processors in their own workers. Review selects locally. Their former external OCR/Chunker/SFT HTTP contracts are historical and documented in `docs/EXTERNAL_CONTRACTS.md`; the embedded workers require LLM endpoints. The offline config and real-book acceptance runner is `tools/migration/live_llm_e2e.py`. Deployment inventory, production authentication, real model acceptance and Temporal drain remain open.

@@ -1,6 +1,6 @@
 # RabbitMQ migration master checklist
 
-Rule: mark an item complete only with a passing evidence path and commit hash. `PHASE_REPORT.md` records the active gate. No later phase begins while the preceding gate is open.
+Rule: mark an item complete only with a passing evidence path and commit hash. `PHASE_REPORT.md` records the active gate. Independent later-phase work may proceed, but cutover and retirement require their earlier acceptance gates.
 
 ## Phase 0 — baseline
 
