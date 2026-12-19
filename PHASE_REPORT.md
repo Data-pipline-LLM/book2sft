@@ -1,4 +1,4 @@
-# Phase 0 report — gate open
+# Migration phase report — gates open
 
 ## Real-model acceptance runner prepared (2026-12-19)
 

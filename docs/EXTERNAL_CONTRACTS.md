@@ -29,5 +29,4 @@ that behavior from `backend.main` and add `X-Service-Token`, `X-Operation-ID`,
 `POST /v1/ops/requests/{operation}/cancel`. Request deduplication and cancel
 handling are in read-only `external_codes/Data-construction-pipeline/services/ops_control.py`.
 
-Before moving callers, capture exact request bodies, response fields, timeout
-and polling behavior in contract tests against the existing adapter.
+The legacy adapters retain these calls while existing Temporal jobs drain.
