@@ -11,7 +11,7 @@ import uuid
 import httpx
 
 from packages.contracts import Envelope
-from .http import extract
+from .local import extract
 from .outbox import Outbox
 
 
@@ -60,24 +60,11 @@ async def claim(client, tracker_url, token, event):
     return response.json()["lease"]
 
 
-async def execute(event, objects, bucket, client, chunker_url, token):
+async def execute(event, objects, bucket):
     manifest = event.payload["input_object"]
     with tempfile.SpooledTemporaryFile(max_size=10 * 1024 * 1024) as stream:
         await asyncio.to_thread(download, objects, bucket, manifest, stream)
-        headers = {
-            "X-Service-Token": token,
-            "X-Operation-ID": f"chunker:{event.job_id}:{event.attempt}:ocr",
-            "X-Input-SHA256": manifest["sha256"],
-            "X-Book-ID": event.book_id,
-            "X-Job-ID": event.job_id,
-        }
-        result = await extract(
-            client,
-            chunker_url,
-            stream,
-            event.payload.get("filename", "book.pdf"),
-            headers,
-        )
+        result = await asyncio.to_thread(extract, stream.read())
     return await asyncio.to_thread(upload, objects, bucket, result)
 
 
@@ -104,11 +91,9 @@ async def with_heartbeat(work, client, tracker_url, token, event, lease):
 async def consume(
     channel,
     tracker,
-    chunker,
     objects,
     bucket,
     tracker_url,
-    chunker_url,
     token,
     outbox,
     flush_lock,
@@ -163,7 +148,7 @@ async def consume(
                 continue
             try:
                 artifact = await with_heartbeat(
-                    execute(event, objects, bucket, chunker, chunker_url, token),
+                    execute(event, objects, bucket),
                     tracker,
                     tracker_url,
                     token,
@@ -212,7 +197,6 @@ async def run():
         raise ValueError("OPS_SERVICE_TOKEN is required")
     bucket = os.environ["OPS_S3_BUCKET"]
     tracker_url = os.environ["TRACKER_URL"]
-    chunker_url = os.environ["CHUNKER_BASE_URL"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
     objects = boto3.client("s3", endpoint_url=os.getenv("OPS_S3_ENDPOINT") or None)
@@ -235,11 +219,9 @@ async def run():
                 consume(
                     channel,
                     client,
-                    client,
                     objects,
                     bucket,
                     tracker_url,
-                    chunker_url,
                     token,
                     outbox,
                     lock,
