@@ -7,11 +7,12 @@ persistent SQLite outbox volumes.
 
 Copy each `deploy/env/*.env.example` to its matching `.env` file and replace
 the example credentials. Configure `deploy/env/infra.env` for Compose variable
-substitution. These real env files are ignored by Git. Set `CHUNKER_BASE_URL`,
-`SFT_ORCHESTRATOR_BASE_URL`, and `LEGACY_API_URL` to the existing external
-services; the examples use `host.docker.internal` on Linux. Keep the legacy
-operations API running while existing jobs drain. `web-edge` proxies its public
-API, so its availability still depends on that API.
+substitution. These real env files are ignored by Git. Set `OCR_LLM_URL` to a
+vision-capable chat-completions endpoint, `CHUNKER_LLM_URL` to a text
+chat-completions endpoint, and `VLLM_BASE_URL` to the SFT model's `/v1` base
+URL. Set their model names and keys in the corresponding service env files.
+`USE_MOCK_MODEL=0` is required. The workers no longer call external OCR,
+Chunker or SFT HTTP services. `web-edge` proxies the in-stack `ops-api`.
 
 ```sh
 docker compose --env-file deploy/env/infra.env \
@@ -20,14 +21,25 @@ docker compose --env-file deploy/env/infra.env \
   -f deploy/compose.infra.yml -f deploy/compose.yml up -d --wait
 ```
 
-The one-shot `migrate` service must finish before Tracker starts. Review
+The one-shot `ops-migrate` and `migrate` services must finish before Tracker
+starts; `storage-init` ensures the MinIO bucket exists. Review
 includes the existing PDF script and licensed DejaVu fonts. `frontend` is the
 only application service with a host port (`FRONTEND_PORT`, default `8080`).
 Do not run `docker compose down -v` on a stack with real data or pending worker
 outboxes.
 
-The local stack build and full application startup were checked with
-disposable credentials in `reports/migration/compose-app-build.txt` and
-`reports/migration/compose-full-up.txt`. For that startup check, `web-edge`
-used the Tracker `/health` endpoint as a temporary upstream health stub.
-External AI services and the real legacy API were not exercised.
+Before a real-book run, check service configuration without contacting the LLM:
+
+```sh
+python -m tools.migration.live_llm_e2e
+```
+
+Then run `python -m tools.migration.live_llm_e2e --pdf /path/to/book.pdf`.
+Pass ten distinct PDF paths after `--pdf` for the ten-book acceptance run.
+The script checks OCR through Publish, SFT fan-in, and the downloaded dataset
+checksum. Use a representative book expected to yield accepted pairs.
+
+`OPS_TRUSTED_LOCAL_MODE=true` is only suitable for a private disposable test
+stack. The example disables it; production traffic requires an authenticated
+edge before cutover. The local disposable Compose smoke and migration checks
+are recorded in `reports/migration/{embedded-stack-smoke,empty-db-migration}.txt`.

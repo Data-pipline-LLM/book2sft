@@ -33,3 +33,27 @@ including Rabbit outbox bytes. MinIO object bytes need a separate backup.
 
 `reports/migration/embedded-ocr-live.txt` verifies the public upload through
 the embedded OCR stage and cancellation fencing on the disposable Compose stack.
+
+## Real model acceptance script
+
+Fill the gitignored `deploy/env/*.env` files from their examples. Set the OCR
+model to one that accepts image input. The first command checks configuration
+without contacting the LLM or the stack:
+
+```bash
+python -m tools.migration.live_llm_e2e
+```
+
+Start the Compose stack with those files, then use a representative PDF that
+should produce at least one accepted training pair:
+
+```bash
+python -m tools.migration.live_llm_e2e --pdf /path/to/book.pdf --base-url http://127.0.0.1:8080
+```
+
+For the ten-book gate, list ten distinct PDF paths after `--pdf`.
+
+The script submits through the public edge, waits for completion, checks all
+five stages and every SFT chunk, then downloads the selected SFT dataset and
+verifies its checksum. It prints the job ID for follow-up if it times out. It
+does not cancel a timed-out job.

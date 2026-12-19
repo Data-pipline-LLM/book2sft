@@ -1,7 +1,9 @@
 # External HTTP contracts observed in source
 
 Source: `backend/ops/pipeline_adapter.py`, `backend/main.py`, and the read-only
-`external_codes/` checkouts. These are current calls, not a proposed protocol.
+`external_codes/` checkouts. These are the historical external calls preserved
+for the legacy path. The Rabbit workers now embed processing code; see
+`docs/EMBEDDED_PROCESSORS.md`.
 
 ## OCR and Chunker
 
