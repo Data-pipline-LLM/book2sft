@@ -165,7 +165,7 @@ async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
     likely_current = bool(
         preflight
         and preflight["engine"] == "rabbit"
-        and preflight["status"] == "running"
+        and preflight["status"] in {"running", "pause_requested"}
         and preflight["epoch"] == event.epoch
         and preflight["attempt"] == event.attempt
         and preflight["book_id"] == event.book_id
@@ -204,7 +204,7 @@ async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
                 and stage
                 and job["engine"] == "rabbit"
                 and job["book_id"] == event.book_id
-                and job["status"] == "running"
+                and job["status"] in {"running", "pause_requested"}
                 and job["epoch"] == event.epoch
                 and job["attempt"] == event.attempt
                 and stage["status"] == "running"
@@ -400,7 +400,7 @@ async def apply_publish_result(pool, event: Envelope) -> bool:
                 job
                 and stage
                 and job["engine"] == "rabbit"
-                and job["status"] == "running"
+                and job["status"] in {"running", "pause_requested"}
                 and job["book_id"] == event.book_id
                 and job["epoch"] == event.epoch
                 and job["attempt"] == event.attempt
@@ -539,7 +539,7 @@ async def apply_review_result(pool, event: Envelope, objects, bucket) -> bool:
     likely_current = bool(
         preflight
         and preflight["engine"] == "rabbit"
-        and preflight["status"] == "running"
+        and preflight["status"] in {"running", "pause_requested"}
         and preflight["book_id"] == event.book_id
         and preflight["epoch"] == event.epoch
         and preflight["attempt"] == event.attempt
@@ -589,7 +589,7 @@ async def apply_review_result(pool, event: Envelope, objects, bucket) -> bool:
                 job
                 and stage
                 and job["engine"] == "rabbit"
-                and job["status"] == "running"
+                and job["status"] in {"running", "pause_requested"}
                 and job["book_id"] == event.book_id
                 and job["epoch"] == event.epoch
                 and job["attempt"] == event.attempt
@@ -729,7 +729,7 @@ async def apply_sft_result(pool, event: Envelope, objects, bucket) -> bool:
         preflight
         and preflight["engine"] == "rabbit"
         and preflight["book_id"] == event.book_id
-        and preflight["status"] == "running"
+        and preflight["status"] in {"running", "pause_requested"}
         and preflight["epoch"] == event.epoch
         and preflight["attempt"] == event.attempt
         and preflight["chunk_status"] == "running"
@@ -777,7 +777,7 @@ async def apply_sft_result(pool, event: Envelope, objects, bucket) -> bool:
                 and attempt
                 and job["engine"] == "rabbit"
                 and job["book_id"] == event.book_id
-                and job["status"] == "running"
+                and job["status"] in {"running", "pause_requested"}
                 and job["epoch"] == event.epoch
                 and job["attempt"] == event.attempt
                 and chunk["status"] == "running"

@@ -8,7 +8,7 @@ import asyncpg
 import boto3
 
 from .outbox import relay_once
-from .commands import consume, sweep_cancel
+from .commands import consume, sweep_cancel, sweep_pause
 from .events import consume as consume_events
 from .rabbit import connect, declare
 from .sweeper import sweep_expired
@@ -32,6 +32,7 @@ async def run():
                     await asyncio.sleep(5)
                 else:
                     await sweep_cancel(pool)
+                    await sweep_pause(pool)
                     if asyncio.get_running_loop().time() - last_sweep >= 10:
                         await sweep_expired(pool)
                         last_sweep = asyncio.get_running_loop().time()

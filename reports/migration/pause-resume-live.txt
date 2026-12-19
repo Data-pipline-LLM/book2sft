@@ -1,0 +1,1 @@
+Pause waits for active lease; expiry settles; resume requeues stage: passed

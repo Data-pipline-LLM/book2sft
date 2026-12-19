@@ -204,6 +204,211 @@ async def sweep_cancel(pool) -> int:
     return settled
 
 
+async def apply_pause(pool, event: Envelope) -> bool:
+    if (
+        event.event_type != "command.pause"
+        or event.payload.get("command_id") != event.event_id
+    ):
+        raise ValueError("invalid pause command")
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            job = await conn.fetchrow(
+                "SELECT j.id,j.book_id,j.status,j.epoch,j.revision,o.engine "
+                "FROM ops_jobs j JOIN ops_job_owners o ON o.job_id=j.id "
+                "WHERE j.id=$1 FOR UPDATE OF j",
+                event.job_id,
+            )
+            if not job or job["engine"] != "rabbit" or job["book_id"] != event.book_id:
+                raise ValueError("pause has no Rabbit-owned job")
+            command = await conn.fetchrow(
+                "SELECT action,status FROM ops_commands WHERE id=$1 AND job_id=$2 FOR UPDATE",
+                event.event_id,
+                event.job_id,
+            )
+            if not command or command["action"] != "pause":
+                raise ValueError("pause command missing")
+            if command["status"] == "completed":
+                return False
+            if job["status"] != "pause_requested" or job["epoch"] != event.epoch:
+                await conn.execute(
+                    "UPDATE ops_commands SET status='completed',completed=$2,result=$3 WHERE id=$1",
+                    event.event_id,
+                    time.time(),
+                    json.dumps({"status": job["status"]}),
+                )
+                return False
+            active = await conn.fetchval(
+                "SELECT (SELECT count(*) FROM ops_stages WHERE job_id=$1 AND status='running') "
+                "+ (SELECT count(*) FROM ops_chunks WHERE job_id=$1 AND status='running')",
+                job["id"],
+            )
+            if active:
+                await conn.execute(
+                    "UPDATE ops_commands SET status='delivered' WHERE id=$1",
+                    event.event_id,
+                )
+                return False
+            now = time.time()
+            await conn.execute(
+                "UPDATE ops_jobs SET status='paused',revision=revision+1,updated=$2 WHERE id=$1",
+                job["id"],
+                now,
+            )
+            await conn.execute(
+                "INSERT INTO ops_events(id,job_id,at,kind,detail) VALUES($1,$2,$3,'state',$4)",
+                str(uuid.uuid4()),
+                job["id"],
+                now,
+                json.dumps(
+                    {
+                        "from": "pause_requested",
+                        "to": "paused",
+                        "revision": job["revision"] + 1,
+                    }
+                ),
+            )
+            await conn.execute(
+                "UPDATE ops_commands SET status='completed',completed=$2,result=$3 WHERE id=$1",
+                event.event_id,
+                now,
+                json.dumps({"status": "paused"}),
+            )
+            return True
+
+
+async def sweep_pause(pool) -> int:
+    async with pool.acquire() as conn:
+        pending = await conn.fetch(
+            "SELECT c.id,j.id AS job_id,j.book_id,j.epoch,j.attempt "
+            "FROM ops_commands c JOIN ops_jobs j ON j.id=c.job_id "
+            "JOIN ops_job_owners o ON o.job_id=j.id "
+            "WHERE c.action='pause' AND c.status IN ('pending','delivered') "
+            "AND o.engine='rabbit' LIMIT 100"
+        )
+    settled = 0
+    for row in pending:
+        event = Envelope(
+            row["id"],
+            "command.pause",
+            1,
+            row["job_id"],
+            row["book_id"],
+            None,
+            row["attempt"],
+            row["epoch"],
+            row["id"],
+            {"command_id": row["id"], "action": "pause"},
+        )
+        settled += await apply_pause(pool, event)
+    return settled
+
+
+async def apply_resume(pool, event: Envelope) -> bool:
+    if (
+        event.event_type != "command.resume"
+        or event.payload.get("command_id") != event.event_id
+    ):
+        raise ValueError("invalid resume command")
+    from .sweeper import requeue
+
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            job = await conn.fetchrow(
+                "SELECT j.id,j.book_id,j.status,j.epoch,j.attempt,j.revision,j.config,o.engine "
+                "FROM ops_jobs j JOIN ops_job_owners o ON o.job_id=j.id "
+                "WHERE j.id=$1 FOR UPDATE OF j",
+                event.job_id,
+            )
+            if not job or job["engine"] != "rabbit" or job["book_id"] != event.book_id:
+                raise ValueError("resume has no Rabbit-owned job")
+            command = await conn.fetchrow(
+                "SELECT action,status FROM ops_commands WHERE id=$1 AND job_id=$2 FOR UPDATE",
+                event.event_id,
+                event.job_id,
+            )
+            if not command or command["action"] != "resume":
+                raise ValueError("resume command missing")
+            if command["status"] == "completed":
+                return False
+            if job["status"] != "resume_requested" or job["epoch"] != event.epoch:
+                raise ValueError("resume command superseded")
+            done_stages = {
+                row["name"]
+                for row in await conn.fetch(
+                    "SELECT name FROM ops_stages WHERE job_id=$1 AND status='completed'",
+                    job["id"],
+                )
+            }
+            done_chunks = {
+                row["id"]
+                for row in await conn.fetch(
+                    "SELECT id FROM ops_chunks WHERE job_id=$1 AND status='completed'",
+                    job["id"],
+                )
+            }
+            latest = {}
+            async for row in conn.cursor(
+                "SELECT body,routing_key FROM tracker_outbox WHERE routing_key IN "
+                "('q.ocr','q.chunker','q.sft','q.review','q.publish') ORDER BY created_at,id"
+            ):
+                task = Envelope.from_json(row["body"])
+                if task.job_id == job["id"] and task.epoch == job["epoch"]:
+                    latest[(row["routing_key"], task.chunk_id)] = task
+            if not latest:
+                config = json.loads(job["config"])
+                stage = "chunker" if config.get("input_type") == "ocr_json" else "ocr"
+                task = Envelope(
+                    str(uuid.uuid4()),
+                    stage + ".requested",
+                    1,
+                    job["id"],
+                    job["book_id"],
+                    None,
+                    job["attempt"],
+                    job["epoch"],
+                    f'{stage}:{job["id"]}:{job["epoch"]}',
+                    {
+                        "input_object": config["input_object"],
+                        "filename": config.get("filename", "book.pdf"),
+                    },
+                )
+                latest[("q." + stage, None)] = task
+            now = time.time()
+            await conn.execute(
+                "UPDATE ops_jobs SET status='running',revision=revision+1,updated=$2 WHERE id=$1",
+                job["id"],
+                now,
+            )
+            await conn.execute(
+                "INSERT INTO ops_events(id,job_id,at,kind,detail) VALUES($1,$2,$3,'state',$4)",
+                str(uuid.uuid4()),
+                job["id"],
+                now,
+                json.dumps(
+                    {
+                        "from": "resume_requested",
+                        "to": "running",
+                        "revision": job["revision"] + 1,
+                    }
+                ),
+            )
+            await conn.execute(
+                "UPDATE ops_commands SET status='completed',completed=$2,result=$3 WHERE id=$1",
+                event.event_id,
+                now,
+                json.dumps({"status": "running"}),
+            )
+            for (queue, chunk_id), task in latest.items():
+                if (
+                    queue[2:] in done_stages
+                    or queue == "q.sft"
+                    and chunk_id in done_chunks
+                ):
+                    continue
+                await requeue(conn, task, queue)
+            return True
+
+
 async def consume(pool, channel):
     queue = await channel.get_queue("q.commands")
     await channel.set_qos(prefetch_count=10)
@@ -215,6 +420,10 @@ async def consume(pool, channel):
                     await apply_create(pool, event)
                 elif event.event_type == "command.cancel":
                     await apply_cancel(pool, event)
+                elif event.event_type == "command.pause":
+                    await apply_pause(pool, event)
+                elif event.event_type == "command.resume":
+                    await apply_resume(pool, event)
                 else:
                     raise ValueError("unsupported Rabbit command")
             except (ValueError, TypeError) as exc:

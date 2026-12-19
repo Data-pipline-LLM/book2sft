@@ -177,7 +177,7 @@ async def heartbeat(pool, event: Envelope, lease: str) -> bool:
                 "WHERE c.job_id=j.id AND a.job_id=j.id AND a.chunk_id=c.id "
                 "AND c.job_id=$1 AND c.id=$2 AND a.id=$3 AND a.status='running' "
                 "AND c.attempt=a.number "
-                "AND j.epoch=$4 AND j.status='running' RETURNING c.id",
+                "AND j.epoch=$4 AND j.status IN ('running','pause_requested') RETURNING c.id",
                 event.job_id,
                 event.chunk_id,
                 lease,
@@ -191,7 +191,8 @@ async def heartbeat(pool, event: Envelope, lease: str) -> bool:
         updated = await conn.fetchval(
             "UPDATE ops_stages s SET updated=$5 FROM ops_jobs j "
             "WHERE s.job_id=j.id AND s.job_id=$1 AND s.name=$2 AND s.lease=$3 "
-            "AND s.status='running' AND j.epoch=$4 AND j.status='running' "
+            "AND s.status='running' AND j.epoch=$4 "
+            "AND j.status IN ('running','pause_requested') "
             "RETURNING s.lease",
             event.job_id,
             stage,
