@@ -1,5 +1,15 @@
 # Phase 0 report — gate open
 
+## Rabbit pipeline progress (2026-12-19, full local path)
+
+`reports/migration/pdf-to-publish-live.txt` records one disposable job that
+started from a PDF and reached completed through OCR, Chunker, two SFT chunks,
+book-level Review/PDF and Publish. `reports/migration/lease-sweeper-live.txt`
+shows expired stage and SFT chunk claims republished from durable state and
+claimed again. Commits `877feec` and `8ad3450` contain these checks. External
+Chunker and SFT HTTP responses were synthetic fixtures; real model parity,
+load and chaos gates remain open.
+
 ## Rabbit pipeline progress (2026-12-19)
 
 Commits `173ac7a` and `e54ce2a` added independent Review and Publish workers.

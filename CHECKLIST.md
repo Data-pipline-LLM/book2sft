@@ -28,6 +28,7 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 - [ ] RabbitMQ relay, tracker tests, three full-book shadow comparisons without mismatch — pending.
 - [x] **done (local pipeline slice)** OCR → Chunker → two SFT chunks → Review task on disposable RabbitMQ/PostgreSQL/MinIO stack; `reports/migration/{ocr-to-chunker,chunker-to-sft,sft-to-review,sft-two-chunk}-live.txt`; commits `c55efd2`, `801a3ec`, `989573b`, `73b8e93`. Shadow comparison and Review execution remain unverified.
 - [x] **done (local synthetic completion)** Supplied OCR JSON → Chunker → two SFT chunks → book selection and Review PDF → Publish → completed job; `reports/migration/{review-to-publish,publish-complete}-live.txt`; commits `173ac7a`, `e54ce2a`. Real AI parity and shadow comparison remain unverified.
+- [x] **done (full local synthetic path and lease recovery)** PDF → OCR → Chunker → two SFT chunks → Review PDF → Publish → completed; expired stage and chunk claims republished; `reports/migration/{pdf-to-publish,lease-sweeper}-live.txt`; commits `877feec`, `8ad3450`. Real book and chaos gates remain unverified.
 
 ## Phase 5 — flagged cutover
 

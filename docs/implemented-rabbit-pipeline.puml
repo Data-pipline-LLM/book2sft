@@ -52,8 +52,7 @@ Publish --> MQ : durable done / failed outbox
 
 note bottom of Tracker
   Verified locally with synthetic HTTP fixtures:
-  OCR -> Chunker handoff verified separately.
-  Supplied OCR JSON -> Chunker -> two SFT chunks ->
+  PDF -> OCR -> Chunker -> two SFT chunks ->
   Review PDF -> Publish -> completed job verified locally.
   Real AI service parity and production cutover remain open.
 end note
