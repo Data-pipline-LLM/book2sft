@@ -1,5 +1,9 @@
 # Phase 0 report — gate open
 
+## Real-model acceptance runner prepared (2026-12-19)
+
+Commit `691a5d6` adds `tools/migration/live_llm_e2e.py`. Without `--pdf` it validates the gitignored service env files and makes no network requests. With one or more PDF paths it submits each through the public stack and checks OCR, Chunker, SFT fan-in, Review, Publish and the selected dataset checksum. `tests/test_live_llm_e2e.py` exercises configuration rejection and successful response checks with a mocked HTTP transport. `reports/migration/pytest-live-script.txt` records 64 passed, 1 infrastructure skip. No real LLM connection or book run was attempted in this phase; the real-model acceptance gate remains open until the user fills the LLM env files and runs the script.
+
 ## Embedded processors and stack boot (2026-12-19)
 
 Metadata backup/restore on Rabbit-owned jobs initially failed because the outbox contains binary envelopes and timestamps. Commit `234cbb4` serializes those typed fields and restores them with checksum validation. `reports/migration/backup-restore-live.txt` records a successful drill between two disposable PostgreSQL databases; object bytes are outside this metadata backup and still require an object-store backup.

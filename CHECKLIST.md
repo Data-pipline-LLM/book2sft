@@ -38,6 +38,8 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 
 ## Phase 5 — flagged cutover
 
+- [ ] **unverified (real model acceptance ready)** `tools/migration/live_llm_e2e.py` checks one or more real PDFs after service env files are filled; implementation/test commit `691a5d6`, suite evidence `reports/migration/pytest-live-script.txt`. No real model result or ten distinct successful books yet.
+
 - [ ] One owner per job, queue workers, ten successful books, section 38 and load checks — pending.
 - [x] **done (synthetic repeatability only)** Ten sequential PDF jobs on Compose reached completed; `reports/migration/ten-pdf-jobs-live.txt`. The real-book cutover criterion remains unverified.
 - [x] **done (ownership slice)** `OPS_ENGINE` is stored per job in the create transaction; Temporal outbox ignores Rabbit jobs; `reports/migration/owner-migration-live.txt`, `reports/migration/command-live.txt`, commit `4ee3bc7` and `25f6d4a`.
