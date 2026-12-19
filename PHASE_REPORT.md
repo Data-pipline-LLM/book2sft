@@ -8,6 +8,8 @@ Commits `288131d`, `967218f`, `a688541`, `a784492`, and `d082cd5` run the operat
 
 The OCR source checkout contained only a call to a separate OCR HTTP service, so embedded OCR uses PyMuPDF text extraction and the configured vision LLM for image-only pages. Real LLM model quality, full book completion on these embedded processors, production authentication, load/chaos, shadow comparison, and Temporal/legacy retirement remain unverified. No production cutover occurred.
 
+`reports/migration/embedded-ocr-live.txt` records a public PDF upload through Frontend, Web Edge, operations API, RabbitMQ, local OCR worker, Tracker and MinIO. OCR reached completed, then cancellation settled before queued Chunker work could run. This used embedded PDF text; scanned-page vision and downstream real model calls remain unverified.
+
 ## Rabbit command retry check (2026-12-19)
 
 Tracker now consumes `command.retry` and `command.retry_chunk`, restores pending work from the previous epoch, and emits tasks using the new epoch, attempt, and idempotency key. A disposable PostgreSQL probe drove Chunker through three failures, issued an explicit retry, then verified the new task could claim while an old task could not. A second probe verified a failed SFT chunk could claim after `retry_chunk` in a new epoch. Evidence: `reports/migration/{stage-retry,lease-sweeper}-live.txt`. The service suite recorded 60 passed, 1 skipped in `reports/migration/pytest-full-retry.txt`; the local golden capture matched. Real external AI retry and cutover remain unverified.

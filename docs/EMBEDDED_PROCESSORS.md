@@ -30,3 +30,6 @@ or real LLM output parity.
 
 `reports/migration/backup-restore-live.txt` verifies metadata backup/restore
 including Rabbit outbox bytes. MinIO object bytes need a separate backup.
+
+`reports/migration/embedded-ocr-live.txt` verifies the public upload through
+the embedded OCR stage and cancellation fencing on the disposable Compose stack.
