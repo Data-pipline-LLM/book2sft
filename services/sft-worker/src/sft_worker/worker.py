@@ -117,7 +117,7 @@ async def consume(
                     await message.reject(requeue=False)
                 else:
                     try:
-                        await channel.default_exchange.publish(
+                        confirmation = await channel.default_exchange.publish(
                             aio_pika.Message(
                                 body=message.body,
                                 headers={"x-retry-count": retries + 1},
@@ -126,6 +126,8 @@ async def consume(
                             routing_key="q.sft.retry",
                             mandatory=True,
                         )
+                        if confirmation is False:
+                            raise RuntimeError("retry publication was not confirmed")
                     except Exception:
                         await message.reject(requeue=True)
                     else:
