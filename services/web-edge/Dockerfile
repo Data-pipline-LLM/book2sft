@@ -1,5 +1,6 @@
 FROM python:3.11-slim AS build
-RUN pip install --no-cache-dir --index-url https://pypi.org/simple --prefix=/install \
+RUN pip install --no-cache-dir --timeout 120 --retries 10 \
+    --index-url https://pypi.org/simple --prefix=/install \
     fastapi==0.124.0 uvicorn==0.44.0 httpx==0.28.1
 
 FROM python:3.11-slim

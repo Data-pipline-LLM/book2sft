@@ -1,5 +1,15 @@
 # Phase 0 report — gate open
 
+## Compose application progress (2026-12-19)
+
+`deploy/compose.yml` now defines all new application containers, a one-shot
+migration job, separate service env files and persistent worker outboxes.
+Three SFT containers have separate outbox volumes. `reports/migration/compose-app-build.txt`
+shows all nine application images built. `reports/migration/compose-full-up.txt`
+shows every application service starting on the disposable infra stack with
+healthy frontend, edge, Tracker API and LLM gateway. Public legacy API
+behavior and real external AI services were outside this startup check.
+
 ## Rabbit pipeline progress (2026-12-19, full local path)
 
 `reports/migration/pdf-to-publish-live.txt` records one disposable job that

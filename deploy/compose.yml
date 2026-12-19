@@ -1,0 +1,190 @@
+services:
+  migrate:
+    build:
+      context: ..
+      dockerfile: services/tracker/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-tracker:${TAG:-dev}
+    env_file: ./env/tracker.env
+    command: ["python", "-m", "tracker.migrate"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  tracker-api:
+    image: ${REGISTRY:-local}/book2sft-tracker:${TAG:-dev}
+    env_file: ./env/tracker.env
+    command: ["uvicorn", "tracker.api:app", "--host", "0.0.0.0", "--port", "8081"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tracker:
+    image: ${REGISTRY:-local}/book2sft-tracker:${TAG:-dev}
+    env_file: ./env/tracker.env
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  ocr-worker:
+    build:
+      context: ..
+      dockerfile: services/ocr-worker/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-ocr-worker:${TAG:-dev}
+    env_file: ./env/ocr-worker.env
+    restart: unless-stopped
+    volumes: [ocr_outbox:/data]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  chunker-worker:
+    build:
+      context: ..
+      dockerfile: services/chunker-worker/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-chunker-worker:${TAG:-dev}
+    env_file: ./env/chunker-worker.env
+    restart: unless-stopped
+    volumes: [chunker_outbox:/data]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  sft-worker:
+    build:
+      context: ..
+      dockerfile: services/sft-worker/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-sft-worker:${TAG:-dev}
+    env_file: ./env/sft-worker.env
+    restart: unless-stopped
+    volumes: [sft_outbox:/data]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  sft-worker-2:
+    image: ${REGISTRY:-local}/book2sft-sft-worker:${TAG:-dev}
+    env_file: ./env/sft-worker.env
+    restart: unless-stopped
+    volumes: [sft_outbox_2:/data]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  sft-worker-3:
+    image: ${REGISTRY:-local}/book2sft-sft-worker:${TAG:-dev}
+    env_file: ./env/sft-worker.env
+    restart: unless-stopped
+    volumes: [sft_outbox_3:/data]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  review:
+    build:
+      context: ..
+      dockerfile: services/review/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-review:${TAG:-dev}
+    env_file: ./env/review.env
+    restart: unless-stopped
+    volumes: [review_outbox:/data]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  publish:
+    build:
+      context: ..
+      dockerfile: services/publish/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-publish:${TAG:-dev}
+    env_file: ./env/publish.env
+    restart: unless-stopped
+    volumes: [publish_outbox:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  web-edge:
+    build:
+      context: ..
+      dockerfile: services/web-edge/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-web-edge:${TAG:-dev}
+    env_file: ./env/web-edge.env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  llm-gateway:
+    build:
+      context: ..
+      dockerfile: services/llm-gateway/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-llm-gateway:${TAG:-dev}
+    env_file: ./env/llm-gateway.env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: services/frontend/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-frontend:${TAG:-dev}
+    env_file: ./env/frontend.env
+    ports: ["127.0.0.1:${FRONTEND_PORT:-8080}:8080"]
+    restart: unless-stopped
+    depends_on:
+      web-edge:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ocr_outbox:
+  chunker_outbox:
+  sft_outbox:
+  sft_outbox_2:
+  sft_outbox_3:
+  review_outbox:
+  publish_outbox:

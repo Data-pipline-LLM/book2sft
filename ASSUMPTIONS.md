@@ -1,5 +1,11 @@
 # Assumptions
 
+- The new Compose stack keeps the existing operations API external through
+  `LEGACY_API_URL` until the legacy cutover gate. Root `.env.example` still
+  documents the legacy application; real configuration for each new service
+  lives in its ignored `deploy/env/<service>.env` file. This avoids changing
+  the legacy startup contract while new traffic is still being verified.
+
 - OCR worker will use the existing Chunker `/v1/jobs` API with
   `X-Chunker-Mode: ocr-only`, as confirmed by the user. It remains a separate
   queue consumer and service while the external OCR implementation stays in
