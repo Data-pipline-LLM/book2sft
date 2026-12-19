@@ -1,0 +1,7 @@
+ Container book2sft-migration-test-migrate-run-8893b943c040 Creating 
+ Container book2sft-migration-test-migrate-run-8893b943c040 Created 
+001_outbox.sql|64
+002_event_receipts.sql|64
+ Container book2sft-migration-test-migrate-run-d883e6b7b552 Creating 
+ Container book2sft-migration-test-migrate-run-d883e6b7b552 Created 
+2

@@ -1,5 +1,9 @@
 # Migration phase report — gates open
 
+## Tracker migration ledger (2026-12-19)
+
+Tracker migrations now run under a PostgreSQL advisory transaction lock and record each SQL filename with its SHA-256 digest. A repeated run skips applied files; changed or unknown applied files fail. `reports/migration/tracker-ledger-build.txt` and `reports/migration/tracker-ledger-live.txt` show the rebuilt image, both migrations recorded in the disposable database, and a clean second run with two ledger entries. `reports/migration/pytest-tracker-ledger.txt` records 65 passed, 1 infrastructure skip and a matching golden capture. This hardens migration execution but does not close real-book or production cutover gates.
+
 ## Disposable resilience drills (2026-12-19)
 
 `reports/migration/minio-restore-drill.txt` records export of a newly created test PDF object to a temporary local backup, deletion and recreation of only its disposable bucket, restore, and SHA-256 equality. `reports/migration/rabbit-restart-drill.txt` records one persistent message surviving a RabbitMQ container restart in a separate quorum test queue; the message was acknowledged and the queue removed. Tracker and workers remained running after the broker recovered. These drills do not establish restore of all production objects or recovery of an active processing job.

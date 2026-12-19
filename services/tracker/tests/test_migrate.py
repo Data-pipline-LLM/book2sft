@@ -15,3 +15,54 @@ def test_tracker_migration_refuses_missing_sql(monkeypatch, tmp_path):
     monkeypatch.setenv("TRACKER_MIGRATIONS_DIR", str(tmp_path))
     with pytest.raises(RuntimeError, match="missing"):
         asyncio.run(migrate.run())
+
+
+def test_tracker_migration_records_hash_and_rejects_drift(monkeypatch, tmp_path):
+    migrate = importlib.import_module("tracker.migrate")
+    migration = tmp_path / "001_example.sql"
+    migration.write_text("CREATE TABLE example (id integer);")
+    monkeypatch.setenv("TRACKER_MIGRATIONS_DIR", str(tmp_path))
+    monkeypatch.setenv("TRACKER_DATABASE_URL", "postgresql://test")
+
+    class Connection:
+        def __init__(self):
+            self.applied = {}
+            self.executed = []
+
+        def transaction(self):
+            return self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+        async def execute(self, sql, *args):
+            self.executed.append(sql)
+            if sql.startswith("INSERT INTO tracker_schema_migrations"):
+                self.applied[args[0]] = args[1]
+
+        async def fetch(self, _):
+            return list(self.applied.items())
+
+        async def close(self):
+            pass
+
+    connection = Connection()
+
+    async def connect(_):
+        return connection
+
+    monkeypatch.setattr(migrate.asyncpg, "connect", connect, raising=False)
+    asyncio.run(migrate.run())
+    assert connection.applied["001_example.sql"]
+    assert connection.executed.count(migration.read_text()) == 1
+    asyncio.run(migrate.run())
+    assert connection.executed.count(migration.read_text()) == 1
+    migration.write_text("CREATE TABLE example (id bigint);")
+    with pytest.raises(RuntimeError, match="migration changed"):
+        asyncio.run(migrate.run())
+    connection.applied["999_unknown.sql"] = "0" * 64
+    with pytest.raises(RuntimeError, match="unknown Tracker migrations"):
+        asyncio.run(migrate.run())
