@@ -2,6 +2,8 @@
 
 ## Disposable stack recovery and offline credential audit (2026-12-19)
 
+`reports/migration/image-env-audit.txt` records a local check of all ten application images: no service env file under each runtime application path and no secret-named image environment variable. This checks the built runtime images, not historical Git objects or every possible byte in image layers.
+
 The disposable stack was found with PostgreSQL, RabbitMQ and MinIO stopped and application workers restarting. After restarting infra, `storage-init` returned S3 403 because ignored local service env credentials did not match `infra.env`; the service RabbitMQ URLs also disagreed. Only the disposable service env credentials were aligned locally; no LLM settings or persistent volumes were changed. The stack was recreated on loopback port 18080 and all running services recovered (`reports/migration/recovered-stack-local.txt`). Frontend `/health` and `/ready` returned 200. This is a startup recovery check, not a live-job chaos test.
 
 `tools/migration/live_llm_e2e.py` now rejects RabbitMQ and MinIO credential mismatches offline without printing secrets. Its storage check no longer requires an S3 bucket from Publish, which does not use MinIO. `reports/migration/pytest-config-audit.txt` records 64 passed, 1 infrastructure skip and a matching golden capture. The actual config check stops at the still-unfilled OCR LLM URL, as requested; no LLM call occurred.

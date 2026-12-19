@@ -1,0 +1,10 @@
+ops-api: no embedded service env or secret image variables
+tracker: no embedded service env or secret image variables
+ocr-worker: no embedded service env or secret image variables
+chunker-worker: no embedded service env or secret image variables
+sft-worker: no embedded service env or secret image variables
+review: no embedded service env or secret image variables
+publish: no embedded service env or secret image variables
+web-edge: no embedded service env or secret image variables
+llm-gateway: no embedded service env or secret image variables
+frontend: no embedded service env or secret image variables
