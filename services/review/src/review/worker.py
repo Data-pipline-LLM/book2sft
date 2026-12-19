@@ -48,11 +48,9 @@ async def with_heartbeat(work, client, tracker_url, token, event, lease):
 async def consume(
     channel,
     tracker,
-    selection,
     objects,
     bucket,
     tracker_url,
-    selection_url,
     token,
     outbox,
     flush_lock,
@@ -107,7 +105,7 @@ async def consume(
                 continue
             try:
                 result = await with_heartbeat(
-                    execute(event, objects, bucket, selection, selection_url, token),
+                    execute(event, objects, bucket),
                     tracker,
                     tracker_url,
                     token,
@@ -156,7 +154,6 @@ async def run():
         raise ValueError("OPS_SERVICE_TOKEN is required")
     bucket = os.environ["OPS_S3_BUCKET"]
     tracker_url = os.environ["TRACKER_URL"]
-    selection_url = os.environ["SFT_ORCHESTRATOR_BASE_URL"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
     objects = boto3.client("s3", endpoint_url=os.getenv("OPS_S3_ENDPOINT") or None)
@@ -179,11 +176,9 @@ async def run():
                 consume(
                     channel,
                     client,
-                    client,
                     objects,
                     bucket,
                     tracker_url,
-                    selection_url,
                     token,
                     outbox,
                     lock,

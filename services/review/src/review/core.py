@@ -9,6 +9,7 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
+from .selection import select_book
 
 
 def get_verified(objects, bucket, manifest):
@@ -131,7 +132,7 @@ async def render_pdf(chunks, pairs, title, *, include_rejected=False):
         return (root / "review.pdf").read_bytes()
 
 
-async def execute(event, objects, bucket, client, sft_url, token):
+async def execute(event, objects, bucket):
     payload = event.payload
     if not payload.get("results") or len(payload["results"]) != payload.get(
         "chunk_count"
@@ -151,19 +152,14 @@ async def execute(event, objects, bucket, client, sft_url, token):
         1, len(raw) * int(os.getenv("SFT_MAX_PAIRS_PER_CHUNK", "12"))
     )
     if candidates:
-        response = await client.post(
-            sft_url.rstrip("/") + "/select_instruction_book",
-            json={
+        selection = await select_book(
+            {
                 "book_id": title,
                 "pairs": candidates,
                 "max_pairs": budget,
                 "max_per_concept": int(os.getenv("SFT_MAX_PER_CONCEPT", "2")),
-            },
-            headers={"X-Service-Token": token},
-            timeout=3600,
+            }
         )
-        response.raise_for_status()
-        selection = response.json()
         selected = selection.get("selected_pairs", [])
         if not isinstance(selected, list):
             raise ValueError("selection response has no selected_pairs list")

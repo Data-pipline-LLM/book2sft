@@ -1,5 +1,6 @@
 import hashlib
 import io
+import asyncio
 import sys
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from review.core import get_verified, pair_question_answer, pairs_from_results
+from review.selection import select_book
 
 
 class Body(io.BytesIO):
@@ -48,3 +50,18 @@ def test_review_extracts_persian_pair_for_axolotl():
     assert pair_question_answer(
         {"persian": {"question": "سؤال", "response": "پاسخ"}}
     ) == ("سؤال", "پاسخ")
+
+
+def test_review_embeds_book_selection_without_sft_http():
+    async def run():
+        loop = asyncio.get_running_loop()
+
+        def tick():
+            loop.call_later(0.01, tick)
+
+        tick()
+        return await select_book({"book_id": "book", "pairs": [], "max_pairs": 1})
+
+    result = asyncio.run(run())
+    assert result["book_id"] == "book"
+    assert result["selected_pairs"] == []
