@@ -66,11 +66,12 @@ async def claim(pool, event: Envelope) -> str | None:
             if row:
                 await conn.execute(
                     "UPDATE ops_stages SET status='running',lease=$3,"
-                    "started=$4,updated=$4,ended=NULL WHERE job_id=$1 AND name=$2",
+                    "started=$4,updated=$4,ended=NULL,snapshot=$5 WHERE job_id=$1 AND name=$2",
                     job["id"],
                     stage,
                     lease,
                     now,
+                    json.dumps({"task": event.to_json().decode()}),
                 )
             else:
                 await conn.execute(
@@ -80,7 +81,7 @@ async def claim(pool, event: Envelope) -> str | None:
                     job["id"],
                     stage,
                     "running",
-                    "{}",
+                    json.dumps({"task": event.to_json().decode()}),
                     lease,
                     now,
                 )
@@ -153,7 +154,7 @@ async def claim_sft(pool, event: Envelope) -> str | None:
                 "sft-worker",
                 now,
                 uuid.uuid4().hex,
-                row["input_ref"],
+                event.to_json().decode(),
             )
             return lease
 

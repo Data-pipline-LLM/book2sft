@@ -11,6 +11,7 @@ from .outbox import relay_once
 from .commands import consume, sweep_cancel
 from .events import consume as consume_events
 from .rabbit import connect, declare
+from .sweeper import sweep_expired
 
 
 async def run():
@@ -22,6 +23,7 @@ async def run():
         await declare(channel)
 
         async def relay_loop():
+            last_sweep = 0.0
             while True:
                 try:
                     delivered = await relay_once(pool, channel)
@@ -30,6 +32,9 @@ async def run():
                     await asyncio.sleep(5)
                 else:
                     await sweep_cancel(pool)
+                    if asyncio.get_running_loop().time() - last_sweep >= 10:
+                        await sweep_expired(pool)
+                        last_sweep = asyncio.get_running_loop().time()
                     if not delivered:
                         await asyncio.sleep(1)
 
