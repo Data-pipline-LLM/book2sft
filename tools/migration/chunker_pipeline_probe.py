@@ -25,7 +25,10 @@ async def main():
     broker, channel = await connect(os.environ["RABBITMQ_URL"])
     objects = boto3.client("s3", endpoint_url=os.environ["OPS_S3_ENDPOINT"])
     bucket = "book2sft-ocr-probe"
-    content = b'{"pages":[{"cells":[{"text":"probe"}]}]}'
+    full = os.getenv("CHUNKER_PROBE_FULL") == "1"
+    content = (
+        b"%PDF-1.4\n%%EOF\n" if full else b'{"pages":[{"cells":[{"text":"probe"}]}]}'
+    )
     digest = hashlib.sha256(content).hexdigest()
     input_key = uuid.uuid4().hex + "/" + digest
     objects.put_object(Bucket=bucket, Key=input_key, Body=content)
@@ -37,6 +40,7 @@ async def main():
     try:
         for name in (
             "q.commands",
+            "q.ocr",
             "q.chunker",
             "q.events",
             "q.sft",
@@ -47,8 +51,8 @@ async def main():
         jid = await Store(db).create(
             "Chunker queue probe",
             {
-                "input_type": "ocr_json",
-                "filename": "ocr.json",
+                "input_type": "pdf" if full else "ocr_json",
+                "filename": "probe.pdf" if full else "ocr.json",
                 "input_object": {
                     "key": input_key,
                     "sha256": digest,
@@ -112,12 +116,19 @@ async def main():
                     {"id": jid},
                 )
             ).scalar_one()
-            artifact = (
+            chunker_snapshot = (
                 await conn.execute(
                     text(
-                        "SELECT key FROM ops_artifacts WHERE job_id=:id ORDER BY created LIMIT 1"
+                        "SELECT snapshot FROM ops_stages WHERE job_id=:id AND name='chunker'"
                     ),
                     {"id": jid},
+                )
+            ).scalar_one()
+            chunker_id = json.loads(chunker_snapshot)["files"]["artifacts/chunks.jsonl"]
+            artifact = (
+                await conn.execute(
+                    text("SELECT key FROM ops_artifacts WHERE id=:id"),
+                    {"id": chunker_id},
                 )
             ).scalar_one()
             receipt = (
@@ -138,6 +149,18 @@ async def main():
             if sft
             else 1
         )
+        if full:
+            expected_receipts += 1
+            async with db.transaction() as conn:
+                ocr_status = (
+                    await conn.execute(
+                        text(
+                            "SELECT status FROM ops_stages WHERE job_id=:id AND name='ocr'"
+                        ),
+                        {"id": jid},
+                    )
+                ).scalar_one()
+            assert ocr_status == "completed"
         assert stage == "completed" and receipt == expected_receipts
         assert chunk == ("completed" if sft else "pending")
         if sft and os.getenv("CHUNKER_PROBE_TWO") == "1":
@@ -226,7 +249,9 @@ async def main():
                         ).scalar_one()
                     assert (final_stage, receipt) == ("completed", "completed")
                     print(
-                        "Chunker -> SFT -> Review PDF -> Publish -> completed job: passed"
+                        "PDF -> OCR -> Chunker -> SFT -> Review PDF -> Publish -> completed job: passed"
+                        if full
+                        else "Chunker -> SFT -> Review PDF -> Publish -> completed job: passed"
                     )
                 else:
                     print(
