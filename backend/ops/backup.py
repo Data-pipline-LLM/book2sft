@@ -4,10 +4,14 @@ Artifact bytes require a separate object-store backup. Treat this file as secret
 password hashes and operational input references are included, sessions excluded.
 """
 
+import base64
+import binascii
 import hashlib
 import json
 import os
+from datetime import datetime
 from sqlalchemy import select, func, tuple_
+from sqlalchemy.types import DateTime, LargeBinary
 from .schema import metadata, versions, sessions, auth_limits
 from .store import Conflict, encoded
 
@@ -40,7 +44,16 @@ async def backup(db, filename):
                     if not rows:
                         break
                     for row in rows:
-                        emit({"table": table.name, "row": dict(row)})
+                        value = dict(row)
+                        for column in table.columns:
+                            if value[column.name] is not None:
+                                if isinstance(column.type, LargeBinary):
+                                    value[column.name] = base64.b64encode(
+                                        value[column.name]
+                                    ).decode("ascii")
+                                elif isinstance(column.type, DateTime):
+                                    value[column.name] = value[column.name].isoformat()
+                        emit({"table": table.name, "row": value})
                         count += 1
                     last = [rows[-1][k.name] for k in keys]
         stream.write(
@@ -90,6 +103,20 @@ async def restore(db, filename):
                     table.columns.keys()
                 ):
                     raise ValueError("invalid backup table/columns")
+                for column in table.columns:
+                    value = record["row"][column.name]
+                    if value is not None:
+                        try:
+                            if isinstance(column.type, LargeBinary):
+                                record["row"][column.name] = base64.b64decode(
+                                    value, validate=True
+                                )
+                            elif isinstance(column.type, DateTime):
+                                record["row"][column.name] = datetime.fromisoformat(
+                                    value
+                                )
+                        except (TypeError, ValueError, binascii.Error) as exc:
+                            raise ValueError("invalid backup field encoding") from exc
                 await conn.execute(table.insert().values(**record["row"]))
                 count += 1
     return {"rows": count, "sessions": "not restored; sign in again"}

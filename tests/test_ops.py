@@ -3,6 +3,7 @@ import asyncio
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from sqlalchemy import select
 from backend.ops.db import Database
 from backend.ops.store import Store, Conflict, Forbidden
@@ -16,6 +17,7 @@ from backend.ops.schema import (
     audit,
     users,
     stages,
+    tracker_outbox,
 )
 from backend.ops.artifacts import LocalArtifacts
 from backend.ops.retention import Retention
@@ -563,6 +565,8 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
 
         jid = await self.started()
         await self.finish(await self.chunk(jid))
+        with patch.dict("os.environ", {"OPS_ENGINE": "rabbit"}):
+            await self.new("rabbit-backup")
         path = Path(self.temp.name) / "backup.jsonl"
         result = await backup(self.db, path)
         self.assertGreater(result["rows"], 0)
@@ -577,6 +581,16 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
             await restore(target, path)
             copy = Store(target)
             self.assertEqual((await copy.get(jid))["status"], "running")
+            async with self.db.transaction() as conn:
+                original_outbox = (
+                    (await conn.execute(select(tracker_outbox.c.body))).scalars().all()
+                )
+            async with target.transaction() as conn:
+                copied_outbox = (
+                    (await conn.execute(select(tracker_outbox.c.body))).scalars().all()
+                )
+            self.assertTrue(original_outbox)
+            self.assertEqual(copied_outbox, original_outbox)
             self.assertTrue(
                 (await copy.begin_chunk(jid, "chunk-1", "new-worker"))["cached"]
             )
