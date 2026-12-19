@@ -1,5 +1,7 @@
 # Migration phase report — gates open
 
+For a direct mapping to the original phases 0–7 and their open exit criteria, see `PHASE_STATUS_FA.md`. This report preserves the chronological evidence; local green checks do not imply completion of the original Definition of Done.
+
 ## Real-model acceptance runner prepared (2026-12-19)
 
 CI commit `6f974c6` adds a workflow for the service test suite, local golden and all Compose image builds. A test now reads the tracked vendored request-control code, so CI does not depend on the ignored external checkout. `reports/migration/{pytest-ci-local,ci-local-build}.txt` records 64 passed, 1 infrastructure skip and all local images built. The remote CI workflow has not yet run, so the remote green gate remains unverified.

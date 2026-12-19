@@ -2,6 +2,8 @@
 
 Rule: mark an item complete only with a passing evidence path and commit hash. `PHASE_REPORT.md` records the active gate. Independent later-phase work may proceed, but cutover and retirement require their earlier acceptance gates.
 
+The original phases 0–7 are mapped to current evidence and open gates in `PHASE_STATUS_FA.md`. This checklist's phase 8 is the original phase 7 hardening work, separated from legacy retirement for tracking.
+
 ## Phase 0 — baseline
 
 - [ ] **blocked** Complete repository and deployed inventory — source draft: `INVENTORY.md`, `reports/phase0/routes.txt`; deployed cron/systemd unknown; evidence commit `bb025b8` for route output.
