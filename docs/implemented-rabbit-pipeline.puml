@@ -9,15 +9,15 @@ actor User
 component "Web Edge\nexisting API shape" as Edge
 database "PostgreSQL\nstate, owner, outbox, receipts" as DB
 component "Tracker\ncommands, claims, epoch/lease fence,\nchecksum, SFT fan-in, outbox relay" as Tracker
-queue "RabbitMQ\nq.commands | q.ocr | q.chunker\nq.sft | q.events | q.review\nretry / DLQ topology" as MQ
+queue "RabbitMQ\nq.commands | q.ocr | q.chunker\nq.sft | q.events | q.review | q.publish\nretry / DLQ topology" as MQ
 component "OCR Worker" as OCR
 component "Chunker Worker" as Chunker
 component "SFT Worker\nparallel instances possible" as SFT
 cloud "External Chunker HTTP\nOCR-only + chunk endpoints" as ExternalChunker
-cloud "External SFT HTTP\n/run" as ExternalSFT
+cloud "External SFT HTTP\n/run + book selection" as ExternalSFT
 database "MinIO\ninput and result manifests" as MinIO
-component "Review task\nqueued; worker pending" as Review #FFF2CC
-component "Publish\npending" as Publish #FFF2CC
+component "Review Worker\nbook selection + PDF" as Review
+component "Publish Worker\nfinalize job" as Publish
 component "Temporal / legacy path\nretained for existing jobs" as Legacy #EEEEEE
 
 User --> Edge
@@ -29,24 +29,32 @@ MQ --> Tracker : q.commands / q.events
 MQ --> OCR : q.ocr
 MQ --> Chunker : q.chunker
 MQ --> SFT : q.sft
+MQ --> Review : q.review
+MQ --> Publish : q.publish
 OCR --> Tracker : claim + heartbeat
 Chunker --> Tracker : claim + heartbeat
 SFT --> Tracker : chunk claim + heartbeat
+Review --> Tracker : claim + heartbeat
+Publish --> Tracker : claim + heartbeat
 OCR --> ExternalChunker : OCR-only HTTP
 Chunker --> ExternalChunker : chunk HTTP
 SFT --> ExternalSFT : /run HTTP
+Review --> ExternalSFT : /select_instruction_book HTTP
 OCR --> MinIO : read input / write OCR result
 Chunker --> MinIO : read OCR / write chunks
 SFT --> MinIO : write per-chunk result
+Review --> MinIO : read results / write datasets + PDF
 OCR --> MQ : durable done / failed outbox
 Chunker --> MQ : durable done / failed outbox
 SFT --> MQ : durable done / failed outbox
-MQ --> Review : q.review produced after SFT fan-in
-Review ..> Publish : pending
+Review --> MQ : durable done / failed outbox
+Publish --> MQ : durable done / failed outbox
 
 note bottom of Tracker
   Verified locally with synthetic HTTP fixtures:
-  OCR -> Chunker -> two SFT chunks -> Review task.
-  Review execution, Publish and production cutover are not complete.
+  OCR -> Chunker handoff verified separately.
+  Supplied OCR JSON -> Chunker -> two SFT chunks ->
+  Review PDF -> Publish -> completed job verified locally.
+  Real AI service parity and production cutover remain open.
 end note
 @enduml

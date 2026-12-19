@@ -1,5 +1,21 @@
 # Phase 0 report — gate open
 
+## Rabbit pipeline progress (2026-12-19)
+
+Commits `173ac7a` and `e54ce2a` added independent Review and Publish workers.
+`reports/migration/review-to-publish-live.txt` records book-level selection,
+dataset artifacts, a rendered PDF and the Publish handoff. The disposable
+two-chunk probe in `reports/migration/publish-complete-live.txt` reached a
+completed job, a completed Publish stage and a book receipt. All external AI
+HTTP responses were fixture data. `reports/migration/pytest-components.txt`
+records 59 passed and one infrastructure skip; the local golden API capture
+still matches baseline.
+
+The local pipeline is now runnable through Publish, but real external AI
+parity, full public download compatibility, shadow comparison, failure and
+load drills, ten real books, and production cutover remain open. No production
+traffic moved. Earlier progress notes below describe their state at the time.
+
 ## Rabbit pipeline progress (2026-12-18)
 
 Commits `c55efd2`, `83fd8f7`, `801a3ec`, `06d2e1f`, `989573b`, and
