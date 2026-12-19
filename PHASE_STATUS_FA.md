@@ -11,7 +11,7 @@
 | ۴ — cutover به RabbitMQ | ناقص | مالک job در `OPS_ENGINE`، ده job مصنوعی در `reports/migration/ten-pdf-jobs-live.txt`، retry و pause/resume محلی | ده کتاب واقعی با مدل تنظیم‌شده، تست بار هم‌شرایط، سناریوهای قطعی و تأیید نبود job دو‌مالک |
 | ۵ — حذف Temporal | انجام‌نشده | مسیر Temporal هنوز در `backend/ops/` و Compose قدیمی موجود است | drain و تطبیق jobهای فعال، سپس حذف ایمن و regression |
 | ۶ — بازنشستگی legacy | انجام‌نشده | Web Edge به operations API سازگار proxy می‌کند؛ مسیر قدیمی در repo باقی است | موجودی استقرار، drain، تطبیق تعداد و checksum تاریخچه، اثبات یک نقطهٔ ورود |
-| ۷ — سخت‌گیری نهایی | ناقص | CI آفلاین در `.github/workflows/ci.yml`، drill متادیتای backup/restore در `reports/migration/backup-restore-live.txt` | اجرای CI راه‌دور، chaos واقعی، بازگردانی objectهای MinIO، retention واقعی پس از dry-run، runbook نهایی |
+| ۷ — سخت‌گیری نهایی | ناقص | CI آفلاین در `.github/workflows/ci.yml`، drill متادیتا در `reports/migration/backup-restore-live.txt`، بازگردانی object آزمایشی در `reports/migration/minio-restore-drill.txt` و ماندگاری پیام پس از restart در `reports/migration/rabbit-restart-drill.txt` | اجرای CI راه‌دور، chaos در job فعال، بازگردانی کل object store، retention واقعی پس از dry-run، runbook نهایی |
 
 در این بررسی، مجموعهٔ محلی `64 passed, 1 skipped` بود و `python -m tools.golden.capture` با baseline برابر شد؛ خروجی هر دو در `reports/migration/phase-status-local.txt` ثبت شده است. این شواهد فقط سلامت محلی کد را نشان می‌دهند. معیار «Definition of Done» هنوز برقرار نیست و هیچ cutover یا پاک‌سازی دادهٔ واقعی انجام نشده است.
 

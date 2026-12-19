@@ -5,7 +5,7 @@
 | Real model and book acceptance | `tools/migration/live_llm_e2e.py` and `tests/test_live_llm_e2e.py`; local suite in `reports/migration/pytest-config-audit.txt`. The disposable stack is healthy in `reports/migration/recovered-stack-local.txt`. | Fill the ignored OCR, Chunker and SFT LLM env files, then run one representative PDF and ten distinct PDFs. The user deferred LLM connection testing. |
 | Shadow parity and cutover | Synthetic RabbitMQ completion and ownership probes in `reports/migration/`; Temporal remains available | Compare at least three real books against the incumbent engine, measure load, then drain active Temporal jobs before retirement. |
 | Production edge and deployment | Disposable Compose stack ran in trusted local mode | Configure and validate authenticated production ingress, deployed inventory, secrets and backups before routing real traffic. |
-| Remote CI and resilience | Local suite, golden and image builds passed; CI workflow exists | Observe a remote CI run and perform live chaos and object-store restore drills. |
+| Remote CI and resilience | Local suite, golden and image builds passed; CI workflow exists. Disposable object restore and RabbitMQ restart passed in `reports/migration/{minio-restore-drill,rabbit-restart-drill}.txt`. | Observe a remote CI run, active-job chaos and full object-store restore. |
 | Historical credentials | Tracking removed in `a7c5cf5`; historical Git objects may still contain values | Rotate affected credentials and decide whether Git history needs rewriting after assessing remotes and collaborators. |
 
 No production data was changed or cut over. Local checks do not close the real-model, production or retirement gates.

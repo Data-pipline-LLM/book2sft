@@ -60,5 +60,6 @@ The original phases 0–7 are mapped to current evidence and open gates in `PHAS
 - [ ] **unverified (remote CI)** Workflow added in `.github/workflows/ci.yml`; local suite and all image builds passed in `reports/migration/{pytest-ci-local,ci-local-build}.txt`; commit `6f974c6`. Remote CI run has not been observed.
 
 - [x] **done (disposable metadata backup/restore)** Rabbit-owned job and binary outbox restored into an empty PostgreSQL database with checksum validation; `reports/migration/backup-restore-live.txt`; commit `234cbb4`. Object-store backup/restore remains unverified.
+- [x] **done (disposable object and broker drills)** A new test object survived export, bucket recreation and SHA-256 checked restore; one quorum message survived RabbitMQ restart. `reports/migration/{minio-restore-drill,rabbit-restart-drill}.txt`. Active-job chaos and full object-store recovery remain unverified.
 
 - [ ] Chaos, retention, backup/restore, CI, docs and final Definition of Done — pending.

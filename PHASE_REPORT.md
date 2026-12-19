@@ -1,5 +1,9 @@
 # Migration phase report — gates open
 
+## Disposable resilience drills (2026-12-19)
+
+`reports/migration/minio-restore-drill.txt` records export of a newly created test PDF object to a temporary local backup, deletion and recreation of only its disposable bucket, restore, and SHA-256 equality. `reports/migration/rabbit-restart-drill.txt` records one persistent message surviving a RabbitMQ container restart in a separate quorum test queue; the message was acknowledged and the queue removed. Tracker and workers remained running after the broker recovered. These drills do not establish restore of all production objects or recovery of an active processing job.
+
 ## Disposable stack recovery and offline credential audit (2026-12-19)
 
 `reports/migration/image-env-audit.txt` records a local check of all ten application images: no service env file under each runtime application path and no secret-named image environment variable. This checks the built runtime images, not historical Git objects or every possible byte in image layers.
