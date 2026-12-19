@@ -2,6 +2,8 @@
 
 ## Real-model acceptance runner prepared (2026-12-19)
 
+CI commit `6f974c6` adds a workflow for the service test suite, local golden and all Compose image builds. A test now reads the tracked vendored request-control code, so CI does not depend on the ignored external checkout. `reports/migration/{pytest-ci-local,ci-local-build}.txt` records 64 passed, 1 infrastructure skip and all local images built. The remote CI workflow has not yet run, so the remote green gate remains unverified.
+
 Commit `691a5d6` adds `tools/migration/live_llm_e2e.py`. Without `--pdf` it validates the gitignored service env files and makes no network requests. With one or more PDF paths it submits each through the public stack and checks OCR, Chunker, SFT fan-in, Review, Publish and the selected dataset checksum. `tests/test_live_llm_e2e.py` exercises configuration rejection and successful response checks with a mocked HTTP transport. `reports/migration/pytest-live-script.txt` records 64 passed, 1 infrastructure skip. No real LLM connection or book run was attempted in this phase; the real-model acceptance gate remains open until the user fills the LLM env files and runs the script.
 
 ## Embedded processors and stack boot (2026-12-19)
