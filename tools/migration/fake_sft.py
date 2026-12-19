@@ -12,16 +12,26 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(400)
             return
-        if (
-            self.path != "/run"
-            or request.get("mode") != "instruction"
-            or not request.get("chunk_id")
-        ):
+        if self.path not in {"/run", "/select_instruction_book"}:
             self.send_error(400)
             return
-        data = json.dumps(
-            {"pairs": [{"instruction": "probe", "output": "ok"}]}
-        ).encode()
+        if self.path == "/run":
+            if request.get("mode") != "instruction" or not request.get("chunk_id"):
+                self.send_error(400)
+                return
+            result = {
+                "final_pairs": [
+                    {
+                        "instruction": "probe",
+                        "answer": "ok",
+                        "quality_decision": "accept",
+                        "source_pair": {},
+                    }
+                ]
+            }
+        else:
+            result = {"selected_pairs": request.get("pairs", [])}
+        data = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))

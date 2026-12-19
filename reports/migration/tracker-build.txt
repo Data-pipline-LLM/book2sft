@@ -16,16 +16,16 @@
 #4 DONE 0.0s
 
 #5 [internal] load build context
-#5 transferring context: 75.13kB done
+#5 transferring context: 139.25kB done
 #5 DONE 0.0s
 
-#6 [build 2/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     aio-pika==9.6.2 asyncpg==0.31.0
+#6 [stage-1 2/7] COPY --from=build /install /usr/local
 #6 CACHED
 
-#7 [stage-1 2/7] COPY --from=build /install /usr/local
+#7 [build 4/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install boto3==1.43.36
 #7 CACHED
 
-#8 [build 4/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install boto3==1.43.36
+#8 [build 2/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     aio-pika==9.6.2 asyncpg==0.31.0
 #8 CACHED
 
 #9 [build 3/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0
@@ -48,10 +48,11 @@
 
 #15 exporting to image
 #15 exporting layers 0.1s done
-#15 exporting manifest sha256:b4e40ed9c89c41f0549be2b6981f4c450cf6e7eca3b82dff50e3d3999134c963 done
-#15 exporting config sha256:da56185c8a70152fe7faa8ac465287c8a016066d93b714e7e6a331d65ca0934a done
-#15 exporting attestation manifest sha256:4a5a0a77317ecd1edf2d5115bef74ae5f9c27c4a476e4b1f08c0f8c23616f972 0.0s done
-#15 exporting manifest list sha256:c01175aac4373f2418355f84040be6eeccf8e61bbe5c2b2ebb0509aaf710800e done
+#15 exporting manifest sha256:8f68c2f9b5aa0a0e657a1d44c4bcf19ebeea0cf1d907953eab989d22a9551249 done
+#15 exporting config sha256:5154434d120203b492e99b88510a407e2d839547ccf4d03231c5db35e2c34fe1
+#15 exporting config sha256:5154434d120203b492e99b88510a407e2d839547ccf4d03231c5db35e2c34fe1 done
+#15 exporting attestation manifest sha256:7bb46013170a27f5fc75ff6727d71bc510d57ca1825c349f96bb26fd64f6d10b 0.0s done
+#15 exporting manifest list sha256:3e4c3bff5f50630eb70b64ff8ac43a1493efc7bf76b5591178eae91c2409b40d done
 #15 naming to docker.io/library/book2sft-tracker:migration-test done
 #15 unpacking to docker.io/library/book2sft-tracker:migration-test 0.0s done
 #15 DONE 0.2s

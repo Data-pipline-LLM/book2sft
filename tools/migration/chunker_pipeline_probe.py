@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import json
 import os
 import uuid
 
@@ -31,8 +32,16 @@ async def main():
     jid = output_key = None
     sft_artifacts = []
     sft = os.getenv("CHUNKER_PROBE_SFT") == "1"
+    review = os.getenv("CHUNKER_PROBE_REVIEW") == "1"
     try:
-        for name in ("q.commands", "q.chunker", "q.events", "q.sft", "q.review"):
+        for name in (
+            "q.commands",
+            "q.chunker",
+            "q.events",
+            "q.sft",
+            "q.review",
+            "q.publish",
+        ):
             await (await channel.get_queue(name)).purge()
         jid = await Store(db).create(
             "Chunker queue probe",
@@ -49,7 +58,9 @@ async def main():
             "operator",
             "probe-" + uuid.uuid4().hex,
         )
-        queue = await channel.get_queue("q.review" if sft else "q.sft")
+        queue = await channel.get_queue(
+            "q.publish" if review else "q.review" if sft else "q.sft"
+        )
         for _ in range(300):
             try:
                 message = await queue.get()
@@ -60,7 +71,9 @@ async def main():
             raise AssertionError("pipeline did not advance within 30 seconds")
         task = Envelope.from_json(message.body)
         await message.ack()
-        if sft:
+        if review:
+            assert (task.event_type, task.job_id) == ("publish.requested", jid)
+        elif sft:
             assert (task.event_type, task.job_id) == ("review.requested", jid)
         else:
             assert (task.event_type, task.job_id, task.chunk_id) == (
@@ -104,7 +117,13 @@ async def main():
                 )
             ).scalar_one()
         expected_receipts = (
-            3 if sft and os.getenv("CHUNKER_PROBE_TWO") == "1" else 2 if sft else 1
+            (
+                1
+                + (2 if os.getenv("CHUNKER_PROBE_TWO") == "1" else 1)
+                + (1 if review else 0)
+            )
+            if sft
+            else 1
         )
         assert stage == "completed" and receipt == expected_receipts
         assert chunk == ("completed" if sft else "pending")
@@ -152,7 +171,24 @@ async def main():
                     .all()
                 )
             assert sft_stage == "completed"
-            print("Chunker -> Tracker -> SFT /run -> fan-in -> Review task: passed")
+            if review:
+                async with db.transaction() as conn:
+                    review_row = (
+                        await conn.execute(
+                            text(
+                                "SELECT status,snapshot FROM ops_stages WHERE job_id=:id AND name='review'"
+                            ),
+                            {"id": jid},
+                        )
+                    ).one()
+                    pdf_id = json.loads(review_row.snapshot)["files"]["review/review_selected.pdf"]
+                    pdf_key = (await conn.execute(text("SELECT key FROM ops_artifacts WHERE id=:id"), {"id": pdf_id})).scalar_one()
+                assert review_row.status == "completed"
+                with objects.get_object(Bucket=bucket, Key=pdf_key)["Body"] as body:
+                    assert body.read(4) == b"%PDF"
+                print("Chunker -> SFT -> Review selection/PDF -> Publish task: passed")
+            else:
+                print("Chunker -> Tracker -> SFT /run -> fan-in -> Review task: passed")
         else:
             print("Chunker queue -> HTTP -> checksum -> Tracker -> SFT fan-out: passed")
     finally:
