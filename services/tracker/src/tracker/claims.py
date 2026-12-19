@@ -50,7 +50,7 @@ async def claim(pool, event: Envelope) -> str | None:
                 if done != "completed":
                     return None
             row = await conn.fetchrow(
-                "SELECT status,updated FROM ops_stages "
+                "SELECT status,updated,snapshot FROM ops_stages "
                 "WHERE job_id=$1 AND name=$2 FOR UPDATE",
                 job["id"],
                 stage,
@@ -63,6 +63,10 @@ async def claim(pool, event: Envelope) -> str | None:
             ):
                 return None
             lease = uuid.uuid4().hex
+            retries = json.loads(row["snapshot"]).get("retries", 0) if row else 0
+            snapshot = json.dumps(
+                {"task": event.to_json().decode(), "retries": retries}
+            )
             if row:
                 await conn.execute(
                     "UPDATE ops_stages SET status='running',lease=$3,"
@@ -71,7 +75,7 @@ async def claim(pool, event: Envelope) -> str | None:
                     stage,
                     lease,
                     now,
-                    json.dumps({"task": event.to_json().decode()}),
+                    snapshot,
                 )
             else:
                 await conn.execute(
@@ -81,7 +85,7 @@ async def claim(pool, event: Envelope) -> str | None:
                     job["id"],
                     stage,
                     "running",
-                    json.dumps({"task": event.to_json().decode()}),
+                    snapshot,
                     lease,
                     now,
                 )

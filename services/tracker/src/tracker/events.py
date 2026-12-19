@@ -11,6 +11,7 @@ import uuid
 
 from packages.contracts import Envelope
 from .rabbit import publish
+from .sweeper import requeue
 
 
 KEY = re.compile(r"^[a-f0-9]{32}/[a-f0-9]{64}$")
@@ -190,7 +191,7 @@ async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
                 return False
             stage = (
                 await conn.fetchrow(
-                    "SELECT status,lease FROM ops_stages "
+                    "SELECT status,lease,snapshot FROM ops_stages "
                     "WHERE job_id=$1 AND name=$2 FOR UPDATE",
                     event.job_id,
                     stage_name,
@@ -222,6 +223,28 @@ async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
                 raise RuntimeError("stage claim changed during manifest verification")
             now = time.time()
             if event.event_type.endswith(".failed"):
+                previous = json.loads(stage["snapshot"])
+                retries = int(previous.get("retries", 0))
+                if retries < 2:
+                    previous["retries"] = retries + 1
+                    await conn.execute(
+                        "UPDATE ops_stages SET status='pending',lease='',snapshot=$3,updated=$4 "
+                        "WHERE job_id=$1 AND name=$2",
+                        job["id"],
+                        stage_name,
+                        json.dumps(previous),
+                        now,
+                    )
+                    await requeue(
+                        conn, Envelope.from_json(previous["task"]), "q." + stage_name
+                    )
+                    await conn.execute(
+                        "INSERT INTO tracker_event_receipts(id,job_id,outcome) "
+                        "VALUES($1,$2,'accepted')",
+                        event.event_id,
+                        event.job_id,
+                    )
+                    return True
                 await conn.execute(
                     "UPDATE ops_stages SET status='failed',ended=$2,updated=$2 "
                     "WHERE job_id=$1 AND name=$3",
@@ -367,7 +390,7 @@ async def apply_publish_result(pool, event: Envelope) -> bool:
                 return False
             stage = (
                 await conn.fetchrow(
-                    "SELECT status,lease FROM ops_stages WHERE job_id=$1 AND name='publish' FOR UPDATE",
+                    "SELECT status,lease,snapshot FROM ops_stages WHERE job_id=$1 AND name='publish' FOR UPDATE",
                     event.job_id,
                 )
                 if job
@@ -393,6 +416,27 @@ async def apply_publish_result(pool, event: Envelope) -> bool:
                 return False
             now = time.time()
             success = event.event_type == "publish.completed"
+            if not success:
+                previous = json.loads(stage["snapshot"])
+                retries = int(previous.get("retries", 0))
+                if retries < 2:
+                    previous["retries"] = retries + 1
+                    await conn.execute(
+                        "UPDATE ops_stages SET status='pending',lease='',snapshot=$2,updated=$3 "
+                        "WHERE job_id=$1 AND name='publish'",
+                        event.job_id,
+                        json.dumps(previous),
+                        now,
+                    )
+                    await requeue(
+                        conn, Envelope.from_json(previous["task"]), "q.publish"
+                    )
+                    await conn.execute(
+                        "INSERT INTO tracker_event_receipts(id,job_id,outcome) VALUES($1,$2,'accepted')",
+                        event.event_id,
+                        event.job_id,
+                    )
+                    return True
             if success:
                 review_snapshot = await conn.fetchval(
                     "SELECT snapshot FROM ops_stages WHERE job_id=$1 AND name='review' AND status='completed'",
@@ -535,7 +579,7 @@ async def apply_review_result(pool, event: Envelope, objects, bucket) -> bool:
                 return False
             stage = (
                 await conn.fetchrow(
-                    "SELECT status,lease FROM ops_stages WHERE job_id=$1 AND name='review' FOR UPDATE",
+                    "SELECT status,lease,snapshot FROM ops_stages WHERE job_id=$1 AND name='review' FOR UPDATE",
                     event.job_id,
                 )
                 if job
@@ -563,6 +607,26 @@ async def apply_review_result(pool, event: Envelope, objects, bucket) -> bool:
                 raise RuntimeError("review claim changed during manifest verification")
             now = time.time()
             if event.event_type == "review.failed":
+                previous = json.loads(stage["snapshot"])
+                retries = int(previous.get("retries", 0))
+                if retries < 2:
+                    previous["retries"] = retries + 1
+                    await conn.execute(
+                        "UPDATE ops_stages SET status='pending',lease='',snapshot=$2,updated=$3 "
+                        "WHERE job_id=$1 AND name='review'",
+                        event.job_id,
+                        json.dumps(previous),
+                        now,
+                    )
+                    await requeue(
+                        conn, Envelope.from_json(previous["task"]), "q.review"
+                    )
+                    await conn.execute(
+                        "INSERT INTO tracker_event_receipts(id,job_id,outcome) VALUES($1,$2,'accepted')",
+                        event.event_id,
+                        event.job_id,
+                    )
+                    return True
                 await conn.execute(
                     "UPDATE ops_stages SET status='failed',ended=$2,updated=$2 "
                     "WHERE job_id=$1 AND name='review'",

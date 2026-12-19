@@ -23,15 +23,28 @@ async def sweep_expired(pool, *, now=None, lease_seconds=120):
                 cutoff,
             )
             for row in stages:
-                task = Envelope.from_json(json.loads(row["snapshot"])["task"])
+                snapshot = json.loads(row["snapshot"])
+                task = Envelope.from_json(snapshot["task"])
+                retry = row["status"] == "running" and task.epoch == row["epoch"]
+                snapshot["retries"] = int(snapshot.get("retries", 0)) + int(retry)
+                failed = retry and snapshot["retries"] >= 3
                 await conn.execute(
-                    "UPDATE ops_stages SET status='pending',lease='',updated=$3 "
+                    "UPDATE ops_stages SET status=$3,lease='',snapshot=$4,updated=$5 "
                     "WHERE job_id=$1 AND name=$2",
                     row["job_id"],
                     row["name"],
+                    "failed" if failed else "pending",
+                    json.dumps(snapshot),
                     now,
                 )
-                if row["status"] == "running" and task.epoch == row["epoch"]:
+                if failed:
+                    await conn.execute(
+                        "UPDATE ops_jobs SET status='failed',revision=revision+1,updated=$2 "
+                        "WHERE id=$1",
+                        row["job_id"],
+                        now,
+                    )
+                elif retry:
                     await requeue(conn, task, "q." + row["name"])
                 recovered += 1
             chunks = await conn.fetch(
@@ -47,6 +60,8 @@ async def sweep_expired(pool, *, now=None, lease_seconds=120):
             )
             for row in chunks:
                 task = Envelope.from_json(row["input_ref"])
+                retry = row["status"] == "running" and task.epoch == row["epoch"]
+                failed = retry and row["attempt"] >= 3
                 await conn.execute(
                     "UPDATE ops_attempts SET status='interrupted',ended=$2 "
                     "WHERE job_id=$1 AND chunk_id=$3 AND number=$4 AND status='running'",
@@ -56,13 +71,21 @@ async def sweep_expired(pool, *, now=None, lease_seconds=120):
                     row["attempt"],
                 )
                 await conn.execute(
-                    "UPDATE ops_chunks SET status='pending',updated=$3 "
+                    "UPDATE ops_chunks SET status=$3,updated=$4 "
                     "WHERE job_id=$1 AND id=$2",
                     row["job_id"],
                     row["id"],
+                    "failed" if failed else "pending",
                     now,
                 )
-                if row["status"] == "running" and task.epoch == row["epoch"]:
+                if failed:
+                    await conn.execute(
+                        "UPDATE ops_jobs SET status='failed',revision=revision+1,updated=$2 "
+                        "WHERE id=$1",
+                        row["job_id"],
+                        now,
+                    )
+                elif retry:
                     await requeue(conn, task, "q.sft")
                 recovered += 1
     return recovered
