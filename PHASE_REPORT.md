@@ -1,5 +1,14 @@
 # Phase 0 report — gate open
 
+## Repeated local acceptance (2026-12-19)
+
+`reports/migration/ten-pdf-jobs-live.txt` records ten sequential PDF jobs on
+the new Compose stack, each reaching completed through OCR, Chunker, two SFT
+chunks, Review PDF and Publish. The first attempt failed because the example
+worker env selected a different MinIO bucket than the disposable probe; after
+aligning the test configuration, all ten passed. This is synthetic external
+HTTP data and does not satisfy the ten *real-book* acceptance gate.
+
 ## Compose application progress (2026-12-19)
 
 `deploy/compose.yml` now defines all new application containers, a one-shot
