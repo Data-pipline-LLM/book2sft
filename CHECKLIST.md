@@ -29,6 +29,8 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 
 ## Phase 4 — shadow tracker
 
+- [x] **done (public embedded OCR slice)** PDF upload reached OCR completed through the new Compose stack; subsequent cancel settled and fenced pending Chunker work; `reports/migration/embedded-ocr-live.txt`; commit `1361e62`. Scanned-page vision and downstream real model stages remain unverified.
+
 - [ ] RabbitMQ relay, tracker tests, three full-book shadow comparisons without mismatch — pending.
 - [x] **done (local pipeline slice)** OCR → Chunker → two SFT chunks → Review task on disposable RabbitMQ/PostgreSQL/MinIO stack; `reports/migration/{ocr-to-chunker,chunker-to-sft,sft-to-review,sft-two-chunk}-live.txt`; commits `c55efd2`, `801a3ec`, `989573b`, `73b8e93`. Shadow comparison and Review execution remain unverified.
 - [x] **done (local synthetic completion)** Supplied OCR JSON → Chunker → two SFT chunks → book selection and Review PDF → Publish → completed job; `reports/migration/{review-to-publish,publish-complete}-live.txt`; commits `173ac7a`, `e54ce2a`. Real AI parity and shadow comparison remain unverified.
