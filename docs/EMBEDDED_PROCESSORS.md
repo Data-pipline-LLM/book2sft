@@ -27,3 +27,6 @@ Evidence: `reports/migration/empty-db-migration.txt`,
 `reports/migration/embedded-stack-smoke.txt`, and
 `reports/migration/pytest-embedded.txt`. These checks do not prove OCR quality
 or real LLM output parity.
+
+`reports/migration/backup-restore-live.txt` verifies metadata backup/restore
+including Rabbit outbox bytes. MinIO object bytes need a separate backup.

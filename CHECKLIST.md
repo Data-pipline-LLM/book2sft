@@ -50,4 +50,6 @@ Rule: mark an item complete only with a passing evidence path and commit hash. `
 
 ## Phase 8 — hardening
 
+- [x] **done (disposable metadata backup/restore)** Rabbit-owned job and binary outbox restored into an empty PostgreSQL database with checksum validation; `reports/migration/backup-restore-live.txt`; commit `234cbb4`. Object-store backup/restore remains unverified.
+
 - [ ] Chaos, retention, backup/restore, CI, docs and final Definition of Done — pending.
