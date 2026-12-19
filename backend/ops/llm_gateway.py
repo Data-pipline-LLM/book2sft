@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import random
 import time
 from collections import Counter, deque
 from contextlib import asynccontextmanager
@@ -30,6 +31,16 @@ def _env_int(name: str, default: int, minimum: int, maximum: int) -> int:
 
 MAX_CONCURRENCY = _env_int("LLM_GATEWAY_MAX_CONCURRENCY", 400, 1, 2000)
 MAX_QUEUE = _env_int("LLM_GATEWAY_MAX_QUEUE", 4000, 0, 100000)
+UPSTREAM_ATTEMPTS = _env_int("LLM_GATEWAY_UPSTREAM_ATTEMPTS", 2, 1, 5)
+try:
+    UPSTREAM_RETRY_BASE_SEC = max(0.05, float(os.getenv("LLM_GATEWAY_RETRY_BASE_SEC", "0.5")))
+except (TypeError, ValueError):
+    UPSTREAM_RETRY_BASE_SEC = 0.5
+try:
+    UPSTREAM_RETRY_MAX_SEC = max(UPSTREAM_RETRY_BASE_SEC, float(os.getenv("LLM_GATEWAY_RETRY_MAX_SEC", "3")))
+except (TypeError, ValueError):
+    UPSTREAM_RETRY_MAX_SEC = 3.0
+_RETRYABLE_UPSTREAM_STATUS = {408, 425, 429, 500, 502, 503, 504}
 try:
     UPSTREAM_TIMEOUT_SEC = max(30.0, float(os.getenv("LLM_GATEWAY_TIMEOUT_SEC", "7200")))
 except (TypeError, ValueError):
@@ -319,13 +330,42 @@ async def proxy_v1(path: str, request: Request):
         target_url = f"{UPSTREAM_V1_BASE}/{path.lstrip('/')}"
         if request.url.query:
             target_url += "?" + request.url.query
-        upstream_request = upstream.build_request(
-            request.method,
-            target_url,
-            headers=headers,
-            content=body,
-        )
-        upstream_response = await upstream.send(upstream_request, stream=True)
+        upstream_response = None
+        for upstream_attempt in range(1, UPSTREAM_ATTEMPTS + 1):
+            upstream_request = upstream.build_request(
+                request.method,
+                target_url,
+                headers=headers,
+                content=body,
+            )
+            try:
+                upstream_response = await upstream.send(upstream_request, stream=True)
+            except (httpx.TimeoutException, httpx.TransportError):
+                if upstream_attempt >= UPSTREAM_ATTEMPTS:
+                    raise
+                delay = min(
+                    UPSTREAM_RETRY_MAX_SEC,
+                    UPSTREAM_RETRY_BASE_SEC * (2 ** (upstream_attempt - 1)),
+                ) * random.uniform(0.8, 1.2)
+                await asyncio.sleep(delay)
+                continue
+
+            if (
+                upstream_response.status_code in _RETRYABLE_UPSTREAM_STATUS
+                and upstream_attempt < UPSTREAM_ATTEMPTS
+            ):
+                await upstream_response.aclose()
+                upstream_response = None
+                delay = min(
+                    UPSTREAM_RETRY_MAX_SEC,
+                    UPSTREAM_RETRY_BASE_SEC * (2 ** (upstream_attempt - 1)),
+                ) * random.uniform(0.8, 1.2)
+                await asyncio.sleep(delay)
+                continue
+            break
+
+        if upstream_response is None:
+            raise httpx.ConnectError("Upstream LLM request failed after transient retries")
         response_headers = {
             key: value
             for key, value in upstream_response.headers.items()
