@@ -133,6 +133,8 @@ async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
         return await apply_sft_result(pool, event, objects, bucket)
     if event.event_type in {"review.completed", "review.failed"}:
         return await apply_review_result(pool, event, objects, bucket)
+    if event.event_type in {"publish.completed", "publish.failed"}:
+        return await apply_publish_result(pool, event)
     stage_name = event.event_type.split(".", 1)[0]
     if stage_name not in {"ocr", "chunker"} or event.event_type not in {
         stage_name + ".completed",
@@ -343,6 +345,129 @@ async def apply_stage_result(pool, event: Envelope, objects, bucket) -> bool:
                 event.event_id,
                 event.job_id,
                 "accepted",
+            )
+            return True
+
+
+async def apply_publish_result(pool, event: Envelope) -> bool:
+    lease = event.payload.get("lease")
+    if not isinstance(lease, str) or not lease:
+        raise ValueError("publish lease missing")
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            job = await conn.fetchrow(
+                "SELECT j.id,j.book_id,j.status,j.epoch,j.attempt,j.revision,j.created,o.engine "
+                "FROM ops_jobs j JOIN ops_job_owners o ON o.job_id=j.id "
+                "WHERE j.id=$1 FOR UPDATE OF j",
+                event.job_id,
+            )
+            if await conn.fetchval(
+                "SELECT id FROM tracker_event_receipts WHERE id=$1", event.event_id
+            ):
+                return False
+            stage = (
+                await conn.fetchrow(
+                    "SELECT status,lease FROM ops_stages WHERE job_id=$1 AND name='publish' FOR UPDATE",
+                    event.job_id,
+                )
+                if job
+                else None
+            )
+            current = bool(
+                job
+                and stage
+                and job["engine"] == "rabbit"
+                and job["status"] == "running"
+                and job["book_id"] == event.book_id
+                and job["epoch"] == event.epoch
+                and job["attempt"] == event.attempt
+                and stage["status"] == "running"
+                and stage["lease"] == lease
+            )
+            if not current:
+                await conn.execute(
+                    "INSERT INTO tracker_event_receipts(id,job_id,outcome) VALUES($1,$2,'discarded')",
+                    event.event_id,
+                    event.job_id,
+                )
+                return False
+            now = time.time()
+            success = event.event_type == "publish.completed"
+            if success:
+                review_snapshot = await conn.fetchval(
+                    "SELECT snapshot FROM ops_stages WHERE job_id=$1 AND name='review' AND status='completed'",
+                    event.job_id,
+                )
+                if not review_snapshot:
+                    raise ValueError("review stage has no completed snapshot")
+                reviewed = json.loads(review_snapshot)
+                chunks = await conn.fetchval(
+                    "SELECT count(*) FROM ops_chunks WHERE job_id=$1", event.job_id
+                )
+                if reviewed.get("selected_count") != event.payload.get(
+                    "selected_count"
+                ) or chunks != event.payload.get("chunk_count"):
+                    raise ValueError("publication counts do not match committed state")
+                await conn.execute(
+                    "UPDATE ops_stages SET status='completed',snapshot=$2,ended=$3,updated=$3 "
+                    "WHERE job_id=$1 AND name='publish'",
+                    event.job_id,
+                    review_snapshot,
+                    now,
+                )
+            else:
+                await conn.execute(
+                    "UPDATE ops_stages SET status='failed',ended=$2,updated=$2 "
+                    "WHERE job_id=$1 AND name='publish'",
+                    event.job_id,
+                    now,
+                )
+            target = "completed" if success else "failed"
+            await conn.execute(
+                "UPDATE ops_jobs SET status=$2,revision=revision+1,updated=$3 WHERE id=$1",
+                event.job_id,
+                target,
+                now,
+            )
+            await conn.execute(
+                "INSERT INTO ops_events(id,job_id,at,kind,detail) VALUES($1,$2,$3,'state',$4)",
+                str(uuid.uuid4()),
+                event.job_id,
+                now,
+                json.dumps(
+                    {"from": "running", "to": target, "revision": job["revision"] + 1}
+                ),
+            )
+            receipt = await conn.fetchval(
+                "INSERT INTO ops_book_receipts(job_id,attempt,status) VALUES($1,$2,$3) "
+                "ON CONFLICT DO NOTHING RETURNING job_id",
+                event.job_id,
+                job["attempt"],
+                target,
+            )
+            if receipt:
+                await conn.execute(
+                    "INSERT INTO ops_book_rollups(bucket,completed,failed,lead_time_sum) "
+                    "VALUES($1,$2,$3,$4) ON CONFLICT(bucket) DO UPDATE SET "
+                    "completed=ops_book_rollups.completed+EXCLUDED.completed,"
+                    "failed=ops_book_rollups.failed+EXCLUDED.failed,"
+                    "lead_time_sum=ops_book_rollups.lead_time_sum+EXCLUDED.lead_time_sum",
+                    int(now // 60) * 60,
+                    int(success),
+                    int(not success),
+                    max(0, now - job["created"]),
+                )
+            await conn.execute(
+                "UPDATE ops_artifacts a SET expires=$2+p.days*86400 "
+                "FROM ops_retention_policies p WHERE a.job_id=$1 AND a.category=p.category "
+                "AND a.status='available' AND p.enabled=1",
+                event.job_id,
+                now,
+            )
+            await conn.execute(
+                "INSERT INTO tracker_event_receipts(id,job_id,outcome) VALUES($1,$2,'accepted')",
+                event.event_id,
+                event.job_id,
             )
             return True
 

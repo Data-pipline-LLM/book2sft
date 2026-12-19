@@ -1,0 +1,105 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 594B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 253B done
+#3 DONE 0.0s
+
+#4 [build 1/2] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 CACHED
+
+#5 [internal] load build context
+#5 transferring context: 24.13kB done
+#5 DONE 0.0s
+
+#6 [build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2
+#6 1.298 Collecting httpx==0.28.1
+#6 2.177   Downloading httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+#6 2.808 Collecting aio-pika==9.6.2
+#6 3.225   Downloading aio_pika-9.6.2-py3-none-any.whl.metadata (15 kB)
+#6 3.543 Collecting anyio (from httpx==0.28.1)
+#6 3.834   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#6 4.155 Collecting certifi (from httpx==0.28.1)
+#6 4.725   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+#6 5.052 Collecting httpcore==1.* (from httpx==0.28.1)
+#6 5.344   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+#6 5.804 Collecting idna (from httpx==0.28.1)
+#6 6.090   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+#6 6.393 Collecting aiormq<7,>=6.8 (from aio-pika==9.6.2)
+#6 6.543   Downloading aiormq-6.9.4-py3-none-any.whl.metadata (19 kB)
+#6 7.313 Collecting yarl (from aio-pika==9.6.2)
+#6 7.452   Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (111 kB)
+#6 7.646      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 111.6/111.6 kB 609.2 kB/s eta 0:00:00
+#6 7.808 Collecting h11>=0.16 (from httpcore==1.*->httpx==0.28.1)
+#6 7.956   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#6 8.170 Collecting pamqp==3.3.0 (from aiormq<7,>=6.8->aio-pika==9.6.2)
+#6 8.333   Downloading pamqp-3.3.0-py2.py3-none-any.whl.metadata (4.7 kB)
+#6 8.536 Collecting typing_extensions>=4.16.0 (from anyio->httpx==0.28.1)
+#6 8.691   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#6 9.325 Collecting multidict>=4.0 (from yarl->aio-pika==9.6.2)
+#6 9.489   Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (6.1 kB)
+#6 9.786 Collecting propcache>=0.2.1 (from yarl->aio-pika==9.6.2)
+#6 9.942   Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (25 kB)
+#6 10.15 Downloading httpx-0.28.1-py3-none-any.whl (73 kB)
+#6 10.18    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 73.5/73.5 kB 5.9 MB/s eta 0:00:00
+#6 10.32 Downloading aio_pika-9.6.2-py3-none-any.whl (56 kB)
+#6 10.34    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 56.3/56.3 kB 10.5 MB/s eta 0:00:00
+#6 10.48 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+#6 10.53    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 78.8/78.8 kB 2.1 MB/s eta 0:00:00
+#6 10.69 Downloading aiormq-6.9.4-py3-none-any.whl (32 kB)
+#6 10.84 Downloading pamqp-3.3.0-py2.py3-none-any.whl (33 kB)
+#6 11.01 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#6 11.09    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.5/134.5 kB 1.7 MB/s eta 0:00:00
+#6 11.24 Downloading idna-3.22-py3-none-any.whl (70 kB)
+#6 11.27    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 4.7 MB/s eta 0:00:00
+#6 11.42 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+#6 11.47    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 127.9/127.9 kB 3.1 MB/s eta 0:00:00
+#6 11.62 Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (117 kB)
+#6 11.66    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 117.7/117.7 kB 2.9 MB/s eta 0:00:00
+#6 11.80 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#6 11.97 Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (542 kB)
+#6 12.18    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 542.2/542.2 kB 2.6 MB/s eta 0:00:00
+#6 12.31 Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (235 kB)
+#6 12.37    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.4/235.4 kB 4.9 MB/s eta 0:00:00
+#6 12.51 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#6 12.54    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 1.2 MB/s eta 0:00:00
+#6 12.59 Installing collected packages: typing_extensions, propcache, pamqp, multidict, idna, h11, certifi, yarl, httpcore, anyio, httpx, aiormq, aio-pika
+#6 12.86 Successfully installed aio-pika-9.6.2 aiormq-6.9.4 anyio-4.16.0 certifi-2026.11.20 h11-0.16.0 httpcore-1.0.9 httpx-0.28.1 idna-3.22 multidict-7.3.0 pamqp-3.3.0 propcache-0.5.4 typing_extensions-4.16.0 yarl-1.25.1
+#6 12.86 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+#6 13.47
+#6 13.47 [notice] A new release of pip is available: 24.0 -> 26.3.1
+#6 13.47 [notice] To update, run: pip install --upgrade pip
+#6 DONE 13.6s
+
+#7 [stage-1 2/6] COPY --from=build /install /usr/local
+#7 DONE 0.0s
+
+#8 [stage-1 3/6] WORKDIR /app
+#8 DONE 0.0s
+
+#9 [stage-1 4/6] COPY services/publish/src/ /app/
+#9 DONE 0.0s
+
+#10 [stage-1 5/6] COPY packages/ /app/packages/
+#10 DONE 0.0s
+
+#11 [stage-1 6/6] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#11 DONE 0.1s
+
+#12 exporting to image
+#12 exporting layers
+#12 exporting layers 0.3s done
+#12 exporting manifest sha256:66ffa8f6caf908cdd3440b0186878b05850b93caac1c42f59a3dac0782549e07 done
+#12 exporting config sha256:c28618d494827ae3df5f060a845407326e9614369fd05e1cced9bc41d5a90000 done
+#12 exporting attestation manifest sha256:8f290eee069ef9136870d6db088cc9571e91b73d4b793db9346ecb762d5c4f60 0.0s done
+#12 exporting manifest list sha256:67606b2d30cec3bebb9b32caa78eff2a9559d0cbc191568993af85da9b1c0b6d done
+#12 naming to docker.io/library/book2sft-publish:migration-test done
+#12 unpacking to docker.io/library/book2sft-publish:migration-test 0.1s done
+#12 DONE 0.5s

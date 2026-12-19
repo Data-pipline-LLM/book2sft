@@ -33,6 +33,7 @@ async def main():
     sft_artifacts = []
     sft = os.getenv("CHUNKER_PROBE_SFT") == "1"
     review = os.getenv("CHUNKER_PROBE_REVIEW") == "1"
+    publish = os.getenv("CHUNKER_PROBE_PUBLISH") == "1"
     try:
         for name in (
             "q.commands",
@@ -58,20 +59,31 @@ async def main():
             "operator",
             "probe-" + uuid.uuid4().hex,
         )
-        queue = await channel.get_queue(
-            "q.publish" if review else "q.review" if sft else "q.sft"
-        )
-        for _ in range(300):
-            try:
-                message = await queue.get()
-                break
-            except aio_pika.exceptions.QueueEmpty:
+        if publish:
+            for _ in range(300):
+                if (await Store(db).get(jid))["status"] == "completed":
+                    break
                 await asyncio.sleep(0.1)
+            else:
+                raise AssertionError("pipeline did not complete within 30 seconds")
+            task = None
         else:
-            raise AssertionError("pipeline did not advance within 30 seconds")
-        task = Envelope.from_json(message.body)
-        await message.ack()
-        if review:
+            queue = await channel.get_queue(
+                "q.publish" if review else "q.review" if sft else "q.sft"
+            )
+            for _ in range(300):
+                try:
+                    message = await queue.get()
+                    break
+                except aio_pika.exceptions.QueueEmpty:
+                    await asyncio.sleep(0.1)
+            else:
+                raise AssertionError("pipeline did not advance within 30 seconds")
+            task = Envelope.from_json(message.body)
+            await message.ack()
+        if publish:
+            pass
+        elif review:
             assert (task.event_type, task.job_id) == ("publish.requested", jid)
         elif sft:
             assert (task.event_type, task.job_id) == ("review.requested", jid)
@@ -121,6 +133,7 @@ async def main():
                 1
                 + (2 if os.getenv("CHUNKER_PROBE_TWO") == "1" else 1)
                 + (1 if review else 0)
+                + (1 if publish else 0)
             )
             if sft
             else 1
@@ -181,12 +194,44 @@ async def main():
                             {"id": jid},
                         )
                     ).one()
-                    pdf_id = json.loads(review_row.snapshot)["files"]["review/review_selected.pdf"]
-                    pdf_key = (await conn.execute(text("SELECT key FROM ops_artifacts WHERE id=:id"), {"id": pdf_id})).scalar_one()
+                    pdf_id = json.loads(review_row.snapshot)["files"][
+                        "review/review_selected.pdf"
+                    ]
+                    pdf_key = (
+                        await conn.execute(
+                            text("SELECT key FROM ops_artifacts WHERE id=:id"),
+                            {"id": pdf_id},
+                        )
+                    ).scalar_one()
                 assert review_row.status == "completed"
                 with objects.get_object(Bucket=bucket, Key=pdf_key)["Body"] as body:
                     assert body.read(4) == b"%PDF"
-                print("Chunker -> SFT -> Review selection/PDF -> Publish task: passed")
+                if publish:
+                    async with db.transaction() as conn:
+                        final_stage = (
+                            await conn.execute(
+                                text(
+                                    "SELECT status FROM ops_stages WHERE job_id=:id AND name='publish'"
+                                ),
+                                {"id": jid},
+                            )
+                        ).scalar_one()
+                        receipt = (
+                            await conn.execute(
+                                text(
+                                    "SELECT status FROM ops_book_receipts WHERE job_id=:id"
+                                ),
+                                {"id": jid},
+                            )
+                        ).scalar_one()
+                    assert (final_stage, receipt) == ("completed", "completed")
+                    print(
+                        "Chunker -> SFT -> Review PDF -> Publish -> completed job: passed"
+                    )
+                else:
+                    print(
+                        "Chunker -> SFT -> Review selection/PDF -> Publish task: passed"
+                    )
             else:
                 print("Chunker -> Tracker -> SFT /run -> fan-in -> Review task: passed")
         else:
@@ -212,6 +257,7 @@ async def main():
                     "tracker_event_receipts",
                     "ops_artifacts",
                     "ops_attempts",
+                    "ops_book_receipts",
                     "ops_chunks",
                     "ops_stages",
                     "ops_events",

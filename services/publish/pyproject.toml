@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "book2sft-publish"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["httpx==0.28.1", "aio-pika==9.6.2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
