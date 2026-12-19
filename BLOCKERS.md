@@ -2,7 +2,7 @@
 
 | Gate | Current evidence | Needed to close |
 | --- | --- | --- |
-| Real model and book acceptance | `tools/migration/live_llm_e2e.py` and `tests/test_live_llm_e2e.py`; local suite in `reports/migration/pytest-ci-local.txt` | Fill the ignored OCR, Chunker and SFT LLM env files, then run one representative PDF and ten distinct PDFs. The user deferred LLM connection testing. |
+| Real model and book acceptance | `tools/migration/live_llm_e2e.py` and `tests/test_live_llm_e2e.py`; local suite in `reports/migration/pytest-config-audit.txt`. The disposable stack is healthy in `reports/migration/recovered-stack-local.txt`. | Fill the ignored OCR, Chunker and SFT LLM env files, then run one representative PDF and ten distinct PDFs. The user deferred LLM connection testing. |
 | Shadow parity and cutover | Synthetic RabbitMQ completion and ownership probes in `reports/migration/`; Temporal remains available | Compare at least three real books against the incumbent engine, measure load, then drain active Temporal jobs before retirement. |
 | Production edge and deployment | Disposable Compose stack ran in trusted local mode | Configure and validate authenticated production ingress, deployed inventory, secrets and backups before routing real traffic. |
 | Remote CI and resilience | Local suite, golden and image builds passed; CI workflow exists | Observe a remote CI run and perform live chaos and object-store restore drills. |

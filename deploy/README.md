@@ -34,6 +34,11 @@ Before a real-book run, check service configuration without contacting the LLM:
 python -m tools.migration.live_llm_e2e
 ```
 
+This also checks that the RabbitMQ URLs and MinIO credentials in the ignored
+service env files agree with `infra.env`; it reports variable names without
+printing secret values. Keep `FRONTEND_PORT` on a free loopback port if 8080
+is occupied.
+
 Then run `python -m tools.migration.live_llm_e2e --pdf /path/to/book.pdf`.
 Pass ten distinct PDF paths after `--pdf` for the ten-book acceptance run.
 The script checks OCR through Publish, SFT fan-in, and the downloaded dataset

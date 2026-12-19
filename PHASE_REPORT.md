@@ -1,5 +1,11 @@
 # Migration phase report — gates open
 
+## Disposable stack recovery and offline credential audit (2026-12-19)
+
+The disposable stack was found with PostgreSQL, RabbitMQ and MinIO stopped and application workers restarting. After restarting infra, `storage-init` returned S3 403 because ignored local service env credentials did not match `infra.env`; the service RabbitMQ URLs also disagreed. Only the disposable service env credentials were aligned locally; no LLM settings or persistent volumes were changed. The stack was recreated on loopback port 18080 and all running services recovered (`reports/migration/recovered-stack-local.txt`). Frontend `/health` and `/ready` returned 200. This is a startup recovery check, not a live-job chaos test.
+
+`tools/migration/live_llm_e2e.py` now rejects RabbitMQ and MinIO credential mismatches offline without printing secrets. Its storage check no longer requires an S3 bucket from Publish, which does not use MinIO. `reports/migration/pytest-config-audit.txt` records 64 passed, 1 infrastructure skip and a matching golden capture. The actual config check stops at the still-unfilled OCR LLM URL, as requested; no LLM call occurred.
+
 For a direct mapping to the original phases 0–7 and their open exit criteria, see `PHASE_STATUS_FA.md`. This report preserves the chronological evidence; local green checks do not imply completion of the original Definition of Done.
 
 ## Real-model acceptance runner prepared (2026-12-19)

@@ -5,6 +5,7 @@ import hashlib
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import httpx
 
@@ -22,7 +23,6 @@ STORAGE_SERVICES = (
     "chunker-worker",
     "sft-worker",
     "review",
-    "publish",
 )
 TOKEN_SERVICES = (
     "tracker",
@@ -49,6 +49,23 @@ def read_env(path: Path) -> dict[str, str]:
 def check_config(env_dir: Path) -> None:
     names = set(REQUIRED) | set(STORAGE_SERVICES) | set(TOKEN_SERVICES)
     configs = {name: read_env(env_dir / f"{name}.env") for name in names}
+    infra = read_env(env_dir / "infra.env")
+    for service in TOKEN_SERVICES + ("ops-api",):
+        broker = urlsplit(configs[service].get("RABBITMQ_URL", ""))
+        if (
+            not infra.get("RABBITMQ_USER")
+            or not infra.get("RABBITMQ_PASSWORD")
+            or unquote(broker.username or "") != infra["RABBITMQ_USER"]
+            or unquote(broker.password or "") != infra["RABBITMQ_PASSWORD"]
+        ):
+            raise ValueError(f"{service}.env RABBITMQ_URL credentials must match infra.env")
+    for service in STORAGE_SERVICES:
+        for key, expected_key in (
+            ("AWS_ACCESS_KEY_ID", "MINIO_ROOT_USER"),
+            ("AWS_SECRET_ACCESS_KEY", "MINIO_ROOT_PASSWORD"),
+        ):
+            if not infra.get(expected_key) or configs[service].get(key) != infra[expected_key]:
+                raise ValueError(f"{service}.env {key} must match infra.env {expected_key}")
     for name, keys in REQUIRED.items():
         for key in keys:
             value = configs[name].get(key, "")

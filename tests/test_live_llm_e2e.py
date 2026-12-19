@@ -14,6 +14,10 @@ def test_config_check_is_offline_and_catches_placeholders(tmp_path):
         "sft-worker": "VLLM_BASE_URL=http://llm/v1\nVLLM_MODEL_NAME=model\nUSE_MOCK_MODEL=0\n",
         "ops-api": "OPS_ENGINE=rabbit\n",
     }
+    (tmp_path / "infra.env").write_text(
+        "MINIO_ROOT_USER=test-user\nMINIO_ROOT_PASSWORD=test-secret\n"
+        "RABBITMQ_USER=book2sft\nRABBITMQ_PASSWORD=broker-secret\n"
+    )
     for service in (
         "ops-api",
         "tracker",
@@ -23,14 +27,37 @@ def test_config_check_is_offline_and_catches_placeholders(tmp_path):
         "review",
         "publish",
     ):
-        text = values.get(service, "") + "OPS_S3_BUCKET=book2sft\n"
+        text = values.get(service, "")
+        text += "RABBITMQ_URL=amqp://book2sft:broker-secret@rabbitmq:5672/\n"
+        if service != "publish":
+            text += "OPS_S3_BUCKET=book2sft\n"
         if service != "ops-api":
             text += "OPS_SERVICE_TOKEN=test-token\n"
+        if service != "publish":
+            text += "AWS_ACCESS_KEY_ID=test-user\nAWS_SECRET_ACCESS_KEY=test-secret\n"
         (tmp_path / f"{service}.env").write_text(text)
     check_config(tmp_path)
+    (tmp_path / "publish.env").write_text(
+        (tmp_path / "publish.env").read_text().replace("broker-secret", "wrong-secret")
+    )
+    with pytest.raises(ValueError, match="publish.env RABBITMQ_URL"):
+        check_config(tmp_path)
+    (tmp_path / "publish.env").write_text(
+        (tmp_path / "publish.env").read_text().replace("wrong-secret", "broker-secret")
+    )
+    (tmp_path / "review.env").write_text(
+        (tmp_path / "review.env").read_text().replace("test-secret", "wrong-secret")
+    )
+    with pytest.raises(ValueError, match="review.env AWS_SECRET_ACCESS_KEY"):
+        check_config(tmp_path)
+    (tmp_path / "review.env").write_text(
+        (tmp_path / "review.env").read_text().replace("wrong-secret", "test-secret")
+    )
     (tmp_path / "ocr-worker.env").write_text(
         values["ocr-worker"].replace("vision", "replace-me")
+        + "RABBITMQ_URL=amqp://book2sft:broker-secret@rabbitmq:5672/\n"
         + "OPS_S3_BUCKET=book2sft\nOPS_SERVICE_TOKEN=test-token\n"
+        + "AWS_ACCESS_KEY_ID=test-user\nAWS_SECRET_ACCESS_KEY=test-secret\n"
     )
     with pytest.raises(ValueError, match="OCR_LLM_MODEL"):
         check_config(tmp_path)
