@@ -32,6 +32,14 @@ def configured_app():
             asyncio.to_thread(objects.client.head_bucket, Bucket=objects.bucket),
             timeout=5,
         )
+        if os.getenv("OPS_ENGINE", "temporal").lower() == "rabbit":
+            import aio_pika
+
+            broker = await asyncio.wait_for(
+                aio_pika.connect(os.environ["RABBITMQ_URL"]), timeout=5
+            )
+            await broker.close()
+            return
         from temporalio.client import Client
 
         client = await asyncio.wait_for(

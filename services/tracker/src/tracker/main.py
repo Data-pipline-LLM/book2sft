@@ -27,15 +27,15 @@ async def run():
             while True:
                 try:
                     delivered = await relay_once(pool, channel)
-                except Exception:
-                    logging.exception("tracker outbox relay failed")
-                    await asyncio.sleep(5)
-                else:
                     await sweep_cancel(pool)
                     await sweep_pause(pool)
                     if asyncio.get_running_loop().time() - last_sweep >= 10:
                         await sweep_expired(pool)
                         last_sweep = asyncio.get_running_loop().time()
+                except Exception:
+                    logging.exception("tracker relay or sweep failed")
+                    await asyncio.sleep(5)
+                else:
                     if not delivered:
                         await asyncio.sleep(1)
 

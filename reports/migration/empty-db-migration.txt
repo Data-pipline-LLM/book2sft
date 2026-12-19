@@ -1,0 +1,2 @@
+Operational schema migrations applied; legacy data untouched.
+Empty PostgreSQL -> ops + Tracker migrations -> required tables exist: passed

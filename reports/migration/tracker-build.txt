@@ -1,57 +1,65 @@
-#0 building with "default" instance using docker driver
-
-#1 [internal] load build definition from Dockerfile
-#1 transferring dockerfile: 849B done
+ Image local/book2sft-ops-api:dev Building
+ Image local/book2sft-tracker:dev Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 968B done
 #1 DONE 0.0s
 
-#2 [internal] load metadata for docker.io/library/python:3.11-slim
-#2 DONE 0.2s
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 849B done
+#2 DONE 0.0s
 
-#3 [internal] load .dockerignore
-#3 transferring context: 253B done
+#3 [internal] load metadata for docker.io/library/python:3.11-slim
 #3 DONE 0.0s
 
-#4 [build 1/4] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
-#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 [internal] load .dockerignore
+#4 transferring context: 253B done
 #4 DONE 0.0s
 
-#5 [internal] load build context
-#5 transferring context: 160.38kB done
+#5 [build 1/4] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#5 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
 #5 DONE 0.0s
 
-#6 [stage-1 2/7] COPY --from=build /install /usr/local
-#6 CACHED
+#6 [internal] load build context
+#6 transferring context: 192.32kB done
+#6 DONE 0.0s
 
 #7 [build 2/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     aio-pika==9.6.2 asyncpg==0.31.0
 #7 CACHED
 
-#8 [build 3/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0
+#8 [build 4/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install boto3==1.43.36
 #8 CACHED
 
-#9 [build 4/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install boto3==1.43.36
+#9 [build 3/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0
 #9 CACHED
 
-#10 [stage-1 3/7] WORKDIR /app
+#10 [stage-1 2/7] COPY --from=build /install /usr/local
 #10 CACHED
 
-#11 [stage-1 4/7] COPY services/tracker/src/ /app/
-#11 DONE 0.0s
+#11 [stage-1 3/7] WORKDIR /app
+#11 CACHED
 
-#12 [stage-1 5/7] COPY packages/ /app/packages/
+#12 [stage-1 4/7] COPY services/tracker/src/ /app/
 #12 DONE 0.0s
 
-#13 [stage-1 6/7] COPY services/tracker/migrations/ /app/migrations/
+#13 [stage-1 5/7] COPY packages/ /app/packages/
 #13 DONE 0.0s
 
-#14 [stage-1 7/7] RUN useradd --uid 10001 --create-home tracker
-#14 DONE 0.1s
+#14 [stage-1 6/7] COPY services/tracker/migrations/ /app/migrations/
+#14 DONE 0.0s
 
-#15 exporting to image
-#15 exporting layers 0.1s done
-#15 exporting manifest sha256:1e379e4d0e32b33d27170218bd896d8b043823f1abef21cac077f782bd6b0f5b done
-#15 exporting config sha256:7c1ae4e8950e86cbf77993f88a2c528ada72e279061357b3f17fd329cedb4008 done
-#15 exporting attestation manifest sha256:50552bd9af3e148316c998947d2ccfde12bae23a2f856874fa648cac40505ec1 0.0s done
-#15 exporting manifest list sha256:4b61f8e58cd260366f2f09d6f18ccc908f55200f24659c6483d67ce640b2315a done
-#15 naming to docker.io/library/book2sft-tracker:migration-test done
-#15 unpacking to docker.io/library/book2sft-tracker:migration-test 0.0s done
+#15 [stage-1 7/7] RUN useradd --uid 10001 --create-home tracker
 #15 DONE 0.2s
+
+#16 exporting to image
+#16 exporting layers 0.1s done
+#16 exporting manifest sha256:7d626ff3eefced6420809532333b1918ba0640070bf1d7c3c4ecd06f238645b7 done
+#16 exporting config sha256:220efbf6ec48a90b0311a2412a07bf86d9215238af0f1807fc50ef33bbaf241f done
+#16 exporting attestation manifest sha256:b7ed215036657a8d35e87f7b78f083061f654df5105237b453c94f9400225510 0.0s done
+#16 exporting manifest list sha256:057dcc7cff7ea00810000066dfbee8159c9dea510c9756edf21fa952d370ba07 done
+#16 naming to docker.io/local/book2sft-tracker:dev done
+#16 unpacking to docker.io/local/book2sft-tracker:dev 0.0s done
+#16 DONE 0.2s
+
+#17 resolving provenance for metadata file
+#17 DONE 0.0s
+ Image local/book2sft-tracker:dev Built

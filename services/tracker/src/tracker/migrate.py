@@ -8,9 +8,14 @@ import asyncpg
 
 
 async def run():
+    migrations = sorted(
+        Path(os.getenv("TRACKER_MIGRATIONS_DIR", "/app/migrations")).glob("*.sql")
+    )
+    if not migrations:
+        raise RuntimeError("Tracker migration files are missing")
     connection = await asyncpg.connect(os.environ["TRACKER_DATABASE_URL"])
     try:
-        for path in sorted(Path("/app/migrations").glob("*.sql")):
+        for path in migrations:
             await connection.execute(path.read_text())
     finally:
         await connection.close()

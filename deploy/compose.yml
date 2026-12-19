@@ -1,4 +1,16 @@
 services:
+  ops-migrate:
+    build:
+      context: ..
+      dockerfile: services/ops-api/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-ops-api:${TAG:-dev}
+    env_file: ./env/ops-api.env
+    command: ["python", "-m", "backend.ops.cli", "migrate"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   migrate:
     build:
       context: ..
@@ -8,8 +20,36 @@ services:
     command: ["python", "-m", "tracker.migrate"]
     restart: "no"
     depends_on:
-      postgres:
+      ops-migrate:
+        condition: service_completed_successfully
+
+  storage-init:
+    image: ${REGISTRY:-local}/book2sft-ops-api:${TAG:-dev}
+    env_file: ./env/ops-api.env
+    command: ["python", "-m", "backend.ops.cli", "init-storage"]
+    restart: "no"
+    depends_on:
+      minio:
         condition: service_healthy
+      ops-migrate:
+        condition: service_completed_successfully
+
+  ops-api:
+    image: ${REGISTRY:-local}/book2sft-ops-api:${TAG:-dev}
+    env_file: ./env/ops-api.env
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   tracker-api:
     image: ${REGISTRY:-local}/book2sft-tracker:${TAG:-dev}
@@ -143,6 +183,9 @@ services:
     env_file: ./env/web-edge.env
     extra_hosts: ["host.docker.internal:host-gateway"]
     restart: unless-stopped
+    depends_on:
+      ops-api:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health',timeout=3)"]
       interval: 10s
