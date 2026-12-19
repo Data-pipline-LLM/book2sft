@@ -1,1 +1,1 @@
-Chunker failure -> two durable retries -> failed on third attempt: passed
+Chunker third failure -> explicit retry -> new epoch claim, old task fenced: passed

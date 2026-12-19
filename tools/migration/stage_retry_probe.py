@@ -11,7 +11,7 @@ from backend.ops.db import Database
 from backend.ops.store import Store
 from packages.contracts import Envelope
 from tracker.claims import claim
-from tracker.commands import apply_create
+from tracker.commands import apply_create, apply_retry
 from tracker.events import apply_stage_result
 
 
@@ -86,8 +86,37 @@ async def main():
             assert stage["status"] == ("failed" if number == 3 else "pending")
             assert status == ("failed" if number == 3 else "running")
         assert len(seen) == 3
+        await Store(db).command(
+            jid, "retry", "probe", "operator", "retry-" + uuid.uuid4().hex
+        )
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT body FROM tracker_outbox WHERE routing_key='q.commands'"
+            )
+        retry = next(
+            event
+            for row in rows
+            if (event := Envelope.from_json(row["body"])).job_id == jid
+            and event.event_type == "command.retry"
+        )
+        assert await apply_retry(pool, retry)
+        assert not await apply_retry(pool, retry)
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT body FROM tracker_outbox WHERE routing_key='q.chunker'"
+            )
+        new_task = next(
+            event
+            for row in rows
+            if (event := Envelope.from_json(row["body"])).job_id == jid
+            and event.epoch == retry.epoch
+        )
+        assert new_task.attempt == retry.attempt
+        assert new_task.idempotency_key != task.idempotency_key
+        assert not await claim(pool, task)
+        assert await claim(pool, new_task)
         print(
-            "Chunker failure -> two durable retries -> failed on third attempt: passed"
+            "Chunker third failure -> explicit retry -> new epoch claim, old task fenced: passed"
         )
     finally:
         if jid:

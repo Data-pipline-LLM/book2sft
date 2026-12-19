@@ -304,11 +304,20 @@ async def sweep_pause(pool) -> int:
 
 
 async def apply_resume(pool, event: Envelope) -> bool:
+    return await apply_restart(pool, event, "resume")
+
+
+async def apply_retry(pool, event: Envelope) -> bool:
+    return await apply_restart(pool, event, event.event_type.removeprefix("command."))
+
+
+async def apply_restart(pool, event: Envelope, action: str) -> bool:
     if (
-        event.event_type != "command.resume"
+        action not in {"resume", "retry", "retry_chunk"}
+        or event.event_type != "command." + action
         or event.payload.get("command_id") != event.event_id
     ):
-        raise ValueError("invalid resume command")
+        raise ValueError("invalid restart command")
     from .sweeper import requeue
 
     async with pool.acquire() as conn:
@@ -320,18 +329,19 @@ async def apply_resume(pool, event: Envelope) -> bool:
                 event.job_id,
             )
             if not job or job["engine"] != "rabbit" or job["book_id"] != event.book_id:
-                raise ValueError("resume has no Rabbit-owned job")
+                raise ValueError("restart has no Rabbit-owned job")
             command = await conn.fetchrow(
                 "SELECT action,status FROM ops_commands WHERE id=$1 AND job_id=$2 FOR UPDATE",
                 event.event_id,
                 event.job_id,
             )
-            if not command or command["action"] != "resume":
-                raise ValueError("resume command missing")
+            if not command or command["action"] != action:
+                raise ValueError("restart command missing")
             if command["status"] == "completed":
                 return False
-            if job["status"] != "resume_requested" or job["epoch"] != event.epoch:
-                raise ValueError("resume command superseded")
+            expected = "resume_requested" if action == "resume" else "retrying"
+            if job["status"] != expected or job["epoch"] != event.epoch:
+                raise ValueError("restart command superseded")
             done_stages = {
                 row["name"]
                 for row in await conn.fetch(
@@ -352,7 +362,9 @@ async def apply_resume(pool, event: Envelope) -> bool:
                 "('q.ocr','q.chunker','q.sft','q.review','q.publish') ORDER BY created_at,id"
             ):
                 task = Envelope.from_json(row["body"])
-                if task.job_id == job["id"] and task.epoch == job["epoch"]:
+                if task.job_id == job["id"] and task.epoch == job["epoch"] - (
+                    action != "resume"
+                ):
                     latest[(row["routing_key"], task.chunk_id)] = task
             if not latest:
                 config = json.loads(job["config"])
@@ -386,7 +398,7 @@ async def apply_resume(pool, event: Envelope) -> bool:
                 now,
                 json.dumps(
                     {
-                        "from": "resume_requested",
+                        "from": expected,
                         "to": "running",
                         "revision": job["revision"] + 1,
                     }
@@ -405,6 +417,19 @@ async def apply_resume(pool, event: Envelope) -> bool:
                     and chunk_id in done_chunks
                 ):
                     continue
+                if action != "resume":
+                    task = Envelope(
+                        task.event_id,
+                        task.event_type,
+                        task.schema_version,
+                        task.job_id,
+                        task.book_id,
+                        task.chunk_id,
+                        job["attempt"],
+                        job["epoch"],
+                        f"{task.idempotency_key}:retry:{job['epoch']}",
+                        task.payload,
+                    )
                 await requeue(conn, task, queue)
             return True
 
@@ -424,6 +449,8 @@ async def consume(pool, channel):
                     await apply_pause(pool, event)
                 elif event.event_type == "command.resume":
                     await apply_resume(pool, event)
+                elif event.event_type in {"command.retry", "command.retry_chunk"}:
+                    await apply_retry(pool, event)
                 else:
                     raise ValueError("unsupported Rabbit command")
             except (ValueError, TypeError) as exc:
