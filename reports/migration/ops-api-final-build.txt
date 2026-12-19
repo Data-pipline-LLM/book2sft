@@ -1,0 +1,64 @@
+ Image local/book2sft-ops-api:dev Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 545B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 772B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.11-slim
+#3 DONE 0.9s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 253B done
+#4 DONE 0.0s
+
+#5 [build 1/3] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#5 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 676.30kB 0.0s done
+#6 DONE 0.0s
+
+#7 [build 2/3] COPY requirements-ops.txt /tmp/requirements-ops.txt
+#7 CACHED
+
+#8 [build 3/3] RUN pip install --no-cache-dir --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0 httpx==0.28.1     python-multipart==0.0.20 aio-pika==9.6.2     -r /tmp/requirements-ops.txt
+#8 CACHED
+
+#9 [stage-1 2/8] COPY --from=build /install /usr/local
+#9 CACHED
+
+#10 [stage-1 3/8] WORKDIR /app
+#10 CACHED
+
+#11 [stage-1 4/8] COPY backend/ops/ /app/backend/ops/
+#11 DONE 0.0s
+
+#12 [stage-1 5/8] COPY backend/__init__.py /app/backend/__init__.py
+#12 DONE 0.0s
+
+#13 [stage-1 6/8] COPY frontend/ /app/frontend/
+#13 DONE 0.0s
+
+#14 [stage-1 7/8] COPY packages/ /app/packages/
+#14 DONE 0.0s
+
+#15 [stage-1 8/8] RUN useradd --uid 10001 --create-home ops
+#15 DONE 0.2s
+
+#16 exporting to image
+#16 exporting layers 0.1s done
+#16 exporting manifest sha256:41b725391f061c466c0beb9544706c4652f72770642e6bb127f868763753cb08 done
+#16 exporting config sha256:35bc1997badb916611b7bbd71da533dd34d3b41c8820a16b887f0efd4d458f5e done
+#16 exporting attestation manifest sha256:787edeed60902f6ef3d53e860b9fb8520c52c36babc4f993b5e8c0199f98b2a9 0.0s done
+#16 exporting manifest list sha256:5b73cac683c6058afadeb9e03fcd8fcc2d396ca907fc790cbfa758b999c99e17 done
+#16 naming to docker.io/local/book2sft-ops-api:dev done
+#16 unpacking to docker.io/local/book2sft-ops-api:dev 0.1s done
+#16 DONE 0.3s
+
+#17 resolving provenance for metadata file
+#17 DONE 0.0s
+ Image local/book2sft-ops-api:dev Built
