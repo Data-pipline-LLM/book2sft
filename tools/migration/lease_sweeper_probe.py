@@ -13,7 +13,7 @@ from backend.ops.db import Database
 from backend.ops.store import Store
 from packages.contracts import Envelope
 from tracker.claims import claim
-from tracker.commands import apply_create
+from tracker.commands import apply_create, apply_retry
 from tracker.sweeper import sweep_expired
 
 
@@ -126,8 +126,53 @@ async def main():
         assert row["status"] == "pending" and row["attempt"] == 1
         assert state == "interrupted" and len(retried) == 1
         assert await claim(pool, retried[0])
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE ops_chunks SET status='failed' WHERE job_id=$1 AND id='probe-chunk'",
+                jid,
+            )
+            await conn.execute("UPDATE ops_jobs SET status='failed' WHERE id=$1", jid)
+        await Store(db).command(
+            jid,
+            "retry_chunk",
+            "probe",
+            "operator",
+            "retry-chunk-" + uuid.uuid4().hex,
+            {"chunk_id": "probe-chunk"},
+        )
+        async with pool.acquire() as conn:
+            commands = await conn.fetch(
+                "SELECT body FROM tracker_outbox WHERE routing_key='q.commands'"
+            )
+        retry = next(
+            event
+            for row in commands
+            if (event := Envelope.from_json(row["body"])).job_id == jid
+            and event.event_type == "command.retry_chunk"
+        )
+        assert await apply_retry(pool, retry)
+        async with pool.acquire() as conn:
+            messages = await conn.fetch(
+                "SELECT body FROM tracker_outbox WHERE routing_key='q.sft'"
+            )
+        new_task = next(
+            event
+            for row in messages
+            if (event := Envelope.from_json(row["body"])).job_id == jid
+            and event.epoch == retry.epoch
+        )
+        assert not await claim(pool, retried[0])
+        assert new_task.attempt == retry.attempt
+        assert await claim(pool, new_task)
+        async with pool.acquire() as conn:
+            attempts_in_epoch = await conn.fetchval(
+                "SELECT count(*) FROM ops_attempts WHERE job_id=$1 AND chunk_id='probe-chunk' AND epoch=$2",
+                jid,
+                retry.epoch,
+            )
+        assert attempts_in_epoch == 1
         print(
-            "Expired stage and SFT chunk claims -> durable requeue -> new claims: passed"
+            "Expired claims and failed SFT chunk -> retry_chunk with new fenced claim: passed"
         )
     finally:
         if jid:

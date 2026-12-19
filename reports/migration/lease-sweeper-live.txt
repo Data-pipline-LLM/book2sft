@@ -1,1 +1,1 @@
-Expired stage and SFT chunk claims -> durable requeue -> new claims: passed
+Expired claims and failed SFT chunk -> retry_chunk with new fenced claim: passed

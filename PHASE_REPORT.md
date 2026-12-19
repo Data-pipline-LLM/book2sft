@@ -2,7 +2,7 @@
 
 ## Rabbit command retry check (2026-12-19)
 
-Tracker now consumes `command.retry` and `command.retry_chunk`, restores pending work from the previous epoch, and emits tasks using the new epoch, attempt, and idempotency key. A disposable PostgreSQL probe drove Chunker through three failures, issued an explicit retry, then verified the new task could claim while an old task could not. Evidence: `reports/migration/stage-retry-live.txt`. The service suite recorded 59 passed, 1 skipped in `reports/migration/pytest-full-retry.txt`; the local golden capture matched. Real external AI retry and cutover remain unverified.
+Tracker now consumes `command.retry` and `command.retry_chunk`, restores pending work from the previous epoch, and emits tasks using the new epoch, attempt, and idempotency key. A disposable PostgreSQL probe drove Chunker through three failures, issued an explicit retry, then verified the new task could claim while an old task could not. A second probe verified a failed SFT chunk could claim after `retry_chunk` in a new epoch. Evidence: `reports/migration/{stage-retry,lease-sweeper}-live.txt`. The service suite recorded 60 passed, 1 skipped in `reports/migration/pytest-full-retry.txt`; the local golden capture matched. Real external AI retry and cutover remain unverified.
 
 ## Repeated local acceptance (2026-12-19)
 
