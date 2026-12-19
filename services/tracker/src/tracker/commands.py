@@ -342,6 +342,11 @@ async def apply_restart(pool, event: Envelope, action: str) -> bool:
             expected = "resume_requested" if action == "resume" else "retrying"
             if job["status"] != expected or job["epoch"] != event.epoch:
                 raise ValueError("restart command superseded")
+            if action != "resume":
+                await conn.execute(
+                    "UPDATE ops_stages SET snapshot='{}' WHERE job_id=$1 AND status='pending'",
+                    job["id"],
+                )
             done_stages = {
                 row["name"]
                 for row in await conn.fetch(

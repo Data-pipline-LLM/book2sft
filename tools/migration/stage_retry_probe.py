@@ -1,6 +1,7 @@
 """Verify three fenced Chunker failures before a Rabbit-owned job fails."""
 
 import asyncio
+import json
 import os
 import uuid
 
@@ -115,6 +116,12 @@ async def main():
         assert new_task.idempotency_key != task.idempotency_key
         assert not await claim(pool, task)
         assert await claim(pool, new_task)
+        async with pool.acquire() as conn:
+            snapshot = await conn.fetchval(
+                "SELECT snapshot FROM ops_stages WHERE job_id=$1 AND name='chunker'",
+                jid,
+            )
+        assert json.loads(snapshot)["retries"] == 0
         print(
             "Chunker third failure -> explicit retry -> new epoch claim, old task fenced: passed"
         )

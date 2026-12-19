@@ -896,7 +896,13 @@ async def apply_sft_result(pool, event: Envelope, objects, bucket) -> bool:
                     now,
                     json.dumps({"type": event.payload.get("error_type", "unknown")}),
                 )
-                if chunk["attempt"] < 3:
+                epoch_attempts = await conn.fetchval(
+                    "SELECT count(*) FROM ops_attempts WHERE job_id=$1 AND chunk_id=$2 AND epoch=$3",
+                    event.job_id,
+                    event.chunk_id,
+                    event.epoch,
+                )
+                if epoch_attempts < 3:
                     await conn.execute(
                         "UPDATE ops_chunks SET status='pending',updated=$3 WHERE job_id=$1 AND id=$2",
                         event.job_id,

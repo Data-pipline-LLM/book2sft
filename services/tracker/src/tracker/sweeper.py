@@ -61,7 +61,13 @@ async def sweep_expired(pool, *, now=None, lease_seconds=120):
             for row in chunks:
                 task = Envelope.from_json(row["input_ref"])
                 retry = row["status"] == "running" and task.epoch == row["epoch"]
-                failed = retry and row["attempt"] >= 3
+                epoch_attempts = await conn.fetchval(
+                    "SELECT count(*) FROM ops_attempts WHERE job_id=$1 AND chunk_id=$2 AND epoch=$3",
+                    row["job_id"],
+                    row["id"],
+                    row["epoch"],
+                )
+                failed = retry and epoch_attempts >= 3
                 await conn.execute(
                     "UPDATE ops_attempts SET status='interrupted',ended=$2 "
                     "WHERE job_id=$1 AND chunk_id=$3 AND number=$4 AND status='running'",
