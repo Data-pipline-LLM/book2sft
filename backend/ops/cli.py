@@ -58,6 +58,21 @@ async def run(args):
                         raise
                     await asyncio.sleep(2)
             print("Dedicated object bucket verified; no existing objects deleted.")
+        elif args.action == "bootstrap-admin":
+            import getpass
+            from sqlalchemy import select
+            from .auth import Auth
+            from .schema import users
+
+            async with db.transaction() as conn:
+                existing = (await conn.execute(select(users.c.id).limit(1))).first()
+            if existing:
+                raise RuntimeError("bootstrap refused: users already exist")
+            password = getpass.getpass("Initial admin password: ")
+            await Auth(Store(db)).create_user(
+                args.user_id, password, "admin", "bootstrap", "admin"
+            )
+            print("Initial admin created.")
         elif args.action == "import-legacy":
             from .migration import import_legacy
             from .artifacts import S3Artifacts
@@ -84,6 +99,8 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("migrate")
     sub.add_parser("init-storage")
+    bootstrap = sub.add_parser("bootstrap-admin")
+    bootstrap.add_argument("user_id")
     health = sub.add_parser("health")
     health.add_argument("--kind", choices=["book-worker", "cleanup"], required=True)
     migrate = sub.add_parser("import-legacy")

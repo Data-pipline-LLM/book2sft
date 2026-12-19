@@ -371,14 +371,14 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
             with patch.dict(os.environ, {"OPS_TRUSTED_LOCAL_MODE": "false"}):
-                self.assertEqual((await client.get("/v1/ops/jobs")).status_code, 503)
+                self.assertEqual((await client.get("/v1/ops/jobs")).status_code, 401)
             with patch.dict(os.environ, {"OPS_TRUSTED_LOCAL_MODE": "true"}):
                 home = await client.get("/")
                 self.assertEqual(home.status_code, 200)
                 self.assertIn("مانیتورینگ پایپلاین", home.text)
                 self.assertNotIn("ورود امن", home.text)
-                self.assertEqual((await client.get("/v1/auth/login")).status_code, 404)
-                self.assertEqual((await client.get("/v1/admin/users")).status_code, 404)
+                self.assertEqual((await client.get("/v1/auth/login")).status_code, 405)
+                self.assertEqual((await client.get("/v1/admin/users")).status_code, 200)
                 self.assertEqual(
                     (await client.get("/static/monitoring.js")).status_code, 200
                 )
@@ -400,6 +400,64 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
                     503,
                 )
                 self.assertEqual((await client.get("/ready")).status_code, 503)
+
+    async def test_api_bearer_login_and_logout(self):
+        import httpx
+        from backend.ops.api import create_app
+        from backend.ops.auth import Auth
+
+        await Auth(self.store).create_user(
+            "first-admin", "long-test-password", "admin", "bootstrap", "admin"
+        )
+        app = create_app(self.db, self.objects)
+        app.state.store.clock = lambda: self.now
+        with patch.dict(os.environ, {"OPS_TRUSTED_LOCAL_MODE": "false"}):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                self.assertEqual((await client.get("/v1/ops/jobs")).status_code, 401)
+                bad = await client.post(
+                    "/v1/auth/login",
+                    json={"user": "first-admin", "password": "wrong-password"},
+                )
+                self.assertEqual(bad.status_code, 403)
+                login = await client.post(
+                    "/v1/auth/login",
+                    json={"user": "first-admin", "password": "long-test-password"},
+                )
+                self.assertEqual(login.status_code, 200)
+                headers = {"Authorization": "Bearer " + login.json()["access_token"]}
+                self.assertEqual(
+                    (await client.get("/v1/auth/me", headers=headers)).json()["role"],
+                    "admin",
+                )
+                self.assertEqual(
+                    (await client.get("/v1/ops/jobs", headers=headers)).status_code,
+                    200,
+                )
+                self.assertEqual(
+                    (await client.post("/v1/auth/logout", headers=headers)).status_code,
+                    200,
+                )
+                self.assertEqual(
+                    (await client.get("/v1/auth/me", headers=headers)).status_code,
+                    401,
+                )
+
+    async def test_bootstrap_admin_refuses_second_user(self):
+        from types import SimpleNamespace
+        from backend.ops import cli
+
+        args = SimpleNamespace(action="bootstrap-admin", user_id="first-admin")
+        with patch.dict(os.environ, {"OPS_DATABASE_URL": self.url}), patch.object(
+            cli, "Database", return_value=self.db
+        ), patch("getpass.getpass", return_value="long-test-password"):
+            await cli.run(args)
+            with self.assertRaisesRegex(RuntimeError, "users already exist"):
+                await cli.run(args)
+        async with self.db.transaction() as conn:
+            rows = (await conn.execute(select(users.c.id))).scalars().all()
+        self.assertEqual(rows, ["first-admin"])
 
     async def test_artifact_download_preserves_pdf_and_jsonl_types(self):
         import json

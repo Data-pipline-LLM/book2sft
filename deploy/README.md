@@ -45,6 +45,18 @@ The script checks OCR through Publish, SFT fan-in, and the downloaded dataset
 checksum. Use a representative book expected to yield accepted pairs.
 
 `OPS_TRUSTED_LOCAL_MODE=true` is only suitable for a private disposable test
-stack. The example disables it; production traffic requires an authenticated
-edge before cutover. The local disposable Compose smoke and migration checks
+stack. The example disables it. After the database migrations, bootstrap the
+first admin from a private terminal; the password is read without a command
+line argument:
+
+```sh
+docker compose --env-file deploy/env/infra.env \
+  -f deploy/compose.infra.yml -f deploy/compose.yml \
+  run --rm ops-api python -m backend.ops.cli bootstrap-admin admin
+```
+
+Open `/ops/` for the bearer-token operations console. Keep the frontend behind
+TLS and an authenticated ingress before exposing it beyond localhost; the
+original public monitoring UI does not yet present a login. The local
+disposable Compose smoke and migration checks
 are recorded in `reports/migration/{embedded-stack-smoke,empty-db-migration}.txt`.

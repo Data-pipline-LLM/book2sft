@@ -29,6 +29,7 @@ The original phases 0–7 are mapped to current evidence and open gates in `PHAS
 - [ ] Service Dockerfiles, Compose, scoped env, successful stack golden comparison — pending.
 - [x] **done (local Compose build/start)** Nine application images built; all application containers, migration job and frontend started with disposable env files; `reports/migration/{compose-app-build,compose-full-up}.txt`. Real legacy API and external AI traffic were not tested in this Compose check.
 - [x] **done (runtime image env audit)** Ten local application images contained no service env file under their runtime app path and no secret-named image environment variable; `reports/migration/image-env-audit.txt`. Historical Git objects and all image layer bytes are outside this check.
+- [x] **done (operations API bearer auth slice)** Login, Bearer session, logout and one-time admin bootstrap passed local tests; `/ops/` static assets served in the disposable stack. `reports/migration/{pytest-auth,auth-stack-smoke}.txt`. Main monitoring UI login and production ingress remain open.
 - [x] **done (infra only)** Isolated PostgreSQL/RabbitMQ/MinIO Compose started and probed — `reports/migration/{rabbit,minio,postgres}-live.txt`; commit `2da5243` for initial probes. Application images remain pending.
 
 ## Phase 4 — shadow tracker

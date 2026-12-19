@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse, Response, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from .store import Store, Conflict, Missing, Forbidden, authorize
+from .auth import Auth
 from .retention import Retention
 from .schema import (
     jobs,
@@ -24,6 +25,7 @@ from .schema import (
     runs,
     audit,
     stages,
+    users,
 )
 
 
@@ -48,8 +50,14 @@ class Schedule(BaseModel):
     interval_seconds: int = Field(ge=60, le=31 * 86400)
 
 
+class Login(BaseModel):
+    user: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=1, max_length=1024)
+
+
 def create_app(db, objects, *, workflow_ready=None):
     store = Store(db)
+    auth = Auth(store)
     retention = Retention(store, objects)
 
     @asynccontextmanager
@@ -96,17 +104,42 @@ def create_app(db, objects, *, workflow_ready=None):
             status_code=422, content={"code": "invalid_request", "detail": str(exc)}
         )
 
-    async def principal():
-        # This service is an explicitly local-only test control plane.
-        # No user accounts or session state. Never publish port 8088 outside
-        # localhost / a private tunnel without adding access protection.
+    async def principal(request: Request):
         import os
 
-        if os.getenv("OPS_TRUSTED_LOCAL_MODE", "false").lower() != "true":
-            raise HTTPException(
-                503, "Enable OPS_TRUSTED_LOCAL_MODE on private staging only"
-            )
-        return {"id": "local-console", "role": "admin"}
+        if os.getenv("OPS_TRUSTED_LOCAL_MODE", "false").lower() == "true":
+            return {"id": "local-console", "role": "admin"}
+        scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            raise HTTPException(401, "Bearer token required")
+        try:
+            return await auth.principal(token)
+        except Forbidden:
+            raise HTTPException(401, "invalid or expired token") from None
+
+    @app.post("/v1/auth/login")
+    async def login(body: Login, request: Request):
+        source = request.client.host if request.client else "unknown"
+        token = await auth.login(body.user, body.password, source=source)
+        return {"access_token": token, "token_type": "bearer", "expires_in": 3600}
+
+    @app.get("/v1/auth/me")
+    async def me(p=Depends(principal)):
+        return p
+
+    @app.post("/v1/auth/logout")
+    async def logout(request: Request, p=Depends(principal)):
+        await auth.logout(request.headers["Authorization"].partition(" ")[2])
+        return {"status": "logged_out"}
+
+    @app.get("/v1/admin/users")
+    async def list_users(p=Depends(principal)):
+        authorize(p["role"], "admin")
+        async with store.db.transaction() as conn:
+            rows = (
+                await conn.execute(select(users.c.id, users.c.role, users.c.enabled))
+            ).mappings().all()
+        return {"items": [dict(row) for row in rows]}
 
     async def worker_available():
         probe = app.state.workflow_ready
