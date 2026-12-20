@@ -1,0 +1,44 @@
+# Standalone book tests
+
+These scripts run without an agent. They need Python 3 and `curl`; `check_results.py --chart` optionally uses matplotlib. Put PDFs in `tests/fixtures/books/` and start the Book2SFT stack first. The default API is `http://localhost:18080`. For an authenticated API, set `OPS_API_TOKEN` in your shell. The token is not written to result files.
+
+```bash
+./tests/scripts/run_single_book.sh --pdf tests/fixtures/sample.pdf --api http://localhost:18080
+./tests/scripts/run_batch_test.sh --books-dir tests/fixtures/books --api http://localhost:18080
+python3 tests/scripts/check_results.py --file tests/results/batch_results.csv
+python3 tests/scripts/check_results.py --file tests/results/single_book_results.json --chart
+```
+
+The single script defaults to `tests/fixtures/books/book1.pdf`. It uploads through `POST /v1/jobs`, polls `GET /v1/ops/jobs/{id}` every five seconds, reads stages and chunks, downloads `sft_pairs.jsonl`, computes SHA-256, and saves `tests/results/single_book_results.json`. Downloaded data is in `tests/results/downloads/`. Use `--timeout` (seconds) or `--poll` (seconds) to change waiting. `--results-dir` changes the output directory.
+
+The batch script processes each `.pdf` sequentially, records failures and invalid files in `tests/results/batch_results.csv`, continues to later books, and prints totals and mean successful processing time. Each script writes a timestamped log in `tests/results/`. A nonzero exit means at least one book failed, was skipped, or no books were found.
+
+## Shadow comparison
+
+Temporal and RabbitMQ need **separate running stacks** with independently configured `OPS_ENGINE` values. Setting `OPS_ENGINE` on the test process cannot change a running API's engine. Pass both API addresses:
+
+```bash
+./tests/scripts/run_shadow_compare.sh \
+  --pdf1 tests/fixtures/books/book1.pdf \
+  --pdf2 tests/fixtures/books/book2.pdf \
+  --pdf3 tests/fixtures/books/book3.pdf \
+  --temporal-api http://localhost:8088 \
+  --rabbit-api http://localhost:18080
+```
+
+The report is `tests/results/shadow_compare.json`. Each book must complete on both stacks, and both chunk and SFT pair count differences must be **strictly below 5%**. Checksums are reported for inspection; stochastic model outputs can produce different checksums even when counts agree. Do not interpret matching counts as exact content parity.
+
+## Results and troubleshooting
+
+`single_book_results.json` contains job ID, final status, `stage_seconds` for OCR/Chunker/SFT/Review/Publish, chunk and pair counts, SHA-256 checksum, download URL, total seconds, and any error. The CSV contains one row per PDF with the corresponding stage timings and error. The shadow JSON contains both runs and percentage differences. Generated results and downloaded books are ignored by Git.
+
+- `API unavailable`: start the stack, check `--api`, and verify `GET /ready`.
+- `HTTP 401/403`: set `OPS_API_TOKEN` for the target stack.
+- `invalid or missing PDF`: check the path and `%PDF-` header. The batch run records this as skipped.
+- `timed out`: inspect the per-script log, job status, worker queues, and model configuration; increase `--timeout` for large books.
+- `checksum mismatch`: the downloaded bytes differ from the API checksum; inspect artifact storage and do not accept that run.
+- A shadow failure on an unavailable Temporal endpoint is expected until a separate Temporal stack exists.
+
+The test suite can verify script logic without an LLM: `python3 -m pytest -q tests/test_standalone_scripts.py`. It starts a local fake API and exercises single, batch, shadow, result reader, and invalid PDF handling. This validates the scripts, not a real Book2SFT pipeline.
+
+For a light model connectivity check through the test-only SOCKS5 proxy, use `python3 tools/acceptance/model_connection_probe.py --env .env --proxy socks5h://localhost:1080 --chat`. The probe sends one output token. Proxy settings belong to this test command, not production code.

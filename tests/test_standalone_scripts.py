@@ -1,0 +1,106 @@
+"""Exercise the standalone scripts against the actual API response shapes, without an LLM."""
+
+import hashlib
+import json
+import subprocess
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PDF = ROOT / "tests/fixtures/sample.pdf"
+BODY = b'{"input":"sample","output":"answer"}\n'
+
+
+class API(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def send(self, code, payload, headers=None):
+        body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        if self.path != "/v1/jobs":
+            return self.send(404, {})
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.send(202, {"job_id": "sample-job"})
+
+    def do_GET(self):
+        if self.path == "/v1/ops/jobs/sample-job":
+            return self.send(200, {"status": "completed"})
+        if self.path == "/v1/ops/jobs/sample-job/stages":
+            return self.send(200, {"items": [{"name": name, "started": 1, "ended": 2, "status": "completed"}
+                                               for name in ("ocr", "chunker", "sft", "review", "publish")]})
+        if self.path.startswith("/v1/ops/jobs/sample-job/chunks?"):
+            return self.send(200, {"items": [{"status": "completed"}], "next_cursor": None})
+        if self.path == "/v1/jobs/sample-job/download/sft_pairs.jsonl":
+            return self.send(200, BODY, {"X-Content-SHA256": hashlib.sha256(BODY).hexdigest()})
+        self.send(404, {})
+
+
+class StandaloneScriptsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), API)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.api = f"http://127.0.0.1:{cls.server.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def call(self, name, *args):
+        return subprocess.run([str(ROOT / "tests/scripts" / name), *map(str, args)],
+                              cwd=ROOT, capture_output=True, text=True, timeout=30)
+
+    def test_single_batch_and_shadow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = Path(tmp) / "results"
+            books = Path(tmp) / "books"
+            books.mkdir()
+            (books / "book1.pdf").write_bytes(PDF.read_bytes())
+            single = self.call("run_single_book.sh", "--pdf", PDF, "--api", self.api,
+                               "--results-dir", result)
+            self.assertEqual(single.returncode, 0, single.stderr + single.stdout)
+            row = json.loads((result / "single_book_results.json").read_text())
+            self.assertEqual((row["status"], row["chunks"], row["sft_pairs"]), ("completed", 1, 1))
+            self.assertEqual(row["checksum"], hashlib.sha256(BODY).hexdigest())
+            batch = self.call("run_batch_test.sh", "--books-dir", books, "--api", self.api,
+                              "--results-dir", result)
+            self.assertEqual(batch.returncode, 0, batch.stderr + batch.stdout)
+            self.assertIn("passed=1", batch.stdout)
+            shadow = self.call("run_shadow_compare.sh", "--pdf1", PDF, "--pdf2", PDF,
+                               "--pdf3", PDF, "--temporal-api", self.api,
+                               "--rabbit-api", self.api, "--results-dir", result)
+            self.assertEqual(shadow.returncode, 0, shadow.stderr + shadow.stdout)
+            self.assertEqual(json.loads((result / "shadow_compare.json").read_text())["status"], "pass")
+            report = subprocess.run(["python3", str(ROOT / "tests/scripts/check_results.py"),
+                                     "--file", str(result / "batch_results.csv")], capture_output=True, text=True)
+            self.assertEqual(report.returncode, 0, report.stderr)
+            self.assertIn("passed=1", report.stdout)
+
+    def test_invalid_pdf_is_recorded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = Path(tmp) / "results"
+            invalid = Path(tmp) / "bad.pdf"
+            invalid.write_text("bad")
+            run = self.call("run_single_book.sh", "--pdf", invalid, "--api", self.api,
+                            "--results-dir", result)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertEqual(json.loads((result / "single_book_results.json").read_text())["status"], "skipped")
+
+
+if __name__ == "__main__":
+    unittest.main()
