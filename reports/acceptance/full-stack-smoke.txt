@@ -1,0 +1,7 @@
+2026-12-20 disposable stack book2sft-migration-test
+Initial full-stack startup failed: ops-api unhealthy.
+Cause: ops_api.web_routes eagerly evaluated Path(__file__).parents[4] inside os.getenv default in the shallow container path.
+Fix: resolve the configured frontend path before using a local source-tree fallback.
+Rebuilt ops-api image and reran docker compose up -d --wait: all application and infra services healthy; one-shot migration/storage jobs exited successfully.
+Read-only checks through frontend port 18080: /health 200; /ready 200; /v1/ops/jobs 200.
+No book, OCR model, or LLM caller request was submitted.

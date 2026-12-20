@@ -1,0 +1,6 @@
+2026-12-20 lightweight test-only check of ignored root .env
+Proxy: user-specified SOCKS5 localhost:1080, supplied as a CLI argument
+GET /v1/models: HTTP 200; configured model listed: yes
+POST /v1/chat/completions with max_tokens=1: HTTP 200
+No model name, key, response body, OCR or book processing was printed or run.
+No production service env file or proxy setting was changed.

@@ -14,6 +14,7 @@ from ops_api.api import create_app
 from ops_api.artifacts import LocalArtifacts
 from ops_api.db import Database
 from ops_api.schema import stages
+from ops_api import web_routes
 
 
 class Endpoints(unittest.IsolatedAsyncioTestCase):
@@ -54,6 +55,20 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             (response.status_code, response.json()), (200, {"status": "alive"})
         )
+
+    async def test_frontend_override_in_shallow_container_path(self):
+        frontend = Path(self.temp.name) / "frontend"
+        frontend.mkdir()
+        (frontend / "index.html").write_text("container frontend")
+        with patch.object(
+            web_routes, "__file__", "/app/ops_api/web_routes.py"
+        ), patch.dict(os.environ, {"OPS_FRONTEND_DIR": str(frontend)}):
+            app = create_app(self.db, self.objects)
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                response = await client.get("/")
+        self.assertEqual(response.text, "container frontend")
 
     async def test_ready_after_migration(self):
         response = await self.client.get("/ready")

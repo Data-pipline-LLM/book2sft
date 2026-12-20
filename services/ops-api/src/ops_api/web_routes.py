@@ -26,24 +26,17 @@ class Bulk(BaseModel):
 def install(app, store, objects, principal, worker_available):
     analytics = Analytics(store)
     app.state.sse_count = 0
+    configured_frontend = os.getenv("OPS_FRONTEND_DIR")
+    asset_root = (
+        Path(configured_frontend)
+        if configured_frontend
+        else Path(__file__).resolve().parents[4] / "frontend"
+    )
 
     @app.get("/", response_class=HTMLResponse)
     async def dashboard():
-        return (
-            Path(
-                os.getenv(
-                    "OPS_FRONTEND_DIR",
-                    str(Path(__file__).resolve().parents[4] / "frontend"),
-                )
-            )
-            / "index.html"
-        ).read_text()
+        return (asset_root / "index.html").read_text()
 
-    asset_root = Path(
-        os.getenv(
-            "OPS_FRONTEND_DIR", str(Path(__file__).resolve().parents[4] / "frontend")
-        )
-    )
     if asset_root.exists():
         app.mount("/static", StaticFiles(directory=asset_root), name="static")
 
