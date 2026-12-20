@@ -16,6 +16,11 @@ remain unchanged.
 The offline acceptance check currently stops at `ocr-worker.env requires
 OCR_LLM_MODEL`. That check made no network request. The user must fill the
 gitignored model configuration before real-book acceptance can run.
+The newer ignored root `.env` is valid for a light direct model test: metadata
+and a one-token chat both returned HTTP 200 through the test proxy. The
+service-specific caller/worker env files are still separate, and the proxy
+does not run in production configuration. The user requested no heavy model
+or OCR test yet, so full-book gates remain open.
 
 | Gate | Current evidence | Needed to close |
 | --- | --- | --- |

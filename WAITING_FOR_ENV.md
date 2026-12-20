@@ -7,6 +7,12 @@ not advertised and returned HTTP 404 in a separate one-token call. No
 real-book acceptance has been run. The current offline stack check stops at
 `ocr-worker.env requires OCR_LLM_MODEL`.
 
+The newer ignored root `.env` prepared by the user passed the same test-only
+proxy checks: its configured model was listed and a one-token chat returned
+HTTP 200 (`reports/acceptance/root-env-model-probe.txt`). This does not fill
+the separate service env files or validate the RabbitMQ caller path. OCR
+model testing is deferred at the user's request.
+
 Fill the **gitignored** files under `deploy/env/`, using the corresponding
 `.env.example` files as templates:
 
