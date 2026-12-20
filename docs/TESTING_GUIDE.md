@@ -25,6 +25,32 @@ python -m tools.golden.capture
 
 ## Model configuration
 
+A light connectivity probe can use the ignored model backup without copying
+its key into service env files. The proxy is passed only to this test command:
+
+```bash
+python tools/acceptance/model_connection_probe.py \
+  --env external_codes/Data-construction-pipeline/.env.bak_model_20260622_093534 \
+  --proxy socks5h://localhost:1080
+```
+
+The default probe performs only `GET /v1/models` and reports the HTTP status
+and whether the configured model is listed. An optional bounded chat probe
+uses one output token:
+
+```bash
+python tools/acceptance/model_connection_probe.py \
+  --env external_codes/Data-construction-pipeline/.env.bak_model_20260622_093534 \
+  --proxy socks5h://localhost:1080 --chat --use-listed-model
+```
+
+The listed-model flag is **test only**: it chooses an advertised model when
+the backup's configured name is stale. The observed backup model was not
+listed; a direct one-token call with that name returned 404, while the
+explicit listed-model call returned 200. The probe prints no key, model name
+or response body and does not configure a proxy for production. Evidence is
+in `reports/acceptance/model-proxy-probe.txt`.
+
 Each worker needs its model name (`OCR_LLM_MODEL`, `CHUNKER_LLM_MODEL`,
 `VLLM_MODEL_NAME`). The upstream URL and optional key belong only in
 `deploy/env/llm-caller.env`: use a shared `LLM_BASE_URL`, or set all three
@@ -71,5 +97,5 @@ acceptance threshold is strictly below 5% for both counts on every book.
 Checksums are reported as an exact-equality signal; model output can vary
 between runs, so a differing digest needs review but is not converted into
 a percentage. Both stacks must provide compatible operations API routes.
-These commands have only been exercised in dry-run and mocked tests; no real
-LLM connection or real-book acceptance has been run yet.
+The book and shadow commands have only been exercised in dry-run and mocked
+tests; no real-book acceptance has been run yet.

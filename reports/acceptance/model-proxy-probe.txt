@@ -1,0 +1,10 @@
+2026-12-20 lightweight test-only model probe
+Source: ignored external_codes/Data-construction-pipeline/.env.bak_model_20260622_093534
+Proxy: test-only SOCKS5 localhost:1080, supplied as a command argument
+Request: GET /v1/models (metadata only)
+Result: HTTP 200
+Configured VLLM_MODEL_NAME listed by /v1/models: no.
+One-token chat with configured backup name: HTTP 404.
+One-token chat with an advertised model, selected only by explicit test flag:
+HTTP 200. No model name or secret was printed.
+No book processing or production config change.

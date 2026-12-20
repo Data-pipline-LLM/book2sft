@@ -1,5 +1,14 @@
 # Migration phase report — gates open
 
+## Test-only model connection probe (2026-12-20)
+
+The ignored timestamped model backup was read without logging secret values.
+`GET /v1/models` through the user-specified SOCKS5 proxy returned 200. The
+configured backup model was absent from that list and a bounded one-token
+chat with its name returned 404. An explicit test-only fallback to a listed
+model returned 200 for one token. `reports/acceptance/model-proxy-probe.txt`
+records these outcomes. No book, stage pipeline or production proxy was run.
+
 ## Phase 2 local Docker and infra gate (2026-12-20)
 
 Commit `b123257` records a successful build of all 11 service images,

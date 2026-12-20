@@ -1,5 +1,8 @@
 # Assumptions
 
+- 2026-12-20: The timestamped `.env.bak_model_20260622_093534` under the ignored external checkout is the model env file the user referred to. It is read only for lightweight tests. The SOCKS5 proxy is a test CLI argument, not a production setting; no credential is copied into tracked files or service images.
+- The backup's configured model name is stale. Selecting the first model advertised by `/v1/models` is allowed only with an explicit one-token test flag; it does not rewrite worker or caller env files.
+
 - 2026-12-20: `backend/ops/` retains only Temporal and compatibility execution modules until the requested post-acceptance retirement. The API and persistence modules have one source of truth under `services/ops-api/src/ops_api/`; the root `ops_api` symlink exposes that package to local tests and migration tools without copying code. Linux Docker images copy the service source directly.
 
 - 2026-12-20: For the shadow gate, the requested <5% threshold applies to chunk and selected-pair counts. SHA-256 digests are shown with exact equality because a checksum has no meaningful percentage difference. A differing digest is reported for review; stochastic model output may differ even when counts pass.

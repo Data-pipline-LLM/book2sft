@@ -1,5 +1,12 @@
 # RabbitMQ migration master checklist
 
+- [ ] **unverified (test-only model access)** Ignored backup metadata GET and
+  explicit one-token chat through the user-specified SOCKS5 test proxy both
+  returned HTTP 200; the configured backup model name is stale (404).
+  Evidence: `reports/acceptance/model-proxy-probe.txt` and
+  `reports/acceptance/pytest-light-model.txt` (88 passed, 1 skipped).
+  Caller-mediated and real-book behavior remain unverified.
+
 Rule: mark an item complete only with a passing evidence path and commit hash. `PHASE_REPORT.md` records the active gate. Independent later-phase work may proceed, but cutover and retirement require their earlier acceptance gates.
 
 The original phases 0–7 are mapped to current evidence and open gates in `PHASE_STATUS_FA.md`. This checklist's phase 8 is the original phase 7 hardening work, separated from legacy retirement for tracking.
