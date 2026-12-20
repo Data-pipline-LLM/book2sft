@@ -202,7 +202,9 @@ one final response, and no early Rabbit acknowledgement. Retry deliveries now
 use a separate durable `q.llm.retry` queue and consumer channel so failed
 calls cannot fill the primary queue's prefetch allowance. A failed retry
 publication requeues the original delivery. The updated test result is in the
-same pytest evidence file; this follow-up is not yet committed because
-automatic approval review could not complete after its usage limit.
+same pytest evidence file. Commit `eb3390b` records this retry isolation change. The rebuilt caller
+image became healthy on the disposable stack, and RabbitMQ listed both
+`q.llm.requests` and `q.llm.retry` as quorum queues in
+`reports/migration/llm-retry-stack.txt`. No model call was made.
 The offline acceptance script now accepts either a shared `LLM_BASE_URL` or
 all three profile-specific caller URLs, matching the caller's runtime config.

@@ -18,7 +18,8 @@ The original phases 0–7 are mapped to current evidence and open gates in `PHAS
   Chunker and SFT route through RabbitMQ and a separate caller; local tests:
   `reports/migration/pytest-llm-caller.txt` (76 passed, 1 skipped), local golden
   match, disposable caller/worker startup. Real model response and full-book
-  behavior remain unverified; implementation commit `195133e`.
+  behavior remain unverified; implementation commits `195133e`, `eb3390b`;
+  rebuilt caller and quorum retry queue: `reports/migration/llm-retry-stack.txt`.
 
 - [ ] Move services with identical behavior; full tests and golden exact match; separate `[P1]` commits — pending.
 
