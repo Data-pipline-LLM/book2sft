@@ -1,0 +1,6 @@
+services: chunker-worker, frontend, llm-caller, llm-gateway, ocr-worker, ops-api, publish, review, sft-worker, tracker, web-edge
+Dockerfiles missing: []
+tracked real deploy/env files: 0
+dockerignore contains deploy/env/*.env: True
+dockerignore contains node_modules: True
+dockerignore contains tests: True
