@@ -1,5 +1,7 @@
 # Assumptions
 
+- 2026-12-20: `backend/ops/` retains only Temporal and compatibility execution modules until the requested post-acceptance retirement. The API and persistence modules have one source of truth under `services/ops-api/src/ops_api/`; the root `ops_api` symlink exposes that package to local tests and migration tools without copying code. Linux Docker images copy the service source directly.
+
 - 2026-12-20: For the shadow gate, the requested <5% threshold applies to chunk and selected-pair counts. SHA-256 digests are shown with exact equality because a checksum has no meaningful percentage difference. A differing digest is reported for review; stochastic model output may differ even when counts pass.
 - The new acceptance scripts reuse the existing end-to-end checker. `--dry-run` prints a plan without requiring PDFs or env files. A live run requires valid service env and available APIs; no network/model check is performed before the user fills env.
 
