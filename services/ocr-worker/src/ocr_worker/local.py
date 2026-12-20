@@ -41,7 +41,7 @@ def vision_ocr(image: bytes) -> str:
                 }
             ],
         },
-        timeout=180,
+        timeout=7200,
     )
     response.raise_for_status()
     content = response.json()["choices"][0]["message"]["content"]

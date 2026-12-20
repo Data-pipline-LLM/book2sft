@@ -33,7 +33,7 @@ class Gemma4APIClient:
         model_name: str = "google/gemma-4-31B-it",
         temperature: float = 0.7,
         max_tokens: int = 1500,
-        timeout: int = 120
+        timeout: int = int(os.getenv("SFT_LLM_RPC_TIMEOUT", "120"))
     ):
         self.base_url = base_url.rstrip('/')
         self.api_key = api_key

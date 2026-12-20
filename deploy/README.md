@@ -7,10 +7,11 @@ persistent SQLite outbox volumes.
 
 Copy each `deploy/env/*.env.example` to its matching `.env` file and replace
 the example credentials. Configure `deploy/env/infra.env` for Compose variable
-substitution. These real env files are ignored by Git. Set `OCR_LLM_URL` to a
-vision-capable chat-completions endpoint, `CHUNKER_LLM_URL` to a text
-chat-completions endpoint, and `VLLM_BASE_URL` to the SFT model's `/v1` base
-URL. Set their model names and keys in the corresponding service env files.
+substitution. These real env files are ignored by Git. Set `LLM_BASE_URL`
+and `LLM_API_KEY` in `deploy/env/llm-caller.env`, or use the per-profile
+`LLM_OCR_*`, `LLM_CHUNKER_*`, and `LLM_SFT_*` overrides. Set model names in
+the corresponding worker env files. The workers send model requests through
+RabbitMQ; only `llm-caller` connects to the model endpoint.
 `USE_MOCK_MODEL=0` is required. The workers no longer call external OCR,
 Chunker or SFT HTTP services. `web-edge` proxies the in-stack `ops-api`.
 

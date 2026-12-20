@@ -1,5 +1,9 @@
 # Assumptions
 
+- 2026-12-20: The latest request supersedes direct model calls from OCR, Chunker and SFT. Their embedded processors retain their OpenAI-compatible local call shape, but a loopback bridge publishes each request to RabbitMQ. Only `llm-caller` knows the external model URL and key. Each worker uses a persistent private `q.llm.responses.<worker-id>` queue so competing workers cannot consume one another's replies.
+- The five-attempt limit counts the first model call. Each transient failure demotes the request to a lower local feedback level and delays its retry, leaving fresh work eligible. AIMD grows the concurrency window after successful calls and halves it on overload. The caller cannot discover an exact upstream limit without live observations.
+- The user deferred real LLM connection tests. A placeholder caller URL is sufficient for local container health checks; it is not evidence that model processing works. Existing Temporal and compatibility paths remain until real-book and migration gates pass.
+
 - 2026-12-19 user direction supersedes the earlier HTTP-adapter rule: OCR, Chunker, and SFT processing must run inside their respective queue workers. The supplied OCR path is an HTTP call to a separate OCR service, with no OCR model code in `external_codes`; local PDF text extraction and vision LLM transcription are used for that stage. Scanned-page quality must be measured against the former OCR service before parity can be claimed.
 - The operations API is kept as an isolated compatibility service in Compose while the public API is migrated. Its local trusted mode is enabled only in disposable test env files; the example remains disabled. Bearer authentication is now connected to the operations console; TLS and deployed ingress still require validation.
 

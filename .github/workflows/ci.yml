@@ -19,7 +19,7 @@ jobs:
           python-version: '3.11'
           cache: pip
       - run: python -m pip install -r requirements.txt -r requirements-workflow.txt pytest aio-pika==9.6.2 aiohttp tqdm
-      - run: python -m pytest -q services/tracker/tests services/ocr-worker/tests services/chunker-worker/tests services/sft-worker/tests services/review/tests services/publish/tests services/web-edge/tests tests
+      - run: python -m pytest -q services/tracker/tests services/ocr-worker/tests services/chunker-worker/tests services/sft-worker/tests services/review/tests services/publish/tests services/web-edge/tests services/llm-caller/tests tests
       - run: python -m tools.golden.capture
       - run: |
           for file in deploy/env/*.env.example; do cp "$file" "${file%.example}"; done

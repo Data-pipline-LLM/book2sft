@@ -84,7 +84,7 @@ def _get_multi_client() -> _MultiGemma4APIClient:
         base_urls=urls,
         api_key=os.getenv("VLLM_API_KEY", "EMPTY"),
         model_name=os.getenv("VLLM_MODEL_NAME", "google/gemma-4-31B-it"),
-        timeout=180,
+        timeout=int(os.getenv("SFT_LLM_RPC_TIMEOUT", "180")),
     )
 
 

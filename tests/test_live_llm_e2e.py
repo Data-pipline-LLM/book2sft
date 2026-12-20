@@ -9,9 +9,10 @@ from tools.migration.live_llm_e2e import check_config, run
 
 def test_config_check_is_offline_and_catches_placeholders(tmp_path):
     values = {
-        "ocr-worker": "OCR_LLM_URL=http://llm/v1/chat/completions\nOCR_LLM_MODEL=vision\n",
-        "chunker-worker": "CHUNKER_LLM_URL=http://llm/v1/chat/completions\nCHUNKER_LLM_MODEL=model\n",
-        "sft-worker": "VLLM_BASE_URL=http://llm/v1\nVLLM_MODEL_NAME=model\nUSE_MOCK_MODEL=0\n",
+        "ocr-worker": "OCR_LLM_MODEL=vision\n",
+        "chunker-worker": "CHUNKER_LLM_MODEL=model\n",
+        "sft-worker": "VLLM_MODEL_NAME=model\nUSE_MOCK_MODEL=0\n",
+        "llm-caller": "LLM_BASE_URL=http://llm/v1\n",
         "ops-api": "OPS_ENGINE=rabbit\n",
     }
     (tmp_path / "infra.env").write_text(
@@ -26,14 +27,15 @@ def test_config_check_is_offline_and_catches_placeholders(tmp_path):
         "sft-worker",
         "review",
         "publish",
+        "llm-caller",
     ):
         text = values.get(service, "")
         text += "RABBITMQ_URL=amqp://book2sft:broker-secret@rabbitmq:5672/\n"
-        if service != "publish":
+        if service not in {"publish", "llm-caller"}:
             text += "OPS_S3_BUCKET=book2sft\n"
-        if service != "ops-api":
+        if service not in {"ops-api", "llm-caller"}:
             text += "OPS_SERVICE_TOKEN=test-token\n"
-        if service != "publish":
+        if service not in {"publish", "llm-caller"}:
             text += "AWS_ACCESS_KEY_ID=test-user\nAWS_SECRET_ACCESS_KEY=test-secret\n"
         (tmp_path / f"{service}.env").write_text(text)
     check_config(tmp_path)

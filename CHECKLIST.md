@@ -14,6 +14,12 @@ The original phases 0–7 are mapped to current evidence and open gates in `PHAS
 
 ## Phase 1 — layout
 
+- [ ] **unverified (new LLM Caller slice)** Model requests from embedded OCR,
+  Chunker and SFT route through RabbitMQ and a separate caller; local tests:
+  `reports/migration/pytest-llm-caller.txt` (74 passed, 1 skipped), local golden
+  match, disposable caller/worker startup. Real model response and full-book
+  behavior remain unverified; commit hash to be recorded after commit.
+
 - [ ] Move services with identical behavior; full tests and golden exact match; separate `[P1]` commits — pending.
 
 ## Phase 2 — contracts

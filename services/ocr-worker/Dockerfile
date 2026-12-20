@@ -1,7 +1,7 @@
 FROM python:3.11-slim AS build
 RUN pip install --no-cache-dir --timeout 120 --retries 10 \
     --index-url https://pypi.org/simple --prefix=/install \
-    httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36 PyMuPDF==1.26.4
+    httpx==0.28.1 aio-pika==9.6.2 aiohttp==3.13.3 boto3==1.43.36 PyMuPDF==1.26.4
 
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AWS_EC2_METADATA_DISABLED=true

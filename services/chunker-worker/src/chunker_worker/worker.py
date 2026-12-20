@@ -11,6 +11,7 @@ import uuid
 import httpx
 
 from packages.contracts import Envelope
+from packages.contracts.llm_bridge import LLMBridge
 from .local import chunk
 from .outbox import Outbox
 
@@ -198,6 +199,12 @@ async def run():
     bucket = os.environ["OPS_S3_BUCKET"]
     tracker_url = os.environ["TRACKER_URL"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
+    bridge = await LLMBridge(connection, "chunker").start()
+    os.environ["CHUNKER_LLM_URL"] = "http://127.0.0.1:8765/v1/chat/completions"
+    os.environ.pop("CHUNKER_LLM_API_KEY", None)
+    os.environ["CHUNKER_LLM_TIMEOUT"] = "7200"
+    for key in ("CHUNKER_LLM_URLS", "CHUNKER_LLM_HOST", "CHUNKER_LLM_PORTS"):
+        os.environ.pop(key, None)
     channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
     objects = boto3.client("s3", endpoint_url=os.getenv("OPS_S3_ENDPOINT") or None)
     outbox = Outbox(os.getenv("CHUNKER_OUTBOX_DB", "/data/outbox.sqlite"))
@@ -229,6 +236,7 @@ async def run():
             )
         finally:
             outbox.close()
+            await bridge.close()
             await connection.close()
 
 

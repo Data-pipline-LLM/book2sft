@@ -77,6 +77,23 @@ services:
       minio:
         condition: service_healthy
 
+  llm-caller:
+    build:
+      context: ..
+      dockerfile: services/llm-caller/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-llm-caller:${TAG:-dev}
+    env_file: ./env/llm-caller.env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8082/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
   ocr-worker:
     build:
       context: ..
@@ -85,11 +102,12 @@ services:
     env_file: ./env/ocr-worker.env
     restart: unless-stopped
     volumes: [ocr_outbox:/data]
-    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       tracker-api:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      llm-caller:
         condition: service_healthy
 
   chunker-worker:
@@ -100,11 +118,12 @@ services:
     env_file: ./env/chunker-worker.env
     restart: unless-stopped
     volumes: [chunker_outbox:/data]
-    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       tracker-api:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      llm-caller:
         condition: service_healthy
 
   sft-worker:
@@ -115,11 +134,12 @@ services:
     env_file: ./env/sft-worker.env
     restart: unless-stopped
     volumes: [sft_outbox:/data]
-    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       tracker-api:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      llm-caller:
         condition: service_healthy
 
   sft-worker-2:
@@ -127,11 +147,12 @@ services:
     env_file: ./env/sft-worker.env
     restart: unless-stopped
     volumes: [sft_outbox_2:/data]
-    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       tracker-api:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      llm-caller:
         condition: service_healthy
 
   sft-worker-3:
@@ -139,11 +160,12 @@ services:
     env_file: ./env/sft-worker.env
     restart: unless-stopped
     volumes: [sft_outbox_3:/data]
-    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       tracker-api:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      llm-caller:
         condition: service_healthy
 
   review:

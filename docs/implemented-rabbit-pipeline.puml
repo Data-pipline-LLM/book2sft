@@ -1,5 +1,5 @@
 @startuml
-title Book2SFT - implemented Compose architecture (2026-12-19)
+title Book2SFT - implemented Compose architecture (2026-12-20)
 left to right direction
 skinparam componentStyle rectangle
 skinparam shadowing false
@@ -20,6 +20,7 @@ component "SFT x3\nembedded processor" as SFT
 component "Review\nlocal selection + PDF" as Review
 component "Publish\njob finalization" as Publish
 cloud "Configured LLM endpoints\nvision / text / vLLM" as LLM
+component "LLM Caller\nlocal MLFQ + adaptive window\nfive attempts" as Caller
 component "LLM Gateway\noptional proxy" as Gateway #EEEEEE
 component "Temporal + legacy code\nretained pending cutover" as Legacy #EEEEEE
 
@@ -49,9 +50,15 @@ Chunker --> MinIO : OCR / chunks
 SFT --> MinIO : chunks / pairs
 Review --> MinIO : pairs / dataset + PDF
 Tracker --> MinIO : verify result hash
-OCR --> LLM : image-only pages
-Chunker --> LLM : semantic planning
-SFT --> LLM : instruction generation
+OCR --> MQ : q.llm.requests RPC
+Chunker --> MQ : q.llm.requests RPC
+SFT --> MQ : q.llm.requests RPC
+MQ --> Caller : q.llm.requests
+Caller --> LLM : model HTTP
+Caller --> MQ : confirmed private reply
+MQ --> OCR : q.llm.responses.*
+MQ --> Chunker : q.llm.responses.*
+MQ --> SFT : q.llm.responses.*
 OCR --> MQ : durable done / failed outbox
 Chunker --> MQ : durable done / failed outbox
 SFT --> MQ : durable done / failed outbox

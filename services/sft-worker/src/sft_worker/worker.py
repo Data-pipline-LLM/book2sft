@@ -10,6 +10,7 @@ import uuid
 import httpx
 
 from packages.contracts import Envelope
+from packages.contracts.llm_bridge import LLMBridge
 from .local import generate
 from .outbox import Outbox
 
@@ -181,6 +182,12 @@ async def run():
     bucket = os.environ["OPS_S3_BUCKET"]
     tracker_url = os.environ["TRACKER_URL"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
+    bridge = await LLMBridge(connection, "sft").start()
+    os.environ["VLLM_BASE_URL"] = "http://127.0.0.1:8765/v1"
+    os.environ["VLLM_BASE_URLS"] = "http://127.0.0.1:8765/v1"
+    os.environ["VLLM_API_KEY"] = "local-rpc"
+    os.environ["SFT_LLM_MAX_ATTEMPTS"] = "1"
+    os.environ["SFT_LLM_RPC_TIMEOUT"] = "7200"
     channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
     objects = boto3.client("s3", endpoint_url=os.getenv("OPS_S3_ENDPOINT") or None)
     outbox = Outbox(os.getenv("SFT_OUTBOX_DB", "/data/outbox.sqlite"))
@@ -212,6 +219,7 @@ async def run():
             )
         finally:
             outbox.close()
+            await bridge.close()
             await connection.close()
 
 

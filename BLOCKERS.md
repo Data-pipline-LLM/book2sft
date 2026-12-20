@@ -1,5 +1,12 @@
 # Active migration gates
 
+The new LLM caller is implemented but has no real model acceptance evidence:
+the user will supply its model URL and credentials later and explicitly asked
+to defer connection testing. The original model settings in worker env files
+are no longer used for upstream calls. Real-book parity, shadow comparison,
+ten-book acceptance, Temporal drain and production cutover therefore remain
+open.
+
 | Gate | Current evidence | Needed to close |
 | --- | --- | --- |
 | Real model and book acceptance | `tools/migration/live_llm_e2e.py` and `tests/test_live_llm_e2e.py`; local suite in `reports/migration/pytest-config-audit.txt`. The disposable stack is healthy in `reports/migration/recovered-stack-local.txt`. The current ignored OCR worker env lacks `OCR_LLM_URL` and `OCR_LLM_MODEL`; the other model values have not been connection-tested. | Fill the OCR values and confirm the model endpoints are ready, then run one representative PDF and ten distinct PDFs. The user deferred LLM connection testing. |

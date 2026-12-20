@@ -12,12 +12,25 @@ or SFT HTTP services. Tracker remains the claim and result authority.
   unchanged copy of `external_codes/Chunker_Book/src/persian_ocr_chunker_full_llm_v14.py`
   (SHA-256 `3207c54f8e9ccc649b42f1073981bf006918aaa0daa7b53a29541f8ac876bb86`).
   The worker runs it on a temporary OCR book folder and uploads `chunks.jsonl`.
-  `CHUNKER_LLM_URL` is the OpenAI-compatible chat-completions endpoint.
+  The worker sends chat requests through its local RabbitMQ bridge.
 - SFT: `services/sft-worker/src/sft_worker/vendor/` contains the supplied
   instruction assessment, generation, evaluation, and orchestrator policy.
   A local dispatcher calls these functions in process. Their model clients use
-  `VLLM_BASE_URL` and `VLLM_MODEL_NAME`; `USE_MOCK_MODEL=0` is mandatory.
+  the local bridge and `VLLM_MODEL_NAME`; `USE_MOCK_MODEL=0` is mandatory.
   Review embeds the supplied book-level selection function locally.
+
+## Model request transport
+
+OCR, Chunker and SFT use a loopback OpenAI-compatible facade supplied by
+`packages/contracts/llm_bridge.py`. The facade publishes durable requests to
+`q.llm.requests` and awaits a response on each worker's durable reply queue.
+`llm-caller` alone sends HTTP to the configured model endpoint. It admits
+requests under an adaptive concurrency window, puts failed requests on lower
+priority local queues, and tries transient errors up to five times. Its
+confirmed response publish precedes acknowledgement of the request. A caller
+restart requeues unacknowledged requests, which may repeat an upstream call;
+model operations must tolerate at-least-once delivery. This transport has
+unit tests with a mocked HTTP client; no real LLM connection was tested.
 
 The compatibility operations API now runs inside Compose. `ops-migrate` creates
 the operational schema before Tracker's additive migration; `storage-init`

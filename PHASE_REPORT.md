@@ -177,3 +177,21 @@ User-authorized local pin: `external_codes/Data-construction-pipeline` is now at
 The remaining failure reads `/home/seyed/code/Data-construction-pipeline/services/ops_control.py`, which is absent from this workspace. The skipped case requires isolated Temporal/PostgreSQL/S3 infrastructure. Golden diff: exact match on the local ops ASGI harness; live stack comparison unavailable. Rollback for `a7c5cf5`: restore Git tracking only after replacing sensitive values; local snapshot files remain on disk. Do not start phase 1.
 
 Risk: `.env.staging.backup`, `.env.staging.before-generator-fix`, and `.env.staging.before-performance-fix` contained populated sensitive variables. `a7c5cf5` removed them from current Git tracking, but history still contains them. Their contents were not copied into this report. Rotate affected credentials before image work. The current environment cannot prove full phase 0 acceptance.
+## LLM Caller increment (2026-12-20)
+
+`services/llm-caller/` now consumes durable `q.llm.requests`, applies an
+additive-increase/multiplicative-decrease concurrency window, isolates retries
+in a local five-level feedback queue, and publishes confirmed responses to
+worker-specific `q.llm.responses.*` queues before acknowledging requests.
+OCR, Chunker and SFT retain their embedded processing logic and send model
+calls through a local RabbitMQ bridge. The caller alone holds the upstream
+model URL/key. Five attempts include the initial attempt. A worker crash or
+caller crash can repeat a model call because delivery is at least once.
+
+Evidence: `reports/migration/pytest-llm-caller.txt` (74 passed, 1 skipped),
+`python -m tools.golden.capture` (local baseline matched), Compose config
+validation, four image builds, and disposable startup of the caller plus OCR,
+Chunker and three SFT workers. No real LLM request was sent. The first worker
+startup attempt met a temporarily unhealthy Tracker; retry after Tracker
+became healthy succeeded. The real-book, shadow, ten-book, cutover, retirement,
+production and remote CI gates remain open.
