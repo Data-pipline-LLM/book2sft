@@ -19,6 +19,9 @@ from .retention import Retention
 from .store import Conflict, Missing, encoded
 
 
+from .child_retry import child_submission_state
+
+
 class PipelineAdapter:
     def __init__(self, store, objects):
         self.store, self.objects = store, objects
@@ -65,7 +68,10 @@ class PipelineAdapter:
         current_stage = await runtime.stage(jid, stage)
         if stage in {'ocr', 'chunker'}:
             current_snapshot = json.loads(current_stage['snapshot']) if current_stage else {}
-            job.downstream_job_id = (current_snapshot.get('job') or {}).get('downstream_job_id')
+            job.downstream_job_id, resume_from = child_submission_state(
+                stage, current_stage, current_snapshot)
+            if resume_from:
+                job._chunker_resume_from = resume_from
         job.status, job.error = 'running', None
         job.metrics.setdefault('pipeline', {'chunker': {}, 'sft': {}, 'pdf': {}})
         in_flight, all_tasks = set(), set()
@@ -110,10 +116,14 @@ class PipelineAdapter:
                     if getattr(current, '_ops_legacy_combined_chunker', False)
                     else f'chunker:{jid}:{record["attempt"]}:{child_stage}'
                 )
-                return {'X-Service-Token': os.environ.get('OPS_SERVICE_TOKEN', ''),
-                        'X-Operation-ID': operation_id,
-                        'X-Input-SHA256': input_sha256,
-                        'X-Book-ID': record['book_id'], 'X-Job-ID': jid}
+                headers = {'X-Service-Token': os.environ.get('OPS_SERVICE_TOKEN', ''),
+                           'X-Operation-ID': operation_id,
+                           'X-Input-SHA256': input_sha256,
+                           'X-Book-ID': record['book_id'], 'X-Job-ID': jid}
+                previous_id = getattr(current, '_chunker_resume_from', None)
+                if previous_id and child_stage == 'chunker':
+                    headers['X-Chunker-Resume-From'] = previous_id
+                return headers
 
             async def run_ocr(self, current):
                 """Run only OCR; the next Temporal stage owns semantic chunking."""

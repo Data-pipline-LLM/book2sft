@@ -32,6 +32,8 @@ def _env_int(name: str, default: int, minimum: int, maximum: int) -> int:
 MAX_CONCURRENCY = _env_int("LLM_GATEWAY_MAX_CONCURRENCY", 400, 1, 2000)
 MAX_QUEUE = _env_int("LLM_GATEWAY_MAX_QUEUE", 4000, 0, 100000)
 UPSTREAM_ATTEMPTS = _env_int("LLM_GATEWAY_UPSTREAM_ATTEMPTS", 2, 1, 5)
+CIRCUIT_THRESHOLD = _env_int("LLM_GATEWAY_CIRCUIT_THRESHOLD", 5, 1, 1000)
+CIRCUIT_COOLDOWN = _env_int("LLM_GATEWAY_CIRCUIT_COOLDOWN_SEC", 20, 1, 600)
 try:
     UPSTREAM_RETRY_BASE_SEC = max(0.05, float(os.getenv("LLM_GATEWAY_RETRY_BASE_SEC", "0.5")))
 except (TypeError, ValueError):
@@ -62,6 +64,64 @@ _HOP_BY_HOP_HEADERS = {
 
 class QueueFull(Exception):
     pass
+
+
+class CircuitOpen(Exception):
+    def __init__(self, retry_after):
+        self.retry_after = max(1, int(retry_after + 0.999))
+
+
+class UpstreamCircuit:
+    """Process-wide breaker. The gateway runs one asyncio worker, so these
+    synchronous transitions are atomic. Epochs fence late in-flight responses.
+    """
+    def __init__(self, threshold=CIRCUIT_THRESHOLD, cooldown=CIRCUIT_COOLDOWN, clock=time.monotonic):
+        self.threshold, self.cooldown, self.clock = threshold, cooldown, clock
+        self.failures = 0
+        self.open_until = 0.0
+        self.probing = False
+        self.epoch = 0
+
+    def check(self):
+        if self.open_until and (self.clock() < self.open_until or self.probing):
+            raise CircuitOpen(max(1, self.open_until - self.clock()))
+
+    def permit(self):
+        self.check()
+        if self.open_until:
+            self.probing = True
+        return self.epoch
+
+    def record(self, epoch, failed):
+        if epoch != self.epoch:
+            return
+        if not failed:
+            self.failures = 0
+            self.open_until = 0.0
+            self.probing = False
+            return
+        self.failures += 1
+        if self.probing or self.failures >= self.threshold:
+            self.epoch += 1
+            self.open_until = self.clock() + self.cooldown
+            self.probing = False
+
+    def abandon(self, epoch):
+        if epoch == self.epoch and self.probing:
+            self.probing = False
+
+    def snapshot(self):
+        return {"state": ("half_open" if self.probing else
+                          "open" if self.open_until else "closed"),
+                "consecutive_failures": self.failures,
+                "retry_after_sec": max(0, self.open_until - self.clock())}
+
+
+def circuit_response(exc):
+    return JSONResponse(status_code=503,
+        content={"error": {"type": "llm_gateway_circuit_open",
+                           "message": "Upstream LLM temporarily unavailable"}},
+        headers={"Retry-After": str(exc.retry_after)})
 
 
 @dataclass
@@ -252,6 +312,7 @@ async def lifespan(app: FastAPI):
     )
     app.state.upstream = httpx.AsyncClient(limits=limits, timeout=timeout, follow_redirects=False)
     app.state.scheduler = FairAdmissionScheduler(MAX_CONCURRENCY, MAX_QUEUE)
+    app.state.circuit = UpstreamCircuit()
     await app.state.scheduler.start()
     try:
         yield
@@ -285,7 +346,7 @@ async def ready() -> dict:
 @app.get("/internal/metrics")
 async def metrics() -> dict:
     scheduler: FairAdmissionScheduler = app.state.scheduler
-    return scheduler.snapshot()
+    return {**scheduler.snapshot(), "upstream_circuit": app.state.circuit.snapshot()}
 
 
 @app.api_route(
@@ -295,6 +356,7 @@ async def metrics() -> dict:
 async def proxy_v1(path: str, request: Request):
     scheduler: FairAdmissionScheduler = request.app.state.scheduler
     upstream: httpx.AsyncClient = request.app.state.upstream
+    circuit: UpstreamCircuit = request.app.state.circuit
     client_name = (request.headers.get("x-llm-client") or "unclassified").strip().lower()
     client_name = "".join(ch for ch in client_name if ch.isalnum() or ch in "-_:")[:48] or "unclassified"
 
@@ -305,6 +367,10 @@ async def proxy_v1(path: str, request: Request):
     success = False
 
     if uses_slot:
+        try:
+            circuit.check()
+        except CircuitOpen as exc:
+            return circuit_response(exc)
         try:
             admission = await scheduler.acquire(client_name)
         except QueueFull as exc:
@@ -338,9 +404,20 @@ async def proxy_v1(path: str, request: Request):
                 headers=headers,
                 content=body,
             )
+            # Re-check after admission and each backoff. Do not send queued
+            # generation calls to an upstream known to be down.
+            epoch = circuit.permit() if uses_slot else None
             try:
                 upstream_response = await upstream.send(upstream_request, stream=True)
-            except (httpx.TimeoutException, httpx.TransportError):
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                if epoch is not None:
+                    # Only connectivity/protocol failures trip the breaker.
+                    # A generation read timeout alone is not proof of outage.
+                    if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout,
+                                        httpx.RemoteProtocolError)) or circuit.probing:
+                        circuit.record(epoch, True)
+                    else:
+                        circuit.abandon(epoch)
                 if upstream_attempt >= UPSTREAM_ATTEMPTS:
                     raise
                 delay = min(
@@ -349,7 +426,13 @@ async def proxy_v1(path: str, request: Request):
                 ) * random.uniform(0.8, 1.2)
                 await asyncio.sleep(delay)
                 continue
+            except BaseException:
+                if epoch is not None:
+                    circuit.abandon(epoch)
+                raise
 
+            if epoch is not None:
+                circuit.record(epoch, upstream_response.status_code in {502, 503, 504})
             if (
                 upstream_response.status_code in _RETRYABLE_UPSTREAM_STATUS
                 and upstream_attempt < UPSTREAM_ATTEMPTS
@@ -396,6 +479,8 @@ async def proxy_v1(path: str, request: Request):
         )
         handed_to_stream = True
         return downstream_response
+    except CircuitOpen as exc:
+        return circuit_response(exc)
     except httpx.TimeoutException as exc:
         if admission is not None:
             await scheduler.release(admission, success=False)

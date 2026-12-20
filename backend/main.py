@@ -554,8 +554,9 @@ class JobManager:
         await self.finish_stage(job, job.stage, "failed")
         job.status = "failed"
         job.stage = "failed"
-        job.stage_progress = 100.0
-        job.progress = 100.0
+        # Failed is terminal but does not mean work was completed.
+        job.stage_progress = min(99.0, job.stage_progress)
+        job.progress = min(99.0, job.progress)
         job.message = "Pipeline failed"
         job.completed_at = utcnow()
         job.eta_sec = 0.0
