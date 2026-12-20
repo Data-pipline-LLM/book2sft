@@ -14,7 +14,6 @@ REQUIRED = {
     "ocr-worker": ("OCR_LLM_MODEL",),
     "chunker-worker": ("CHUNKER_LLM_MODEL",),
     "sft-worker": ("VLLM_MODEL_NAME", "USE_MOCK_MODEL"),
-    "llm-caller": ("LLM_BASE_URL",),
     "ops-api": ("OPS_ENGINE",),
 }
 STORAGE_SERVICES = (
@@ -48,7 +47,7 @@ def read_env(path: Path) -> dict[str, str]:
 
 
 def check_config(env_dir: Path) -> None:
-    names = set(REQUIRED) | set(STORAGE_SERVICES) | set(TOKEN_SERVICES)
+    names = set(REQUIRED) | set(STORAGE_SERVICES) | set(TOKEN_SERVICES) | {"llm-caller"}
     configs = {name: read_env(env_dir / f"{name}.env") for name in names}
     infra = read_env(env_dir / "infra.env")
     for service in TOKEN_SERVICES + ("ops-api", "llm-caller"):
@@ -79,6 +78,13 @@ def check_config(env_dir: Path) -> None:
             value = configs[name].get(key, "")
             if not value or "replace-me" in value:
                 raise ValueError(f"{name}.env requires {key}")
+    caller = configs["llm-caller"]
+    for profile in ("OCR", "CHUNKER", "SFT"):
+        value = caller.get(f"LLM_{profile}_BASE_URL") or caller.get("LLM_BASE_URL", "")
+        if not value or "replace-me" in value:
+            raise ValueError(
+                f"llm-caller.env requires LLM_{profile}_BASE_URL or LLM_BASE_URL"
+            )
     if configs["sft-worker"]["USE_MOCK_MODEL"] != "0":
         raise ValueError("sft-worker.env must set USE_MOCK_MODEL=0")
     if configs["ops-api"]["OPS_ENGINE"] != "rabbit":

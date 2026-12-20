@@ -73,7 +73,20 @@ class Caller:
             elif retryable:
                 self.window.overload()
             if retryable and failures < 4:
-                asyncio.create_task(self.delayed_put(message, request, failures + 1))
+                confirmation = await self.channel.default_exchange.publish(
+                    aio_pika.Message(
+                        body=request.to_json(),
+                        headers={"x-llm-failures": failures + 1},
+                        delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+                        content_type="application/json",
+                        correlation_id=request.request_id,
+                    ),
+                    routing_key="q.llm.retry",
+                    mandatory=True,
+                )
+                if confirmation is False:
+                    raise RuntimeError("LLM retry publication was not confirmed")
+                await message.ack()
                 return
             result = LLMResponse(request.request_id, 1, status, body)
             confirmation = await self.channel.default_exchange.publish(
@@ -126,6 +139,13 @@ async def run():
         queue = await channel.declare_queue(
             "q.llm.requests", durable=True, arguments={"x-queue-type": "quorum"}
         )
+        retry_channel = await connection.channel(
+            publisher_confirms=True, on_return_raises=True
+        )
+        await retry_channel.set_qos(prefetch_count=queue_limit)
+        retry_queue = await retry_channel.declare_queue(
+            "q.llm.retry", durable=True, arguments={"x-queue-type": "quorum"}
+        )
 
         async def health(_reader, writer):
             writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK")
@@ -137,18 +157,35 @@ async def run():
         async with httpx.AsyncClient(timeout=httpx.Timeout(180, connect=30)) as client:
             caller = Caller(channel, client, profiles, maximum)
             dispatcher = asyncio.create_task(caller.dispatch())
-            try:
-                async with queue.iterator() as messages:
+
+            async def consume(source, retry=False):
+                async with source.iterator() as messages:
                     async for message in messages:
                         try:
                             request = LLMRequest.from_json(message.body)
+                            failures = int(
+                                (message.headers or {}).get("x-llm-failures", 0)
+                            )
+                            if retry != (1 <= failures <= 4):
+                                raise ValueError("invalid LLM retry level")
                         except (ValueError, TypeError):
                             await message.reject(requeue=False)
                             continue
-                        await caller.put(message, request)
+                        if retry:
+                            await caller.delayed_put(message, request, failures)
+                        else:
+                            await caller.put(message, request)
+
+            primary = asyncio.create_task(consume(queue))
+            retries = asyncio.create_task(consume(retry_queue, retry=True))
+            try:
+                await asyncio.gather(primary, retries, dispatcher)
             finally:
-                dispatcher.cancel()
-                await asyncio.gather(dispatcher, return_exceptions=True)
+                for task in (primary, retries, dispatcher):
+                    task.cancel()
+                await asyncio.gather(
+                    primary, retries, dispatcher, return_exceptions=True
+                )
                 server.close()
                 await server.wait_closed()
     finally:

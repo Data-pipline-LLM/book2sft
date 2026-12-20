@@ -12,7 +12,7 @@ component "Operations API\ncompatible routes + command outbox" as Ops
 database "PostgreSQL\nstate + outbox + claims" as DB
 component "Tracker process\ncommands + events + fan-in\nfence + sweeper + relay" as Tracker
 component "Tracker claim API\nclaim + heartbeat" as ClaimAPI
-queue "RabbitMQ\nq.commands | q.events\nq.ocr | q.chunker | q.sft\nq.review | q.publish\nretry + DLQ" as MQ
+queue "RabbitMQ\nq.commands | q.events\nq.ocr | q.chunker | q.sft\nq.review | q.publish\nq.llm.requests | q.llm.retry\nq.llm.responses.* | DLQ" as MQ
 database "MinIO\nPDF + stage artifacts" as MinIO
 component "OCR\nlocal PDF extraction" as OCR
 component "Chunker\nembedded processor" as Chunker

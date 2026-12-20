@@ -26,7 +26,10 @@ OCR, Chunker and SFT use a loopback OpenAI-compatible facade supplied by
 `q.llm.requests` and awaits a response on each worker's durable reply queue.
 `llm-caller` alone sends HTTP to the configured model endpoint. It admits
 requests under an adaptive concurrency window, puts failed requests on lower
-priority local queues, and tries transient errors up to five times. Its
+priority local queues backed by a separate durable `q.llm.retry` queue, and
+tries transient errors up to five times. The primary and retry queues have
+separate RabbitMQ channels, so waiting retries cannot exhaust the primary
+queue's prefetch allowance. Its
 confirmed response publish precedes acknowledgement of the request. A caller
 restart requeues unacknowledged requests, which may repeat an upstream call;
 model operations must tolerate at-least-once delivery. This transport has

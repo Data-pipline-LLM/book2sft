@@ -6,6 +6,9 @@ to defer connection testing. The original model settings in worker env files
 are no longer used for upstream calls. Real-book parity, shadow comparison,
 ten-book acceptance, Temporal drain and production cutover therefore remain
 open.
+The offline acceptance check currently stops at `ocr-worker.env requires
+OCR_LLM_MODEL`. No model endpoint was contacted. The user must fill the
+gitignored model configuration before real-book acceptance can run.
 
 | Gate | Current evidence | Needed to close |
 | --- | --- | --- |

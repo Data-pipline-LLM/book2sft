@@ -39,6 +39,25 @@ def test_config_check_is_offline_and_catches_placeholders(tmp_path):
             text += "AWS_ACCESS_KEY_ID=test-user\nAWS_SECRET_ACCESS_KEY=test-secret\n"
         (tmp_path / f"{service}.env").write_text(text)
     check_config(tmp_path)
+    caller_path = tmp_path / "llm-caller.env"
+    caller_path.write_text(
+        caller_path.read_text().replace(
+            "LLM_BASE_URL=http://llm/v1",
+            "LLM_OCR_BASE_URL=http://vision/v1\n"
+            "LLM_CHUNKER_BASE_URL=http://text/v1\n"
+            "LLM_SFT_BASE_URL=http://sft/v1",
+        )
+    )
+    check_config(tmp_path)
+    caller_path.write_text(
+        caller_path.read_text().replace("LLM_SFT_BASE_URL=http://sft/v1", "")
+    )
+    with pytest.raises(ValueError, match="LLM_SFT_BASE_URL"):
+        check_config(tmp_path)
+    caller_path.write_text(
+        values["llm-caller"]
+        + "RABBITMQ_URL=amqp://book2sft:broker-secret@rabbitmq:5672/\n"
+    )
     (tmp_path / "publish.env").write_text(
         (tmp_path / "publish.env").read_text().replace("broker-secret", "wrong-secret")
     )

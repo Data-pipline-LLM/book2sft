@@ -179,7 +179,8 @@ The remaining failure reads `/home/seyed/code/Data-construction-pipeline/service
 Risk: `.env.staging.backup`, `.env.staging.before-generator-fix`, and `.env.staging.before-performance-fix` contained populated sensitive variables. `a7c5cf5` removed them from current Git tracking, but history still contains them. Their contents were not copied into this report. Rotate affected credentials before image work. The current environment cannot prove full phase 0 acceptance.
 ## LLM Caller increment (2026-12-20)
 
-`services/llm-caller/` now consumes durable `q.llm.requests`, applies an
+Commit `195133e` adds `services/llm-caller/`, which consumes durable
+`q.llm.requests`, applies an
 additive-increase/multiplicative-decrease concurrency window, isolates retries
 in a local five-level feedback queue, and publishes confirmed responses to
 worker-specific `q.llm.responses.*` queues before acknowledging requests.
@@ -188,10 +189,20 @@ calls through a local RabbitMQ bridge. The caller alone holds the upstream
 model URL/key. Five attempts include the initial attempt. A worker crash or
 caller crash can repeat a model call because delivery is at least once.
 
-Evidence: `reports/migration/pytest-llm-caller.txt` (74 passed, 1 skipped),
+Evidence: `reports/migration/pytest-llm-caller.txt` (76 passed, 1 skipped),
 `python -m tools.golden.capture` (local baseline matched), Compose config
 validation, four image builds, and disposable startup of the caller plus OCR,
 Chunker and three SFT workers. No real LLM request was sent. The first worker
 startup attempt met a temporarily unhealthy Tracker; retry after Tracker
 became healthy succeeded. The real-book, shadow, ten-book, cutover, retirement,
 production and remote CI gates remain open.
+
+A follow-up mocked-HTTP retry test verifies five total upstream attempts,
+one final response, and no early Rabbit acknowledgement. Retry deliveries now
+use a separate durable `q.llm.retry` queue and consumer channel so failed
+calls cannot fill the primary queue's prefetch allowance. A failed retry
+publication requeues the original delivery. The updated test result is in the
+same pytest evidence file; this follow-up is not yet committed because
+automatic approval review could not complete after its usage limit.
+The offline acceptance script now accepts either a shared `LLM_BASE_URL` or
+all three profile-specific caller URLs, matching the caller's runtime config.
