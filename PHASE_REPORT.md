@@ -1,5 +1,13 @@
 # Migration phase report — gates open
 
+## Phase 2 local Docker and infra gate (2026-12-20)
+
+Commit `b123257` records a successful build of all 11 service images,
+healthy disposable PostgreSQL/RabbitMQ/MinIO startup and the env/Dockerfile
+audit. `PHASE_2_FINAL.md` contains the evidence and deployment limits.
+`WAITING_FOR_ENV.md` lists the actual caller and worker variables needed
+before real-book testing. No LLM endpoint was contacted.
+
 ## Offline real-book and shadow test preparation (2026-12-20)
 
 The acceptance runner and three-book shadow comparator reuse the existing

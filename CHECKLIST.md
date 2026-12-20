@@ -36,11 +36,16 @@ The original phases 0–7 are mapped to current evidence and open gates in `PHAS
   three-book shadow scripts have passing dry-runs in
   `reports/acceptance/{real-book-dry-run,shadow-dry-run}.txt`; offline suite:
   `reports/acceptance/pytest-offline-tools.txt` (85 passed, 1 skipped).
-  Real PDFs and model output remain pending; commit hash follows the code commit.
+  Real PDFs and model output remain pending; commit `2ba2f67`.
 
 - [ ] Versioned messages, no cross-service imports, CI contract/golden tests — pending.
 
 ## Phase 3 — container and environment
+
+- [x] **done (requested local Docker/infra gate)** All 11 service images built;
+  PostgreSQL, RabbitMQ and MinIO became healthy; real env files remain
+  untracked. Evidence: `reports/phase2/{compose-all-build,infra-up,audit}.txt`;
+  commit `b123257`. Deployed stack parity is still unverified.
 
 - [x] **done (disposable embedded startup)** OCR, Chunker, SFT, Review, Tracker, compatibility API, Web Edge, and Frontend images built and started; `reports/migration/{ocr-build,embedded-worker-build,tracker-build,embedded-services-up}.txt`; commits `288131d`, `967218f`, `a688541`, `a784492`, `d082cd5`. Real LLM processing remains unverified.
 - [x] **done (empty database schema boot)** Operations migration then Tracker migration created required tables on a disposable empty PostgreSQL database; `reports/migration/empty-db-migration.txt`; commit `288131d`.
