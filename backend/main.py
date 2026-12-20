@@ -1123,6 +1123,8 @@ class JobManager:
             }
         sft_metrics["book_selection_wall_sec"] = round(time.monotonic() - selection_started, 3)
         sft_metrics["selected_pairs"] = len(selected_pairs)
+        if "selected_difficulty_counts" in selection_response:
+            sft_metrics["selected_difficulty_counts"] = selection_response["selected_difficulty_counts"]
         sft_metrics["actual_pairs_per_page"] = round(len(selected_pairs) / page_count, 4) if page_count else None
         sft_metrics["coverage_shortfall"] = max(0, sft_metrics["target_pairs"] - len(selected_pairs))
         write_json(sft_dir / "sft_book_selection.json", selection_response)
@@ -1144,6 +1146,15 @@ class JobManager:
             enriched.append({"sft": pair, "chunk": source_chunk})
             question, answer = pair_question_answer(pair)
             if question and answer:
+                rating = pair.get("difficulty")
+                difficulty_metadata = (
+                    {"difficulty": rating}
+                    if isinstance(rating, dict)
+                    and rating.get("stage") == "final_evaluator"
+                    and type(rating.get("score")) is int
+                    and 1 <= rating["score"] <= 10
+                    else {}
+                )
                 axolotl.append({
                     "messages": [
                         {"role": "user", "content": question},
@@ -1157,6 +1168,7 @@ class JobManager:
                         "page_end": source_chunk.get("pe"),
                         "page_labels": source_chunk.get("page_labels"),
                         "section": source_chunk.get("sec"),
+                        **difficulty_metadata,
                     },
                 })
         write_jsonl(sft_dir / "sft_pairs_with_chunks.jsonl", enriched)
