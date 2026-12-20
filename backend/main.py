@@ -1129,6 +1129,13 @@ class JobManager:
         sft_metrics["coverage_shortfall"] = max(0, sft_metrics["target_pairs"] - len(selected_pairs))
         write_json(sft_dir / "sft_book_selection.json", selection_response)
         write_jsonl(sft_dir / "sft_pairs.jsonl", selected_pairs)
+        selected_keys = {(str(pair.get("id") or ""), source_chunk_id(pair))
+                         for pair in selected_pairs}
+        for pair in all_pairs:
+            pair["selected_for_dataset"] = (
+                str(pair.get("id") or ""), source_chunk_id(pair)
+            ) in selected_keys
+        write_jsonl(sft_dir / "all_evaluated_pairs.jsonl", all_pairs)
         await self.set_stage(job, "sft_book_selection", message=f"Selected {len(selected_pairs)} SFT pairs", local_progress=100)
         await self.finish_stage(job, "sft_book_selection")
 

@@ -52,6 +52,7 @@ class ReviewItem:
     quality_decision: str
     selected_for_dataset: str
     score: str
+    difficulty: str = "ارزیابی نشده"
 
 
 def eprint(*args: Any) -> None:
@@ -304,6 +305,12 @@ def build_items(
         elif raw_score is not None:
             score = clean_text(raw_score)
 
+        rating = row.get("difficulty")
+        difficulty = "ارزیابی نشده"
+        if isinstance(rating, dict) and rating.get("stage") == "final_evaluator":
+            value = rating.get("score")
+            if type(value) is int and 1 <= value <= 10:
+                difficulty = f"{fa_digits(value)} از {fa_digits(10)}"
         quality_decision = first_text(row.get("quality_decision"), decision)
         selected_raw = row.get("selected_for_dataset")
         if selected_raw is True:
@@ -329,6 +336,7 @@ def build_items(
                 quality_decision=quality_decision,
                 selected_for_dataset=selected_text,
                 score=score,
+                difficulty=difficulty,
             )
         )
         if limit > 0 and len(items) >= limit:
@@ -381,6 +389,8 @@ def make_document_html(
             meta_parts.append(
                 f"<b>نوع تسک:</b> {html_text(item.task_category)}"
             )
+
+        meta_parts.append(f"<b>درجه سختی:</b> {html_text(item.difficulty)}")
 
         decision_map = {
             "accept": "پذیرفته",
