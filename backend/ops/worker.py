@@ -7,14 +7,14 @@ import socket
 import time
 from contextlib import AsyncExitStack
 
-from .db import Database
-from .store import Store
-from .runtime import Runtime
-from .artifacts import S3Artifacts
+from ops_api.db import Database
+from ops_api.store import Store
+from ops_api.runtime import Runtime
+from ops_api.artifacts import S3Artifacts
 from .pipeline_adapter import PipelineAdapter
 from .activities import BookActivities
 from .outbox import Outbox, TemporalTransport
-from .telemetry import configure
+from ops_api.telemetry import configure
 
 
 def _positive_int(name, default, maximum=10000):

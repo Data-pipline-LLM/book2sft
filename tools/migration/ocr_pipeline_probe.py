@@ -9,8 +9,8 @@ import aio_pika
 import boto3
 from botocore.exceptions import ClientError
 
-from backend.ops.db import Database
-from backend.ops.store import Store
+from ops_api.db import Database
+from ops_api.store import Store
 from packages.contracts import Envelope
 from tracker.rabbit import connect, publish
 

@@ -11,8 +11,8 @@ import asyncpg
 import boto3
 from sqlalchemy import text
 
-from backend.ops.db import Database
-from backend.ops.store import Store
+from ops_api.db import Database
+from ops_api.store import Store
 from packages.contracts import Envelope
 from tracker.rabbit import connect
 from tracker.claims import claim, heartbeat

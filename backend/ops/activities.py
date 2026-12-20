@@ -2,9 +2,9 @@
 
 import asyncio
 from sqlalchemy import select, and_
-from .runtime import Runtime
-from .schema import stages, jobs, chunks
-from .store import Conflict
+from ops_api.runtime import Runtime
+from ops_api.schema import stages, jobs, chunks
+from ops_api.store import Conflict
 
 
 class BookActivities:
@@ -27,7 +27,7 @@ class BookActivities:
         elif job["status"] == "pause_requested":
             # A lost activity's remote calls may still be settling. Never claim
             # paused merely because a lease-expired claim was reset to pending.
-            from .schema import attempts
+            from ops_api.schema import attempts
 
             async with self.store.db.transaction() as conn:
                 uncertain = (
@@ -128,7 +128,7 @@ class BookActivities:
         async with self.store.db.transaction() as conn:
             job = await self.store._job(conn, jid)
             if job["status"] == "running":
-                from .analytics import record_book
+                from ops_api.analytics import record_book
 
                 await record_book(conn, self.store, job, "completed")
                 await self.store._state(conn, job, "completed")

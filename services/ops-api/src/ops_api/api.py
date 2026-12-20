@@ -137,8 +137,10 @@ def create_app(db, objects, *, workflow_ready=None):
         authorize(p["role"], "admin")
         async with store.db.transaction() as conn:
             rows = (
-                await conn.execute(select(users.c.id, users.c.role, users.c.enabled))
-            ).mappings().all()
+                (await conn.execute(select(users.c.id, users.c.role, users.c.enabled)))
+                .mappings()
+                .all()
+            )
         return {"items": [dict(row) for row in rows]}
 
     async def worker_available():

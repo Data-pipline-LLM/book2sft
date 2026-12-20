@@ -7,10 +7,10 @@ from unittest.mock import patch
 from sqlalchemy import select, func
 import test_ops as support
 from backend.ops.activities import BookActivities
-from backend.ops.runtime import Runtime
+from ops_api.runtime import Runtime
 from backend.ops.workflow_logic import drive_book, LEGACY_STAGES
 from backend.ops.outbox import Outbox
-from backend.ops.schema import (
+from ops_api.schema import (
     commands,
     chunks,
     stages,
@@ -22,8 +22,8 @@ from backend.ops.schema import (
     audit,
 )
 from packages.contracts import Envelope
-from backend.ops.analytics import Analytics
-from backend.ops.metadata_retention import MetadataRetention
+from ops_api.analytics import Analytics
+from ops_api.metadata_retention import MetadataRetention
 
 
 class WorkflowCase(unittest.IsolatedAsyncioTestCase):
@@ -301,7 +301,7 @@ class WorkflowCase(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(calls, 1)
 
     async def test_trace_disabled_and_redaction(self):
-        from backend.ops.telemetry import preview, redact, traced_model
+        from ops_api.telemetry import preview, redact, traced_model
 
         with patch.dict("os.environ", {"TRACE_CAPTURE_CONTENT": "false"}):
             self.assertIsNone(preview({"prompt": "private"}))
@@ -332,10 +332,10 @@ class NativeServerCase(unittest.IsolatedAsyncioTestCase):
         from temporalio import activity
         from temporalio.client import Client
         from temporalio.worker import Worker
-        from backend.ops.db import Database
-        from backend.ops.store import Store
-        from backend.ops.artifacts import S3Artifacts
-        from backend.ops.retention import Retention
+        from ops_api.db import Database
+        from ops_api.store import Store
+        from ops_api.artifacts import S3Artifacts
+        from ops_api.retention import Retention
         from backend.ops.temporal_workflow import BookWorkflow
         from backend.ops.outbox import TemporalTransport
 

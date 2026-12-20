@@ -14,10 +14,10 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 import httpx
 from sqlalchemy import select, and_
-from .schema import chunks, artifacts, stages
-from .runtime import Runtime
-from .retention import Retention
-from .store import Conflict, Missing, encoded
+from ops_api.schema import chunks, artifacts, stages
+from ops_api.runtime import Runtime
+from ops_api.retention import Retention
+from ops_api.store import Conflict, Missing, encoded
 
 
 class PipelineAdapter:
@@ -131,7 +131,7 @@ class PipelineAdapter:
                 return None
 
             def sft_request_headers(self, current, index):
-                from .telemetry import propagation_headers
+                from ops_api.telemetry import propagation_headers
 
                 return {
                     **propagation_headers(),
@@ -342,7 +342,7 @@ class PipelineAdapter:
                             yield
 
                         try:
-                            from .telemetry import span, correlation
+                            from ops_api.telemetry import span, correlation
                             import uuid
 
                             identity = {
@@ -383,7 +383,7 @@ class PipelineAdapter:
                                 manifest["sha256"],
                                 error=result if result.get("error") else None,
                             )
-                            from .analytics import Analytics
+                            from ops_api.analytics import Analytics
 
                             await Analytics(store).observe_chunk(
                                 jid, claim["attempt_id"], result, elapsed

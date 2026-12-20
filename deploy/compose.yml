@@ -5,7 +5,7 @@ services:
       dockerfile: services/ops-api/Dockerfile
     image: ${REGISTRY:-local}/book2sft-ops-api:${TAG:-dev}
     env_file: ./env/ops-api.env
-    command: ["python", "-m", "backend.ops.cli", "migrate"]
+    command: ["python", "-m", "ops_api.cli", "migrate"]
     restart: "no"
     depends_on:
       postgres:
@@ -26,7 +26,7 @@ services:
   storage-init:
     image: ${REGISTRY:-local}/book2sft-ops-api:${TAG:-dev}
     env_file: ./env/ops-api.env
-    command: ["python", "-m", "backend.ops.cli", "init-storage"]
+    command: ["python", "-m", "ops_api.cli", "init-storage"]
     restart: "no"
     depends_on:
       minio:

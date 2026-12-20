@@ -29,9 +29,21 @@ def install(app, store, objects, principal, worker_available):
 
     @app.get("/", response_class=HTMLResponse)
     async def dashboard():
-        return (Path(__file__).resolve().parents[2] / "frontend/index.html").read_text()
+        return (
+            Path(
+                os.getenv(
+                    "OPS_FRONTEND_DIR",
+                    str(Path(__file__).resolve().parents[4] / "frontend"),
+                )
+            )
+            / "index.html"
+        ).read_text()
 
-    asset_root = Path(__file__).resolve().parents[2] / "frontend"
+    asset_root = Path(
+        os.getenv(
+            "OPS_FRONTEND_DIR", str(Path(__file__).resolve().parents[4] / "frontend")
+        )
+    )
     if asset_root.exists():
         app.mount("/static", StaticFiles(directory=asset_root), name="static")
 
@@ -326,9 +338,7 @@ def install(app, store, objects, principal, worker_available):
         fleet["services"] = await asyncio.gather(
             *(check(name, url) for name, url in urls.items())
         )
-        fleet["telemetry"] = __import__(
-            "backend.ops.telemetry", fromlist=["status"]
-        ).status
+        fleet["telemetry"] = __import__("ops_api.telemetry", fromlist=["status"]).status
         url_template = os.getenv("LANGFUSE_TRACE_URL_TEMPLATE", "")
         fleet["trace_url_template"] = (
             url_template

@@ -6,14 +6,13 @@ RUN pip install --no-cache-dir --prefix=/install \
     -r /tmp/requirements-ops.txt
 
 FROM python:3.11-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AWS_EC2_METADATA_DISABLED=true
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AWS_EC2_METADATA_DISABLED=true OPS_FRONTEND_DIR=/app/frontend
 COPY --from=build /install /usr/local
 WORKDIR /app
-COPY backend/ops/ /app/backend/ops/
-COPY backend/__init__.py /app/backend/__init__.py
+COPY services/ops-api/src/ /app/
 COPY frontend/ /app/frontend/
 COPY packages/ /app/packages/
 RUN useradd --uid 10001 --create-home ops
 USER ops
 EXPOSE 8088
-CMD ["uvicorn", "backend.ops.main:configured_app", "--factory", "--host", "0.0.0.0", "--port", "8088"]
+CMD ["uvicorn", "ops_api.main:configured_app", "--factory", "--host", "0.0.0.0", "--port", "8088"]

@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from sqlalchemy import select
-from backend.ops.db import Database
-from backend.ops.store import Store, Conflict, Forbidden
-from backend.ops.schema import (
+from ops_api.db import Database
+from ops_api.store import Store, Conflict, Forbidden
+from ops_api.schema import (
     commands,
     chunks,
     attempts,
@@ -19,8 +19,8 @@ from backend.ops.schema import (
     stages,
     tracker_outbox,
 )
-from backend.ops.artifacts import LocalArtifacts
-from backend.ops.retention import Retention
+from ops_api.artifacts import LocalArtifacts
+from ops_api.retention import Retention
 
 
 class OpsCase(unittest.IsolatedAsyncioTestCase):
@@ -182,7 +182,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
         await self.store.complete(jid)
 
     async def test_recover_claims_interrupts_old_worker(self):
-        from backend.ops.runtime import Runtime
+        from ops_api.runtime import Runtime
 
         jid = await self.started()
         old = await self.chunk(jid)
@@ -194,7 +194,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await self.finish(new))
 
     async def test_stage_lease_rejects_stale_chunk_claim(self):
-        from backend.ops.runtime import Runtime
+        from ops_api.runtime import Runtime
 
         jid = await self.started()
         await self.store.add_chunk(jid, "chunk-1", 0, "input")
@@ -363,7 +363,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
     ):
         import httpx
         from unittest.mock import patch
-        from backend.ops.api import create_app
+        from ops_api.api import create_app
 
         app = create_app(self.db, self.objects)
         app.state.store.clock = lambda: self.now
@@ -403,8 +403,8 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
 
     async def test_api_bearer_login_and_logout(self):
         import httpx
-        from backend.ops.api import create_app
-        from backend.ops.auth import Auth
+        from ops_api.api import create_app
+        from ops_api.auth import Auth
 
         await Auth(self.store).create_user(
             "first-admin", "long-test-password", "admin", "bootstrap", "admin"
@@ -446,7 +446,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
 
     async def test_bootstrap_admin_refuses_second_user(self):
         from types import SimpleNamespace
-        from backend.ops import cli
+        from ops_api import cli
 
         args = SimpleNamespace(action="bootstrap-admin", user_id="first-admin")
         with patch.dict(os.environ, {"OPS_DATABASE_URL": self.url}), patch.object(
@@ -464,7 +464,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
         import httpx
         from unittest.mock import patch
         from urllib.parse import unquote
-        from backend.ops.api import create_app
+        from ops_api.api import create_app
 
         jid = await self.new("download-formats")
         pdf_data = b"%PDF-1.4\n1 0 obj\nendobj\n%%EOF"
@@ -528,7 +528,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
         import httpx
         from unittest.mock import patch
         from urllib.parse import unquote
-        from backend.ops.api import create_app
+        from ops_api.api import create_app
 
         jid = await self.new("input-pdf")
         data = b"%PDF-1.5\n%%EOF"
@@ -559,7 +559,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
                 )
 
     async def test_jobs_page_newest_first_and_cursor(self):
-        from backend.ops.queries import jobs_page
+        from ops_api.queries import jobs_page
 
         first = await self.store.create("first", {}, "operator", "operator", "key1")
         self.now += 10
@@ -583,7 +583,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
             )
 
     async def test_cleanup_schedule_durable_disabled_and_no_duplicate(self):
-        from backend.ops.cleanup_worker import CleanupWorker
+        from ops_api.cleanup_worker import CleanupWorker
 
         worker = CleanupWorker(self.retention)
         self.assertIsNone(await worker.schedule())
@@ -619,7 +619,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
             )
 
     async def test_backup_restore_checksum_and_refuse_existing(self):
-        from backend.ops.backup import backup, restore
+        from ops_api.backup import backup, restore
 
         jid = await self.started()
         await self.finish(await self.chunk(jid))

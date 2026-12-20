@@ -53,7 +53,7 @@ line argument:
 ```sh
 docker compose --env-file deploy/env/infra.env \
   -f deploy/compose.infra.yml -f deploy/compose.yml \
-  run --rm ops-api python -m backend.ops.cli bootstrap-admin admin
+  run --rm ops-api python -m ops_api.cli bootstrap-admin admin
 ```
 
 Open `/ops/` for the bearer-token operations console. Keep the frontend behind

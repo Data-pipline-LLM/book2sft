@@ -8,8 +8,8 @@ import uuid
 import asyncpg
 from sqlalchemy import text
 
-from backend.ops.db import Database
-from backend.ops.store import Store
+from ops_api.db import Database
+from ops_api.store import Store
 from packages.contracts import Envelope
 from tracker.claims import claim
 from tracker.commands import apply_create, apply_retry

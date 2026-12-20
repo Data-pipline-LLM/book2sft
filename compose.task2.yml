@@ -92,14 +92,14 @@ services:
     image: book2sft-operations:task2
     build: {context: ., dockerfile: Dockerfile.operations}
     environment: *app-env
-    command: ['python', '-m', 'backend.ops.cli', 'migrate']
+    command: ['python', '-m', 'ops_api.cli', 'migrate']
     depends_on: {postgres: {condition: service_healthy}}
     restart: 'no'
   storage-init:
     image: book2sft-operations:task2
     build: {context: ., dockerfile: Dockerfile.operations}
     environment: *app-env
-    command: ['python', '-m', 'backend.ops.cli', 'init-storage']
+    command: ['python', '-m', 'ops_api.cli', 'init-storage']
     depends_on: {minio: {condition: service_started}}
     restart: 'no'
   llm-gateway:
@@ -144,19 +144,19 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    healthcheck: {test: ['CMD', 'python', '-m', 'backend.ops.cli', 'health', '--kind', 'book-worker'], interval: 15s, timeout: 10s, retries: 5, start_period: 60s}
+    healthcheck: {test: ['CMD', 'python', '-m', 'ops_api.cli', 'health', '--kind', 'book-worker'], interval: 15s, timeout: 10s, retries: 5, start_period: 60s}
     depends_on: {migrate: {condition: service_completed_successfully}, storage-init: {condition: service_completed_successfully}, temporal: {condition: service_started}}
     restart: unless-stopped
   cleanup:
     image: book2sft-operations:task2
     build: {context: ., dockerfile: Dockerfile.operations}
     environment: *app-env
-    command: ['python', '-m', 'backend.ops.cleanup_worker']
+    command: ['python', '-m', 'ops_api.cleanup_worker']
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    healthcheck: {test: ['CMD', 'python', '-m', 'backend.ops.cli', 'health', '--kind', 'cleanup'], interval: 15s, timeout: 10s, retries: 5}
+    healthcheck: {test: ['CMD', 'python', '-m', 'ops_api.cli', 'health', '--kind', 'cleanup'], interval: 15s, timeout: 10s, retries: 5}
     depends_on: {migrate: {condition: service_completed_successfully}, storage-init: {condition: service_completed_successfully}}
     restart: unless-stopped
   chunker:

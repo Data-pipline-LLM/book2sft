@@ -7,9 +7,9 @@ import uuid
 import asyncpg
 from sqlalchemy import select
 
-from backend.ops.db import Database
-from backend.ops.schema import tracker_outbox
-from backend.ops.store import Store
+from ops_api.db import Database
+from ops_api.schema import tracker_outbox
+from ops_api.store import Store
 from packages.contracts import Envelope
 from tracker.commands import apply_cancel, apply_create, sweep_cancel
 

@@ -12,12 +12,12 @@ from unittest.mock import patch
 import httpx
 from sqlalchemy import select, update
 
-from backend.ops.api import create_app
-from backend.ops.artifacts import LocalArtifacts
-from backend.ops.db import Database
-from backend.ops.retention import Retention
-from backend.ops.schema import artifacts, commands
-from backend.ops.store import Store
+from ops_api.api import create_app
+from ops_api.artifacts import LocalArtifacts
+from ops_api.db import Database
+from ops_api.retention import Retention
+from ops_api.schema import artifacts, commands
+from ops_api.store import Store
 
 
 def shape(value):

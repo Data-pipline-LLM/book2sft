@@ -8,9 +8,9 @@ import asyncpg
 import httpx
 from sqlalchemy import select
 
-from backend.ops.db import Database
-from backend.ops.schema import tracker_outbox
-from backend.ops.store import Store
+from ops_api.db import Database
+from ops_api.schema import tracker_outbox
+from ops_api.store import Store
 from packages.contracts import Envelope
 from tracker.api import create_app
 from tracker.commands import apply_create

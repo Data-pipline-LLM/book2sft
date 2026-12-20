@@ -6,11 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from sqlalchemy import select
-from backend.ops.db import Database
-from backend.ops.live_pipeline import live_snapshot
-from backend.ops.runtime import Runtime
-from backend.ops.schema import commands
-from backend.ops.store import Store
+from ops_api.db import Database
+from ops_api.live_pipeline import live_snapshot
+from ops_api.runtime import Runtime
+from ops_api.schema import commands
+from ops_api.store import Store
 
 
 class LivePipelineTest(unittest.IsolatedAsyncioTestCase):

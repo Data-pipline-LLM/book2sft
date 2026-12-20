@@ -3,8 +3,8 @@
 import asyncio
 import json
 from sqlalchemy import select, and_, func
-from .schema import commands, jobs, job_owners, slots
-from .runtime import Runtime
+from ops_api.schema import commands, jobs, job_owners, slots
+from ops_api.runtime import Runtime
 
 
 class Outbox:
@@ -120,7 +120,7 @@ class TemporalTransport:
 
     async def reconcile_slots(self, store):
         """Release only engine-confirmed terminal workflows, never an old heartbeat."""
-        from .runtime import Runtime
+        from ops_api.runtime import Runtime
 
         async with store.db.transaction() as conn:
             owners = (
