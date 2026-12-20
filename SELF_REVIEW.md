@@ -1,5 +1,15 @@
 # Phase 0 self review
 
+## Ops-api container path review (2026-12-20)
+
+The relocated API passed local tests but the first full Compose startup
+failed: `os.getenv` eagerly evaluated a fallback using
+`Path(__file__).parents[4]`, which does not exist in the shallow image path.
+The fix resolves the env override before computing a local fallback. A new
+endpoint test substitutes the shallow `/app/ops_api` path and would fail with
+the original expression. The rebuilt full stack became healthy; this check
+still does not exercise a real-book job.
+
 ## LLM retry isolation review (2026-12-20)
 
 An adversarial review found that keeping all failed model requests unacknowledged

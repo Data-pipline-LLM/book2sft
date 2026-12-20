@@ -1,5 +1,26 @@
 # Migration phase report — gates open
 
+## Full disposable stack after ops-api extraction (2026-12-20)
+
+The first full Compose startup exposed eager evaluation of a source-tree
+fallback path in `ops_api.web_routes`, which raised `IndexError` inside the
+image. Commit `9ffd8fc` fixes it and adds a container-path regression test.
+After rebuilding, all services became healthy and three read-only frontend
+and ops routes returned 200. The full local suite reported 89 passed, 1
+skipped; the golden matched. Evidence is in `reports/acceptance/`.
+No book, OCR model, or LLM caller request was submitted.
+
+## User-provided root model env: lightweight recheck (2026-12-20)
+
+The ignored root `.env` was tested only through the temporary SOCKS5 proxy.
+Its configured model was listed by `/v1/models` and one `max_tokens=1` chat
+returned HTTP 200. The earlier timestamped backup still has a stale model
+name; this new env avoids that mismatch. The full local suite reported 88
+passed, 1 skipped and the golden matched. Evidence is in
+`reports/acceptance/{root-env-model-probe,pytest-after-root-model-env,golden-after-root-model-env}.txt`.
+No book, OCR model call, caller-mediated proxy call, cutover or production
+configuration change occurred.
+
 ## Test-only model connection probe (2026-12-20)
 
 The ignored timestamped model backup was read without logging secret values.

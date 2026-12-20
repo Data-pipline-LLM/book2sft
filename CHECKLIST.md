@@ -1,5 +1,18 @@
 # RabbitMQ migration master checklist
 
+- [x] **done (disposable full-stack startup)** Following the ops-api path fix,
+  all application and infra containers became healthy; frontend `/health`,
+  `/ready`, and `/v1/ops/jobs` returned 200. Evidence:
+  `reports/acceptance/full-stack-smoke.txt`; commit `9ffd8fc`.
+  Real-book and deployed parity remain unverified.
+
+- [ ] **unverified (root test env model access)** The newly prepared ignored
+  root `.env` passed a listed-model check and one-token chat through the
+  test-only SOCKS5 proxy. Evidence:
+  `reports/acceptance/root-env-model-probe.txt` and
+  `reports/acceptance/pytest-after-root-model-env.txt` (88 passed, 1 skipped).
+  The caller-mediated path and full-book acceptance remain unverified.
+
 - [ ] **unverified (test-only model access)** Ignored backup metadata GET and
   explicit one-token chat through the user-specified SOCKS5 test proxy both
   returned HTTP 200; the configured backup model name is stale (404).

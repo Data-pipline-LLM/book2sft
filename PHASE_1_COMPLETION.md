@@ -25,3 +25,10 @@ Evidence:
 The existing legacy Temporal execution path remains until real-book cutover
 is validated. The skipped native Temporal/PostgreSQL/S3 case still needs an
 explicit isolated server environment.
+
+Follow-up commit `9ffd8fc` fixed a container-only frontend path error found
+on the first full Compose startup. A regression test covers the shallow image
+path. The rebuilt disposable stack became healthy, and `/health`, `/ready`,
+and `/v1/ops/jobs` returned 200 through the frontend. Evidence:
+`reports/acceptance/{full-stack-smoke,pytest-full-stack-fix,golden-full-stack-fix}.txt`.
+This verifies startup and read-only routes, not real-book behavior.
