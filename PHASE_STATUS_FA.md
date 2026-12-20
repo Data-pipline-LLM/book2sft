@@ -1,6 +1,6 @@
 # وضعیت اجرای فازهای معماری Book2SFT
 
-تاریخ بررسی: ۲۰۲۶-۱۲-۱۹. این گزارش وضعیت پرامپت اولیه را با کد و شاهدهای موجود تطبیق می‌دهد. درخواست بعدی کاربر، جایگزینی تماس HTTP با OCR/Chunker/SFT بیرونی با اجرای کد آن‌ها در workerهای مستقل بود؛ بنابراین قرارداد آن سه سرویس در معماری فعلی تاریخی است. اتصال LLM در این بررسی انجام نشد.
+تاریخ بررسی: ۲۰۲۶-۱۲-۲۰. این گزارش وضعیت پرامپت اولیه را با کد و شاهدهای موجود تطبیق می‌دهد. درخواست بعدی کاربر، جایگزینی تماس HTTP با OCR/Chunker/SFT بیرونی با اجرای کد آن‌ها در workerهای مستقل بود؛ بنابراین قرارداد آن سه سرویس در معماری فعلی تاریخی است. اتصال LLM در این بررسی انجام نشد.
 
 | فاز پرامپت اولیه | وضعیت | شاهد انجام‌شده | شرط باز |
 | --- | --- | --- | --- |
@@ -13,6 +13,6 @@
 | ۶ — بازنشستگی legacy | انجام‌نشده | Web Edge به operations API سازگار proxy می‌کند؛ مسیر قدیمی در repo باقی است | موجودی استقرار، drain، تطبیق تعداد و checksum تاریخچه، اثبات یک نقطهٔ ورود |
 | ۷ — سخت‌گیری نهایی | ناقص | CI آفلاین در `.github/workflows/ci.yml`، drill متادیتا در `reports/migration/backup-restore-live.txt`، بازگردانی object آزمایشی در `reports/migration/minio-restore-drill.txt` و ماندگاری پیام پس از restart در `reports/migration/rabbit-restart-drill.txt` | اجرای CI راه‌دور، chaos در job فعال، بازگردانی کل object store، retention واقعی پس از dry-run، runbook نهایی |
 
-در این بررسی، مجموعهٔ محلی `64 passed, 1 skipped` بود و `python -m tools.golden.capture` با baseline برابر شد؛ خروجی هر دو در `reports/migration/phase-status-local.txt` ثبت شده است. این شواهد فقط سلامت محلی کد را نشان می‌دهند. معیار «Definition of Done» هنوز برقرار نیست و هیچ cutover یا پاک‌سازی دادهٔ واقعی انجام نشده است.
+آخرین اجرای ثبت‌شدهٔ مجموعهٔ محلی `67 passed, 1 skipped` بود و `python -m tools.golden.capture` با baseline برابر شد؛ خروجی هر دو در `reports/migration/pytest-auth.txt` ثبت شده است. این شواهد فقط سلامت محلی کد را نشان می‌دهند. معیار «Definition of Done» هنوز برقرار نیست و هیچ cutover یا پاک‌سازی دادهٔ واقعی انجام نشده است.
 
 برای ادامهٔ آزمون واقعی، ابتدا مقادیر LLM را در فایل‌های ignored زیر `deploy/env/` قرار دهید. `python -m tools.migration.live_llm_e2e` پیکربندی را بدون تماس شبکه بررسی می‌کند. سپس با `--pdf` یک کتاب و بعد ده PDF متفاوت اجرا می‌شوند. نتیجهٔ آن‌ها، مقایسهٔ سایه و drain باید قبل از حذف Temporal/legacy ثبت شود. جزئیات مانع‌ها در `BLOCKERS.md` و شاهدهای جزءبه‌جزء در `CHECKLIST.md` است.
