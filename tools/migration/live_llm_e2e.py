@@ -118,6 +118,7 @@ def pages(client: httpx.Client, path: str) -> list[dict]:
 
 
 def run(client: httpx.Client, pdf: Path, timeout: int, interval: float) -> dict:
+    started_at = time.monotonic()
     if pdf.suffix.lower() != ".pdf" or not 0 < pdf.stat().st_size <= 500 * 1024 * 1024:
         raise ValueError("supply a nonempty PDF no larger than 500 MiB")
     with pdf.open("rb") as stream:
@@ -145,7 +146,8 @@ def run(client: httpx.Client, pdf: Path, timeout: int, interval: float) -> dict:
 
     stages = client.get(f"/v1/ops/jobs/{job_id}/stages")
     stages.raise_for_status()
-    observed = {row["name"]: row["status"] for row in stages.json()["items"]}
+    stage_rows = stages.json()["items"]
+    observed = {row["name"]: row["status"] for row in stage_rows}
     for name in ("ocr", "chunker", "sft", "review", "publish"):
         if observed.get(name) != "completed":
             raise AssertionError(f"job {job_id}: {name} is {observed.get(name)}")
@@ -165,6 +167,13 @@ def run(client: httpx.Client, pdf: Path, timeout: int, interval: float) -> dict:
         "chunks": len(chunks),
         "pairs": len(pairs),
         "dataset_sha256": digest,
+        "elapsed_seconds": round(time.monotonic() - started_at, 3),
+        "stage_seconds": {
+            row["name"]: round(row["ended"] - row["started"], 3)
+            for row in stage_rows
+            if isinstance(row.get("started"), (int, float))
+            and isinstance(row.get("ended"), (int, float))
+        },
     }
 
 

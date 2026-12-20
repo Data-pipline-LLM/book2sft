@@ -14,6 +14,13 @@ The original phases 0–7 are mapped to current evidence and open gates in `PHAS
 
 ## Phase 1 — layout
 
+- [x] **done (ops-api extraction)** Operations API and persistence modules
+  moved to `services/ops-api/src/ops_api/`; only legacy execution modules
+  remain in `backend/ops/`. Six HTTP endpoint tests and the local golden pass:
+  `reports/phase1/{pytest-ops-move,golden-ops-move,image-ops-move}.txt`;
+  commit `ed1d44a`. This closes the requested extraction slice; full
+  production behavior parity still needs a deployed stack check.
+
 - [ ] **unverified (new LLM Caller slice)** Model requests from embedded OCR,
   Chunker and SFT route through RabbitMQ and a separate caller; local tests:
   `reports/migration/pytest-llm-caller.txt` (76 passed, 1 skipped), local golden
@@ -24,6 +31,12 @@ The original phases 0–7 are mapped to current evidence and open gates in `PHAS
 - [ ] Move services with identical behavior; full tests and golden exact match; separate `[P1]` commits — pending.
 
 ## Phase 2 — contracts
+
+- [ ] **unverified (real-book tooling prepared)** One-book acceptance and
+  three-book shadow scripts have passing dry-runs in
+  `reports/acceptance/{real-book-dry-run,shadow-dry-run}.txt`; offline suite:
+  `reports/acceptance/pytest-offline-tools.txt` (85 passed, 1 skipped).
+  Real PDFs and model output remain pending; commit hash follows the code commit.
 
 - [ ] Versioned messages, no cross-service imports, CI contract/golden tests — pending.
 

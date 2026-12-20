@@ -1,5 +1,23 @@
 # Migration phase report — gates open
 
+## Offline real-book and shadow test preparation (2026-12-20)
+
+The acceptance runner and three-book shadow comparator reuse the existing
+end-to-end API checker. Both `--dry-run` paths completed without PDFs, env
+credentials or network access. The local suite reported 85 passed, 1 skipped;
+the golden matched. Evidence is in `reports/acceptance/` and instructions in
+`docs/TESTING_GUIDE.md`. Real model and shadow results are deferred until the
+user fills model env files.
+
+## Phase 1 operations API extraction (2026-12-20)
+
+Commit `ed1d44a` moved the operations API, persistence and CLI to the
+independent ops-api service package, leaving only legacy Temporal modules in
+`backend/ops/`. Six HTTP endpoint checks include create, status and synthetic
+artifact download. The complete local suite reported 82 passed, 1 skipped;
+the golden matched and the independent image built. Evidence and limits are
+in `PHASE_1_COMPLETION.md`.
+
 ## Operations bearer authentication (2026-12-19)
 
 The existing `Auth` session implementation is now connected to the operations API. Production mode accepts Bearer tokens from `/v1/auth/login`; `/v1/auth/me` and `/v1/auth/logout` work, and the admin user listing is protected. The CLI has an interactive, one-time `bootstrap-admin` command. The existing trusted-local mode remains for the disposable stack. The operations console's static asset paths were corrected to `/ops/`. `reports/migration/pytest-auth.txt` records 67 passed, 1 infrastructure skip and a matching golden capture. `reports/migration/{auth-build,auth-stack-up,auth-stack-smoke,auth-postgres-live}.txt` records local image build, stack boot, static assets and a disposable PostgreSQL first-admin/login/logout flow. The temporary account was removed afterward. The original monitoring UI still lacks a login flow, and TLS/authenticated external ingress has not been validated; production cutover remains open.

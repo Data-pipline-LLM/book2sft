@@ -101,7 +101,7 @@ def test_real_run_checks_fanin_and_download_checksum(tmp_path):
                 200,
                 json={
                     "items": [
-                        {"name": name, "status": "completed"}
+                        {"name": name, "status": "completed", "started": 1, "ended": 3}
                         for name in ("ocr", "chunker", "sft", "review", "publish")
                     ]
                 },
@@ -122,3 +122,4 @@ def test_real_run_checks_fanin_and_download_checksum(tmp_path):
         result = run(client, pdf, 10, 0)
     assert result["chunks"] == result["pairs"] == 1
     assert result["dataset_sha256"] == sha
+    assert result["stage_seconds"]["ocr"] == 2

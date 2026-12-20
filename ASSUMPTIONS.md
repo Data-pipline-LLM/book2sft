@@ -1,5 +1,8 @@
 # Assumptions
 
+- 2026-12-20: For the shadow gate, the requested <5% threshold applies to chunk and selected-pair counts. SHA-256 digests are shown with exact equality because a checksum has no meaningful percentage difference. A differing digest is reported for review; stochastic model output may differ even when counts pass.
+- The new acceptance scripts reuse the existing end-to-end checker. `--dry-run` prints a plan without requiring PDFs or env files. A live run requires valid service env and available APIs; no network/model check is performed before the user fills env.
+
 - 2026-12-20: The latest request supersedes direct model calls from OCR, Chunker and SFT. Their embedded processors retain their OpenAI-compatible local call shape, but a loopback bridge publishes each request to RabbitMQ. Only `llm-caller` knows the external model URL and key. Each worker uses a persistent private `q.llm.responses.<worker-id>` queue so competing workers cannot consume one another's replies.
 - The five-attempt limit counts the first model call. Each transient failure demotes the request to a lower local feedback level and delays its retry, leaving fresh work eligible. AIMD grows the concurrency window after successful calls and halves it on overload. The caller cannot discover an exact upstream limit without live observations.
 - Transient model failures are confirmed into the separate durable `q.llm.retry` queue before the prior delivery is acknowledged. The caller consumes this queue on a separate RabbitMQ channel so failed work cannot exhaust the primary queue's prefetch allowance. Retry priority remains in the caller's local feedback queue.
