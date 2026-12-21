@@ -1,6 +1,7 @@
 """Exercise the standalone scripts against the actual API response shapes, without an LLM."""
 
 import hashlib
+import importlib.util
 import json
 import subprocess
 import tempfile
@@ -12,6 +13,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "tests/fixtures/sample.pdf"
 BODY = b'{"input":"sample","output":"answer"}\n'
+
+SPEC = importlib.util.spec_from_file_location("book_runner", ROOT / "tests/scripts/book_runner.py")
+RUNNER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(RUNNER)
 
 
 class API(BaseHTTPRequestHandler):
@@ -36,7 +41,10 @@ class API(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/v1/ops/jobs/sample-job":
-            return self.send(200, {"status": "completed"})
+            return self.send(200, {"status": "completed", "stages": [
+                {"name": name, "status": "completed"}
+                for name in ("ocr", "chunker", "sft", "review", "publish")],
+                "chunks": {"completed": 1}})
         if self.path == "/v1/ops/jobs/sample-failed":
             return self.send(200, {"status": "failed", "chunks": {"failed": 1}})
         if self.path == "/v1/ops/jobs/sample-failed/stages":
@@ -78,6 +86,7 @@ class StandaloneScriptsTest(unittest.TestCase):
             single = self.call("run_single_book.sh", "--pdf", PDF, "--api", self.api,
                                "--results-dir", result)
             self.assertEqual(single.returncode, 0, single.stderr + single.stdout)
+            self.assertIn("completed", single.stderr)
             row = json.loads((result / "single_book_results.json").read_text())
             self.assertEqual((row["status"], row["chunks"], row["sft_pairs"]), ("completed", 1, 1))
             self.assertEqual(row["checksum"], hashlib.sha256(BODY).hexdigest())
@@ -85,10 +94,14 @@ class StandaloneScriptsTest(unittest.TestCase):
                               "--results-dir", result)
             self.assertEqual(batch.returncode, 0, batch.stderr + batch.stdout)
             self.assertIn("passed=1", batch.stdout)
+            if RUNNER.tqdm:
+                self.assertIn("Books", batch.stderr)
             shadow = self.call("run_shadow_compare.sh", "--pdf1", PDF, "--pdf2", PDF,
                                "--pdf3", PDF, "--temporal-api", self.api,
                                "--rabbit-api", self.api, "--results-dir", result)
             self.assertEqual(shadow.returncode, 0, shadow.stderr + shadow.stdout)
+            if RUNNER.tqdm:
+                self.assertIn("Shadow pairs", shadow.stderr)
             self.assertEqual(json.loads((result / "shadow_compare.json").read_text())["status"], "pass")
             report = subprocess.run(["python3", str(ROOT / "tests/scripts/check_results.py"),
                                      "--file", str(result / "batch_results.csv")], capture_output=True, text=True)
@@ -115,6 +128,16 @@ class StandaloneScriptsTest(unittest.TestCase):
             self.assertNotEqual(run.returncode, 0)
             row = json.loads((result / "single_book_results.json").read_text())
             self.assertIn("1 SFT chunk(s) failed", row["error"])
+
+    def test_progress_identifies_sft_chunk_counts(self):
+        self.assertEqual(RUNNER.progress_state({"status": "queued", "stages": []}),
+                         (0, "queued for OCR"))
+        self.assertEqual(RUNNER.progress_state({
+            "status": "running",
+            "stages": [{"name": "ocr", "status": "completed"},
+                       {"name": "chunker", "status": "completed"}],
+            "chunks": {"completed": 1, "running": 3},
+        }), (2, "SFT 1/4 chunks"))
 
 
 if __name__ == "__main__":

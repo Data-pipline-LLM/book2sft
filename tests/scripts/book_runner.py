@@ -16,9 +16,30 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+try:
+    from tqdm import tqdm
+except ImportError:
+    tqdm = None
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RESULTS = ROOT / "tests/results"
 STAGES = ("ocr", "chunker", "sft", "review", "publish")
+
+
+def progress_state(job):
+    done = {row["name"] for row in job.get("stages", []) if row.get("status") == "completed"}
+    current = next((name for name in STAGES if name not in done), "completed")
+    counts = job.get("chunks") or {}
+    if current == "sft" and counts:
+        total = sum(counts.values())
+        label = f"SFT {counts.get('completed', 0)}/{total} chunks"
+    else:
+        label = current.upper() if current != "completed" else "completed"
+    if job.get("status") == "queued" and not done:
+        label = "queued for OCR"
+    if job.get("status") in {"failed", "cancelled"}:
+        label = f"{job['status']}: {label}"
+    return len(done), label
 
 
 def log_setup(path):
@@ -84,12 +105,19 @@ def count_chunks(api, jid, token):
 
 def run_book(pdf, api, token, timeout, interval, results):
     started = time.monotonic()
+    bar = None
+    last_progress = None
     record = {"pdf": str(pdf), "job_id": None, "status": "failed", "stage_seconds": {},
               "chunks": 0, "sft_pairs": 0, "checksum": None, "download_url": None, "error": None}
     try:
         if not valid_pdf(pdf):
             record["status"] = "skipped"
             raise ValueError(f"invalid or missing PDF: {pdf}")
+        bar = tqdm(total=len(STAGES), desc=pdf.name, unit="stage", leave=True) if tqdm else None
+        if bar:
+            bar.set_postfix_str("uploading")
+        else:
+            print(f"{pdf.name}: uploading", file=sys.stderr, flush=True)
         logging.info("upload %s to %s", pdf, api)
         jid = upload(api, pdf, token)
         record["job_id"] = jid
@@ -99,6 +127,15 @@ def run_book(pdf, api, token, timeout, interval, results):
             job = json_get(api, f"/v1/ops/jobs/{jid}", token)
             status = job["status"]
             logging.info("job %s status %s", jid, status)
+            completed, label = progress_state(job)
+            if label != last_progress:
+                logging.info("job %s progress %s", jid, label)
+            if bar:
+                bar.update(max(0, completed - bar.n))
+                bar.set_postfix_str(label)
+            elif label != last_progress:
+                print(f"{pdf.name}: {label}", file=sys.stderr, flush=True)
+            last_progress = label
             if status in {"completed", "failed", "cancelled"}:
                 break
             if time.monotonic() >= deadline:
@@ -136,6 +173,11 @@ def run_book(pdf, api, token, timeout, interval, results):
     except Exception as exc:
         record["error"] = str(exc)
         logging.error("%s: %s", pdf, exc)
+        if bar:
+            bar.set_postfix_str(record["status"] if record["status"] == "skipped" else "failed")
+    finally:
+        if bar:
+            bar.close()
     record["elapsed_seconds"] = round(time.monotonic() - started, 3)
     return record
 
@@ -176,6 +218,7 @@ def main():
         return 0 if row["status"] == "completed" else 1
     if args.mode == "batch":
         books = sorted(args.books_dir.glob("*.pdf")) if args.books_dir.is_dir() else []
+        batch_bar = tqdm(total=len(books), desc="Books", unit="book") if tqdm and books else None
         path = results / "batch_results.csv"
         with path.open("w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=["file", "job_id", "status", "total_seconds", "ocr_seconds", "chunker_seconds", "sft_seconds", "chunks", "sft_pairs", "checksum", "error"])
@@ -189,11 +232,18 @@ def main():
                                  "sft_seconds": row["stage_seconds"].get("sft"), "chunks": row["chunks"], "sft_pairs": row["sft_pairs"],
                                  "checksum": row["checksum"], "error": row["error"]})
                 handle.flush()
-                print(f"{pdf.name}: {row['status']}", flush=True)
+                if batch_bar:
+                    batch_bar.update(1)
+                    batch_bar.set_postfix_str(f"{pdf.name}: {row['status']}")
+                else:
+                    print(f"{pdf.name}: {row['status']}", flush=True)
+        if batch_bar:
+            batch_bar.close()
         passed = [r for r in rows if r["status"] == "completed"]
         print(f"total={len(rows)} passed={len(passed)} failed={len(rows)-len(passed)} mean_seconds={round(sum(r['elapsed_seconds'] for r in passed)/len(passed), 3) if passed else 'n/a'}")
         return 0 if rows and len(passed) == len(rows) else 1
     comparisons = []
+    shadow_bar = tqdm(total=3, desc="Shadow pairs", unit="book") if tqdm else None
     for pdf in (args.pdf1, args.pdf2, args.pdf3):
         old = run_book(pdf, args.temporal_api, token, args.timeout, args.poll, results / "temporal")
         new = run_book(pdf, args.rabbit_api, token, args.timeout, args.poll, results / "rabbit")
@@ -203,7 +253,13 @@ def main():
         delta = {"chunks": diff("chunks"), "sft_pairs": diff("sft_pairs")} if old["status"] == new["status"] == "completed" else None
         comparisons.append({"pdf": str(pdf), "temporal": old, "rabbit": new, "difference_percent": delta,
                             "pass": delta is not None and all(x < 5 for x in delta.values())})
-        print(f"{pdf.name}: {'pass' if comparisons[-1]['pass'] else 'fail'}", flush=True)
+        if shadow_bar:
+            shadow_bar.update(1)
+            shadow_bar.set_postfix_str(f"{pdf.name}: {'pass' if comparisons[-1]['pass'] else 'fail'}")
+        else:
+            print(f"{pdf.name}: {'pass' if comparisons[-1]['pass'] else 'fail'}", flush=True)
+    if shadow_bar:
+        shadow_bar.close()
     report = {"status": "pass" if all(row["pass"] for row in comparisons) else "fail", "books": comparisons,
               "note": "Checksums are reported; model output may vary, so counts determine the <5% threshold."}
     save(results / "shadow_compare.json", report)

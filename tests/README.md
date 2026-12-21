@@ -1,6 +1,6 @@
 # Standalone book tests
 
-These scripts run without an agent. They need Python 3 and `curl`; `check_results.py --chart` optionally uses matplotlib. Put PDFs in `tests/fixtures/books/` and start the Book2SFT stack first. The default API is `http://localhost:18080`. For an authenticated API, set `OPS_API_TOKEN` in your shell. The token is not written to result files.
+These scripts run without an agent. They need Python 3 and `curl`; install `tqdm` with `python3 -m pip install tqdm` for live progress bars. Without it, stage changes are printed as text. `check_results.py --chart` optionally uses matplotlib. Put PDFs in `tests/fixtures/books/` and start the Book2SFT stack first. The default API is `http://localhost:18080`. For an authenticated API, set `OPS_API_TOKEN` in your shell. The token is not written to result files.
 
 For the disposable stack, values in the root `.env` are **not automatically passed** to worker containers. Copy `VLLM_BASE_URL` and `VLLM_API_KEY` to `LLM_BASE_URL` and `LLM_API_KEY` in ignored `deploy/env/llm-caller.env`; copy `VLLM_MODEL_NAME` to `OCR_LLM_MODEL` in `ocr-worker.env`, `CHUNKER_LLM_MODEL` in `chunker-worker.env`, and `VLLM_MODEL_NAME` in `sft-worker.env`. Recreate those containers after changing env files. The workers use RabbitMQ to reach `llm-caller`; only the caller needs the external model URL and key at runtime.
 
@@ -14,6 +14,8 @@ python3 tests/scripts/check_results.py --file tests/results/single_book_results.
 The single script defaults to `tests/fixtures/books/book1.pdf`. It uploads through `POST /v1/jobs`, polls `GET /v1/ops/jobs/{id}` every five seconds, reads stages and chunks, downloads `sft_pairs.jsonl`, computes SHA-256, and saves `tests/results/single_book_results.json`. Downloaded data is in `tests/results/downloads/`. Use `--timeout` (seconds) or `--poll` (seconds) to change waiting. `--results-dir` changes the output directory.
 
 The batch script processes each `.pdf` sequentially, records failures and invalid files in `tests/results/batch_results.csv`, continues to later books, and prints totals and mean successful processing time. Each script writes a timestamped log in `tests/results/`. A nonzero exit means at least one book failed, was skipped, or no books were found.
+
+During a run, the per-book tqdm bar shows the current OCR, Chunker, SFT, Review or Publish stage. While SFT runs, its label includes completed and total chunk counts. Batch and shadow runs also show how many books have finished. The bar advances when a stage completes; it does not estimate the percentage of work inside a single model request.
 
 ## Shadow comparison
 
