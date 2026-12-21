@@ -9,7 +9,7 @@ from sqlalchemy import select
 from ops_api.db import Database
 from ops_api.live_pipeline import live_snapshot
 from ops_api.runtime import Runtime
-from ops_api.schema import commands
+from ops_api.schema import chunks, commands, jobs
 from ops_api.store import Store
 
 
@@ -132,6 +132,45 @@ class LivePipelineTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(view["between_stages"], 1)
         self.assertEqual(view["items"][0]["stage"], "chunker")
         self.assertEqual(view["items"][0]["stage_state"], "waiting_for_stage")
+
+    async def test_rabbit_sft_chunks_are_active_without_stage_row(self):
+        jid = await self.create("Rabbit SFT", start=True)
+        for stage in ("ocr", "chunker"):
+            await self.runtime.claim_stage(jid, stage, stage + "-lease")
+            await self.runtime.checkpoint(
+                jid, stage, "completed", {"job": {}}, lease=stage + "-lease"
+            )
+        async with self.db.transaction() as conn:
+            for ordinal, status in enumerate(
+                ("running", "running", "running", "pending")
+            ):
+                await conn.execute(
+                    chunks.insert().values(
+                        job_id=jid,
+                        id=f"chunk-{ordinal}",
+                        ordinal=ordinal,
+                        status=status,
+                        attempt=1 if status == "running" else 0,
+                        input_ref="{}",
+                        updated=1700000019.0,
+                    )
+                )
+        view = await live_snapshot(self.store)
+        row = view["items"][0]
+        self.assertEqual((row["stage"], row["stage_state"]), ("sft", "running"))
+        self.assertEqual((row["sft_chunks_total"], row["sft_chunks_active"]), (4, 3))
+        self.assertEqual(row["stage_last_update"], 1700000019.0)
+        self.assertEqual(view["stages"]["sft"], 1)
+        self.assertEqual(view["between_stages"], 0)
+        async with self.db.transaction() as conn:
+            await conn.execute(
+                jobs.update().where(jobs.c.id == jid).values(status="failed")
+            )
+            await conn.execute(
+                chunks.update().where(chunks.c.id == "chunk-0").values(status="failed")
+            )
+        failed = (await live_snapshot(self.store))["items"][0]
+        self.assertEqual((failed["stage"], failed["stage_state"]), ("sft", "failed"))
 
     async def test_pagination_and_limits(self):
         for n in range(4):

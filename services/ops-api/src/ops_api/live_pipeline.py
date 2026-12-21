@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from sqlalchemy import func, select
 
-from .schema import attempts, jobs, stages
+from .schema import attempts, chunks, jobs, stages
 
 STAGE_ORDER = ("ocr", "chunker", "sft", "review", "publish")
 LIVE_STATUSES = (
@@ -57,9 +57,16 @@ def _current_stage(job, stage_rows):
     return next_stage, "waiting_for_stage", latest
 
 
-def _job_view(job, stage_rows, chunk_attempts):
+def _job_view(job, stage_rows, chunk_attempts, chunk_states, chunk_updated):
     config = _safe_object(job["config"])
     stage, stage_state, chosen = _current_stage(job, stage_rows)
+    if job["status"] == "failed" and chunk_states.get("failed"):
+        stage, stage_state = "sft", "failed"
+    elif stage == "sft" and chunk_states:
+        if chunk_states.get("running"):
+            stage_state = "running"
+        elif chunk_states.get("failed"):
+            stage_state = "failed"
     snapshot = _safe_object(chosen["snapshot"]) if chosen else {}
     progress = _safe_object(snapshot.get("job"))
     metrics = _safe_object(progress.get("metrics"))
@@ -67,6 +74,9 @@ def _job_view(job, stage_rows, chunk_attempts):
     sft = _safe_object(pipeline.get("sft"))
     chunker = _safe_object(pipeline.get("chunker"))
     ocr = _safe_object(pipeline.get("ocr"))
+    last_update = chosen["updated"] if chosen else None
+    if stage == "sft" and chunk_updated:
+        last_update = max(last_update or 0, chunk_updated)
     return {
         "id": job["id"],
         "title": job["title"],
@@ -81,14 +91,24 @@ def _job_view(job, stage_rows, chunk_attempts):
         "message": progress.get("message"),
         "downstream_job_id": progress.get("downstream_job_id"),
         "chunk_count": chunker.get("chunk_count"),
-        "sft_chunks_total": sft.get("total_chunks"),
-        "sft_chunks_completed": sft.get("completed_chunks"),
-        "sft_chunks_active": sft.get("active_chunks"),
-        "sft_chunks_failed": sft.get("failed_chunks"),
+        "sft_chunks_total": (
+            sum(chunk_states.values()) if chunk_states else sft.get("total_chunks")
+        ),
+        "sft_chunks_completed": (
+            chunk_states.get("completed", 0)
+            if chunk_states
+            else sft.get("completed_chunks")
+        ),
+        "sft_chunks_active": (
+            chunk_states.get("running", 0) if chunk_states else sft.get("active_chunks")
+        ),
+        "sft_chunks_failed": (
+            chunk_states.get("failed", 0) if chunk_states else sft.get("failed_chunks")
+        ),
         "sft_pairs_generated": sft.get("generated_pairs"),
         "sft_pairs_quality_pass": sft.get("quality_pass_pairs"),
         "sft_chunk_attempts": chunk_attempts,
-        "stage_last_update": chosen["updated"] if chosen else None,
+        "stage_last_update": last_update,
         "updated": job["updated"],
         # A chunk attempt is a downstream SFT /run, not a model request.
         "llm_calls_per_book": None,
@@ -129,6 +149,8 @@ async def live_snapshot(store, limit=50):
         ids = [job["id"] for job in rows]
         stage_by_job = defaultdict(list)
         attempt_by_job = defaultdict(int)
+        chunk_by_job = defaultdict(dict)
+        chunk_updated_by_job = {}
         if ids:
             for row in (
                 (await conn.execute(select(stages).where(stages.c.job_id.in_(ids))))
@@ -144,12 +166,45 @@ async def live_snapshot(store, limit=50):
                 )
             ).all():
                 attempt_by_job[jid] = count
+            for jid, status, count, updated in (
+                await conn.execute(
+                    select(
+                        chunks.c.job_id,
+                        chunks.c.status,
+                        func.count(),
+                        func.max(chunks.c.updated),
+                    )
+                    .where(chunks.c.job_id.in_(ids))
+                    .group_by(chunks.c.job_id, chunks.c.status)
+                )
+            ).all():
+                chunk_by_job[jid][status] = int(count)
+                chunk_updated_by_job[jid] = max(
+                    chunk_updated_by_job.get(jid, 0), updated
+                )
+        active_sft = (
+            await conn.execute(
+                select(func.count(func.distinct(chunks.c.job_id)))
+                .select_from(chunks.join(jobs, chunks.c.job_id == jobs.c.id))
+                .where(
+                    chunks.c.status == "running",
+                    jobs.c.status.in_(LIVE_STATUSES),
+                    ~select(stages.c.job_id)
+                    .where(
+                        stages.c.job_id == chunks.c.job_id,
+                        stages.c.status == "running",
+                    )
+                    .exists(),
+                )
+            )
+        ).scalar_one()
 
     statuses = {name: int(count) for name, count in status_rows}
     stage_counts = {name: 0 for name in STAGE_ORDER}
     for name, count in stage_rows:
         if name in stage_counts:
             stage_counts[name] += int(count)
+    stage_counts["sft"] += int(active_sft)
     active = sum(statuses.get(s, 0) for s in LIVE_STATUSES)
     return {
         "at": store.clock(),
@@ -162,7 +217,13 @@ async def live_snapshot(store, limit=50):
         "completed": statuses.get("completed", 0),
         "failed": statuses.get("failed", 0),
         "items": [
-            _job_view(job, stage_by_job[job["id"]], attempt_by_job[job["id"]])
+            _job_view(
+                job,
+                stage_by_job[job["id"]],
+                attempt_by_job[job["id"]],
+                chunk_by_job[job["id"]],
+                chunk_updated_by_job.get(job["id"]),
+            )
             for job in rows
         ],
         "limit": limit,
