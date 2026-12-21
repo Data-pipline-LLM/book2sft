@@ -1,6 +1,7 @@
 """Consume model RPCs; keep each Rabbit delivery unacked through response publication."""
 
 import asyncio
+import json
 import logging
 import os
 
@@ -42,6 +43,8 @@ class Caller:
         self.pending = MultiLevelQueue()
         self.condition = asyncio.Condition()
         self.active = 0
+        self.completed = 0
+        self.failed = 0
 
     async def put(self, message, request, failures=0):
         async with self.condition:
@@ -70,6 +73,7 @@ class Caller:
             status, body, retryable = await call_model(self.client, request, base, key)
             if status == 200:
                 self.window.success()
+                self.completed += 1
             elif retryable:
                 self.window.overload()
             if retryable and failures < 4:
@@ -89,6 +93,8 @@ class Caller:
                 await message.ack()
                 return
             result = LLMResponse(request.request_id, 1, status, body)
+            if status != 200:
+                self.failed += 1
             confirmation = await self.channel.default_exchange.publish(
                 aio_pika.Message(
                     body=result.to_json(),
@@ -147,8 +153,28 @@ async def run():
             "q.llm.retry", durable=True, arguments={"x-queue-type": "quorum"}
         )
 
-        async def health(_reader, writer):
-            writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK")
+        caller = None
+
+        async def health(reader, writer):
+            line = await reader.readline()
+            if b"/internal/metrics" in line and caller is not None:
+                body = json.dumps(
+                    {
+                        "capacity": caller.window.size,
+                        "active": caller.active,
+                        "queued": sum(len(level) for level in caller.pending.levels),
+                        "total_completed": caller.completed,
+                        "total_failed": caller.failed,
+                    }
+                ).encode()
+            else:
+                body = b"OK"
+            writer.write(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                + str(len(body)).encode()
+                + b"\r\n\r\n"
+                + body
+            )
             await writer.drain()
             writer.close()
             await writer.wait_closed()

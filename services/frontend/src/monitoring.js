@@ -147,14 +147,14 @@
       'تعداد تلاش Chunk برابر با درخواست LLM نیست؛ شمارنده Call به تفکیک کتاب هنوز در دسترس نیست.';
   }
   function showLiveLLM(d){
-    $('liveLLMUpdated').textContent=d.available?'آخرین داده: '+when(d.at):'ارتباط با Gateway قطع است';
+    $('liveLLMUpdated').textContent=d.available?'آخرین داده: '+when(d.at):'ارتباط با LLM Caller قطع است';
     if(!d.available){
-      $('liveLLMNumbers').innerHTML=placeholder('داده Gateway فعلاً در دسترس نیست؛ صفر فرض نمی‌شود.');
+      $('liveLLMNumbers').innerHTML=placeholder('داده LLM Caller فعلاً در دسترس نیست؛ صفر فرض نمی‌شود.');
       $('liveLLMMeterFill').style.width='0%'; $('liveLLMClients').innerHTML=''; return;
     }
     const capacity=Math.max(0,Number(d.capacity)||0), active=Math.max(0,Number(d.active)||0);
     const cards=[['درخواست فعال',`${num(active)} / ${num(capacity)}`],['صف LLM',num(d.queued)],
-      ['Slot آزاد',num(d.slots_available)],['موفق از شروع Gateway',num(d.total_completed)],
+      ['Slot آزاد',num(d.slots_available)],['موفق از شروع Caller',num(d.total_completed)],
       ['ناموفق',num(d.total_failed)],['رد شده',num(d.total_rejected)]];
     $('liveLLMNumbers').innerHTML=cards.map(([k,v])=>`<div><span>${escapeHTML(k)}</span><strong>${escapeHTML(v)}</strong></div>`).join('');
     $('liveLLMMeterFill').style.width=(capacity?Math.min(100,100*active/capacity):0)+'%';
@@ -162,7 +162,7 @@
     $('liveLLMClients').innerHTML=clients.length
       ? `<h3>تقسیم درخواست‌ها بین Clientها</h3><div class="live-client-grid">${clients.map(([name,v])=>
           `<div><strong>${escapeHTML(name)}</strong><span>فعال ${num(v.active)} · صف ${num(v.queued)} · موفق ${num(v.completed)}</span></div>`).join('')}</div>`
-      : '<small class="muted">هنوز هیچ Client درخواست ثبت‌شده‌ای در Gateway ندارد.</small>';
+      : '<small class="muted">آمار تفکیکی Workerها در Caller موجود نیست.</small>';
   }
   async function loadLive(){
     if(liveBusy)return;

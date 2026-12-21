@@ -88,15 +88,31 @@ def install(app, store, objects, principal, worker_available):
     async def legacy_status(jid: str, p=Depends(principal)):
         detail = await job_detail(store, jid, p["role"])
         async with store.db.transaction() as conn:
-            latest = (
-                await conn.execute(
-                    select(stages.c.snapshot)
-                    .where(stages.c.job_id == jid)
-                    .order_by(stages.c.updated.desc())
-                    .limit(1)
+            snapshots = (
+                (
+                    await conn.execute(
+                        select(stages.c.snapshot)
+                        .where(stages.c.job_id == jid)
+                        .order_by(stages.c.updated.desc())
+                    )
                 )
-            ).scalar_one_or_none()
-        original = json.loads(latest).get("job", {}) if latest else {}
+                .scalars()
+                .all()
+            )
+        original = next(
+            (json.loads(row)["job"] for row in snapshots if "job" in json.loads(row)),
+            {},
+        )
+        files = {path for row in snapshots for path in json.loads(row).get("files", {})}
+        downloads = {Path(path).stem: True for path in files}
+        downloads.update(
+            {
+                "sft_jsonl": "sft/sft_pairs.jsonl" in files,
+                "review_pdf": "review/review_selected.pdf" in files,
+                "review_all_pdf": "review/review_all_evaluated.pdf" in files,
+            }
+        )
+        original["result"] = {**original.get("result", {}), "downloads": downloads}
         if p["role"] == "viewer":
             original.pop("error", None)
         return {
@@ -241,7 +257,7 @@ def install(app, store, objects, principal, worker_available):
     @app.get("/v1/ops/live-llm")
     async def live_llm(p=Depends(principal)):
         # Metrics only: never route model requests or send service credentials.
-        url = os.getenv("LLM_GATEWAY_BASE_URL", "http://llm-gateway:8080").rstrip("/")
+        url = os.getenv("LLM_CALLER_BASE_URL", "http://llm-caller:8082").rstrip("/")
         try:
             async with httpx.AsyncClient(timeout=2.5) as client:
                 response = await client.get(url + "/internal/metrics")
@@ -254,12 +270,12 @@ def install(app, store, objects, principal, worker_available):
                 "active": raw.get("active"),
                 "queued": raw.get("queued"),
                 "queue_limit": raw.get("queue_limit"),
-                "slots_available": raw.get("slots_available"),
+                "slots_available": max(0, raw["capacity"] - raw["active"]),
                 "total_completed": raw.get("total_completed"),
                 "total_failed": raw.get("total_failed"),
                 "total_rejected": raw.get("total_rejected"),
                 "clients": raw.get("clients") or {},
-                "counter_scope": "since_gateway_start",
+                "counter_scope": "since_caller_start",
                 "per_book_available": False,
             }
         except (httpx.HTTPError, ValueError, TypeError):
