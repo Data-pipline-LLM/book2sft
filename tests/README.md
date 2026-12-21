@@ -19,18 +19,16 @@ During a run, the per-book tqdm bar shows the current OCR, Chunker, SFT, Review 
 
 ## Shadow comparison
 
-Temporal and RabbitMQ need **separate running stacks** with independently configured `OPS_ENGINE` values. Setting `OPS_ENGINE` on the test process cannot change a running API's engine. Pass both API addresses:
+Temporal and RabbitMQ need **separate running stacks** with independently configured `OPS_ENGINE` values. This repository's root `docker-compose.yml` starts the old `book2sft` API but does not define a Temporal Server or its Worker, so bring up those legacy dependencies separately before the test. Setting `OPS_ENGINE` on the test process cannot change a running API's engine. The script checks both API health endpoints before uploading any PDF, then reads every `.pdf` in the folder:
 
 ```bash
 ./tests/scripts/run_shadow_compare.sh \
-  --pdf1 tests/fixtures/books/book1.pdf \
-  --pdf2 tests/fixtures/books/book2.pdf \
-  --pdf3 tests/fixtures/books/book3.pdf \
+  --books-dir tests/fixtures/books \
   --temporal-api http://localhost:8088 \
   --rabbit-api http://localhost:18080
 ```
 
-The report is `tests/results/shadow_compare.json`. Each book must complete on both stacks, and both chunk and SFT pair count differences must be **strictly below 5%**. Checksums are reported for inspection; stochastic model outputs can produce different checksums even when counts agree. Do not interpret matching counts as exact content parity.
+The report is `tests/results/shadow_compare.json`. Each book must complete on both stacks, and both chunk and SFT pair count differences must be **strictly below 5%**. Checksums are reported for inspection; stochastic model outputs can produce different checksums even when counts agree. Do not interpret matching counts as exact content parity. The older `--pdf1/--pdf2/--pdf3` form remains available for selecting exactly three files.
 
 ## Results and troubleshooting
 

@@ -11,15 +11,20 @@ class AdaptiveWindow:
         self.maximum = maximum
         self.size = initial
         self.successes = 0
+        self.ssthresh = maximum
 
     def success(self):
         self.successes += 1
-        if self.successes >= max(1, self.size // 2):
+        if self.size < self.ssthresh:
+            self.size = min(self.maximum, self.size + 1)
+            self.successes = 0
+        elif self.successes >= self.size:
             self.size = min(self.maximum, self.size + 1)
             self.successes = 0
 
     def overload(self):
-        self.size = max(1, self.size // 2)
+        self.ssthresh = max(1, self.size // 2)
+        self.size = self.ssthresh
         self.successes = 0
 
 

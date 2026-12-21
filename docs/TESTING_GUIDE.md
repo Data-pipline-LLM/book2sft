@@ -81,15 +81,15 @@ dataset SHA-256, chunk count and selected SFT pair count. It verifies the
 download checksum against the API header. To exercise ten books, run it
 once for each of ten distinct PDFs and retain every JSON result.
 
-For shadow comparison, provide the legacy API and Rabbit API URLs and three
-representative PDFs:
+For shadow comparison, start separate legacy Temporal and Rabbit stacks, then
+provide both API URLs. The runner reads every PDF in the folder:
 
 ```bash
 python tools/shadow/shadow_compare.py \
-  --pdfs /path/to/book1.pdf /path/to/book2.pdf /path/to/book3.pdf \
+  --books-dir tests/fixtures/books \
   --env deploy/env/ocr-worker.env \
   --legacy-url http://127.0.0.1:8088 \
-  --rabbit-url http://127.0.0.1:8080
+  --rabbit-url http://127.0.0.1:18080
 ```
 
 The table includes both checksums and old/new chunk and pair counts. The
@@ -107,8 +107,10 @@ two Chunker and six SFT child processes. Each process has its own durable
 outbox file and LLM reply identity. Set `OCR_PROCESSES`,
 `CHUNKER_PROCESSES` and `SFT_PROCESSES` in their ignored
 `deploy/env/<service>.env` files; the tracked `.env.example` files show defaults. The
-LLM Caller starts with four concurrent requests, grows after successful calls,
-and halves its window on upstream 429 or 503 responses. Its configured ceiling
+LLM Caller starts at `LLM_CALLER_INITIAL_CONCURRENCY` (default 4), grows by
+one slot per successful response below its congestion threshold (roughly
+doubling after one full window of successes), then grows linearly after an
+upstream 429 or 503 halves the window and sets the threshold. Its ceiling
 is `LLM_CALLER_MAX_CONCURRENCY` in the ignored
 `deploy/env/llm-caller.env`; changing it requires recreating `llm-caller`.
 Connection failures such as 502 remain retryable without being treated as

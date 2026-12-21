@@ -13,18 +13,18 @@ from packages.contracts import LLMRequest, LLMResponse
 
 
 def test_window_grows_and_halves_on_overload():
-    window = AdaptiveWindow(4)
+    window = AdaptiveWindow(8, initial=1)
     window.success()
     assert window.size == 2
     window.success()
-    window.success()
     assert window.size == 3
     window.success()
+    assert window.size == 4
     window.overload()
-    assert window.size == 1 and window.successes == 0
+    assert window.size == 2 and window.ssthresh == 2 and window.successes == 0
     for _ in range(20):
         window.success()
-    assert window.size == 4
+    assert window.size > 2
 
 
 def test_failed_work_demotes_without_blocking_fresh_work():

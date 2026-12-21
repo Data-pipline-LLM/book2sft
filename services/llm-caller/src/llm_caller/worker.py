@@ -35,11 +35,13 @@ async def call_model(client, request: LLMRequest, base: str, api_key: str):
 
 
 class Caller:
-    def __init__(self, channel, client, profiles: dict, maximum: int):
+    def __init__(
+        self, channel, client, profiles: dict, maximum: int, initial: int | None = None
+    ):
         self.channel = channel
         self.client = client
         self.profiles = profiles
-        self.window = AdaptiveWindow(maximum)
+        self.window = AdaptiveWindow(maximum, initial)
         self.pending = MultiLevelQueue()
         self.condition = asyncio.Condition()
         self.active = 0
@@ -70,19 +72,22 @@ class Caller:
                 )
                 item = self.pending.get()
                 self.active += 1
-                self.clients[self.client_id(item[1])]["active"] += 1
             asyncio.create_task(self.process(*item))
 
     async def process(self, message, request, failures):
         import aio_pika
 
+        client = self.clients.setdefault(
+            self.client_id(request), {"active": 0, "completed": 0, "failed": 0}
+        )
+        client["active"] += 1
         try:
             base, key = self.profiles[request.profile]
             status, body, retryable = await call_model(self.client, request, base, key)
             if status == 200:
                 self.window.success()
                 self.completed += 1
-                self.clients[self.client_id(request)]["completed"] += 1
+                client["completed"] += 1
             elif status in {429, 503}:
                 self.window.overload()
             if retryable and failures < 4:
@@ -104,7 +109,7 @@ class Caller:
             result = LLMResponse(request.request_id, 1, status, body)
             if status != 200:
                 self.failed += 1
-                self.clients[self.client_id(request)]["failed"] += 1
+                client["failed"] += 1
             confirmation = await self.channel.default_exchange.publish(
                 aio_pika.Message(
                     body=result.to_json(),
@@ -127,7 +132,7 @@ class Caller:
         finally:
             async with self.condition:
                 self.active -= 1
-                self.clients[self.client_id(request)]["active"] -= 1
+                client["active"] -= 1
                 self.condition.notify()
 
 
@@ -144,8 +149,9 @@ async def run():
             os.getenv(f"LLM_{name.upper()}_API_KEY") or os.getenv("LLM_API_KEY", ""),
         )
     maximum = int(os.getenv("LLM_CALLER_MAX_CONCURRENCY", "32"))
+    initial = int(os.getenv("LLM_CALLER_INITIAL_CONCURRENCY", str(min(4, maximum))))
     queue_limit = int(os.getenv("LLM_CALLER_QUEUE_LIMIT", "32"))
-    if not 1 <= maximum <= 1024 or not 1 <= queue_limit <= 10000:
+    if not 1 <= initial <= maximum <= 1024 or not 1 <= queue_limit <= 10000:
         raise ValueError("invalid LLM caller concurrency or queue limit")
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     try:
@@ -204,7 +210,7 @@ async def run():
 
         server = await asyncio.start_server(health, "0.0.0.0", 8082)
         async with httpx.AsyncClient(timeout=httpx.Timeout(180, connect=30)) as client:
-            caller = Caller(channel, client, profiles, maximum)
+            caller = Caller(channel, client, profiles, maximum, initial)
             dispatcher = asyncio.create_task(caller.dispatch())
 
             async def consume(source, retry=False):

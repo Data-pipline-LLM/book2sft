@@ -30,20 +30,24 @@ def compare(old: dict, new: dict) -> dict:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pdfs", type=Path, nargs=3, required=True)
+    parser.add_argument("--pdfs", type=Path, nargs=3)
+    parser.add_argument("--books-dir", type=Path, default=Path("tests/fixtures/books"))
     parser.add_argument("--env", type=Path, default=Path("deploy/env/ocr-worker.env"))
     parser.add_argument("--legacy-url", default="http://127.0.0.1:8088")
-    parser.add_argument("--rabbit-url", default="http://127.0.0.1:8080")
+    parser.add_argument("--rabbit-url", default="http://127.0.0.1:18080")
     parser.add_argument("--timeout", type=int, default=7200)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
+    pdfs = args.pdfs or sorted(args.books_dir.glob("*.pdf"))
+    if not pdfs:
+        parser.error(f"no PDFs found in {args.books_dir}")
     env_dir = args.env if args.env.is_dir() else args.env.parent
     if args.dry_run:
         print(
             json.dumps(
                 {
                     "mode": "dry-run",
-                    "pdfs": [str(path) for path in args.pdfs],
+                    "pdfs": [str(path) for path in pdfs],
                     "env_dir": str(env_dir),
                     "legacy_url": args.legacy_url,
                     "rabbit_url": args.rabbit_url,
@@ -51,7 +55,7 @@ def main(argv=None):
             )
         )
         return 0
-    for path in args.pdfs:
+    for path in pdfs:
         if not path.is_file():
             parser.error(f"PDF not found: {path}")
     if args.timeout <= 0:
@@ -62,7 +66,7 @@ def main(argv=None):
         print(f"SKIP: model/service env is not ready: {exc}")
         return 0
     rows = []
-    for pdf in args.pdfs:
+    for pdf in pdfs:
         results = []
         for base_url in (args.legacy_url, args.rabbit_url):
             with httpx.Client(

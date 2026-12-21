@@ -63,6 +63,8 @@ def request(api, path, token, timeout=30):
         raise error(f"HTTP {exc.code} on {path}: {exc.read(300).decode(errors='replace')}") from exc
     except URLError as exc:
         raise TransientAPIError(f"API unavailable at {api}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise TransientAPIError(f"API timed out at {api}: {exc}") from exc
 
 
 def json_get(api, path, token):
@@ -217,8 +219,9 @@ def main():
             p.add_argument("--books-dir", type=Path, default=ROOT / "tests/fixtures/books")
             p.add_argument("--concurrency", type=int, default=3)
         else:
+            p.add_argument("--books-dir", type=Path, default=ROOT / "tests/fixtures/books")
             for n in (1, 2, 3):
-                p.add_argument(f"--pdf{n}", type=Path, required=True)
+                p.add_argument(f"--pdf{n}", type=Path)
             p.add_argument("--temporal-api", required=True)
             p.add_argument("--rabbit-api", required=True)
     args = parser.parse_args()
@@ -263,8 +266,21 @@ def main():
         print(f"total={len(rows)} passed={len(passed)} failed={len(rows)-len(passed)} mean_seconds={round(sum(r['elapsed_seconds'] for r in passed)/len(passed), 3) if passed else 'n/a'}")
         return 0 if rows and len(passed) == len(rows) else 1
     comparisons = []
-    shadow_bar = tqdm(total=3, desc="Shadow pairs", unit="book") if tqdm else None
-    for pdf in (args.pdf1, args.pdf2, args.pdf3):
+    selected = (args.pdf1, args.pdf2, args.pdf3)
+    if any(selected) and not all(selected):
+        parser.error("provide all three --pdfN paths or use --books-dir")
+    books = list(selected) if all(selected) else sorted(args.books_dir.glob("*.pdf")) if args.books_dir.is_dir() else []
+    if not books:
+        parser.error(f"no PDFs found in {args.books_dir}")
+    if args.temporal_api.rstrip("/") == args.rabbit_api.rstrip("/"):
+        parser.error("Temporal and Rabbit APIs must be different endpoints")
+    for label, url in (("Temporal", args.temporal_api), ("Rabbit", args.rabbit_api)):
+        try:
+            request(url, "/health", token, timeout=5)
+        except RuntimeError as exc:
+            parser.error(f"{label} API is unavailable at {url}: {exc}")
+    shadow_bar = tqdm(total=len(books), desc="Shadow pairs", unit="book") if tqdm else None
+    for pdf in books:
         old = run_book(pdf, args.temporal_api, token, args.timeout, args.poll, results / "temporal")
         new = run_book(pdf, args.rabbit_api, token, args.timeout, args.poll, results / "rabbit")
         def diff(key):

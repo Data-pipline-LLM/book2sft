@@ -48,6 +48,8 @@ class API(BaseHTTPRequestHandler):
         self.send(202, {"job_id": jid})
 
     def do_GET(self):
+        if self.path == "/health":
+            return self.send(200, {"status": "ok"})
         if self.path == "/v1/ops/jobs/sample-flaky":
             API.flaky_requests += 1
             if API.flaky_requests == 1:
@@ -81,6 +83,7 @@ class StandaloneScriptsTest(unittest.TestCase):
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.api = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.rabbit_api = f"http://localhost:{cls.server.server_port}"
 
     @classmethod
     def tearDownClass(cls):
@@ -114,11 +117,17 @@ class StandaloneScriptsTest(unittest.TestCase):
                 self.assertIn("Books", batch.stderr)
             shadow = self.call("run_shadow_compare.sh", "--pdf1", PDF, "--pdf2", PDF,
                                "--pdf3", PDF, "--temporal-api", self.api,
-                               "--rabbit-api", self.api, "--results-dir", result)
+                               "--rabbit-api", self.rabbit_api, "--results-dir", result)
             self.assertEqual(shadow.returncode, 0, shadow.stderr + shadow.stdout)
             if RUNNER.tqdm:
                 self.assertIn("Shadow pairs", shadow.stderr)
             self.assertEqual(json.loads((result / "shadow_compare.json").read_text())["status"], "pass")
+            (books / "book2.pdf").write_bytes(PDF.read_bytes())
+            folder_shadow = self.call("run_shadow_compare.sh", "--books-dir", books,
+                                      "--temporal-api", self.api, "--rabbit-api", self.rabbit_api,
+                                      "--results-dir", result)
+            self.assertEqual(folder_shadow.returncode, 0, folder_shadow.stderr + folder_shadow.stdout)
+            self.assertEqual(len(json.loads((result / "shadow_compare.json").read_text())["books"]), 2)
             report = subprocess.run(["python3", str(ROOT / "tests/scripts/check_results.py"),
                                      "--file", str(result / "batch_results.csv")], capture_output=True, text=True)
             self.assertEqual(report.returncode, 0, report.stderr)

@@ -38,12 +38,21 @@ def test_adaptive_window_starts_warm_and_grows_then_backs_off():
     AdaptiveWindow = importlib.import_module("llm_caller.core").AdaptiveWindow
     window = AdaptiveWindow(16)
     assert window.size == 4
-    window.success()
+    for _ in range(4):
+        window.success()
+    assert window.size == 8
+    window.overload()
+    assert window.size == 4
+    for _ in range(3):
+        window.success()
+    assert window.size == 4
     window.success()
     assert window.size == 5
-    window.overload()
-    assert window.size == 2
     assert AdaptiveWindow(2).size == 2
+    large = AdaptiveWindow(500, initial=100)
+    for _ in range(100):
+        large.success()
+    assert large.size == 200
 
 
 def test_bridge_publishes_to_rabbit_and_returns_matching_response(monkeypatch):

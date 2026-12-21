@@ -42,6 +42,26 @@ def test_shadow_dry_run_needs_no_pdf_or_llm(tmp_path):
     assert len(json.loads(result.stdout)["pdfs"]) == 3
 
 
+def test_shadow_dry_run_reads_every_pdf_in_folder(tmp_path):
+    for name in ("one.pdf", "two.pdf", "ignore.txt"):
+        (tmp_path / name).write_text("fixture")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "tools/shadow/shadow_compare.py",
+            "--books-dir",
+            str(tmp_path),
+            "--dry-run",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert [str(tmp_path / name) for name in ("one.pdf", "two.pdf")] == json.loads(
+        result.stdout
+    )["pdfs"]
+
+
 def test_shadow_threshold_uses_counts_and_reports_checksums():
     old = {"dataset_sha256": "a", "chunks": 100, "pairs": 100}
     new = {"dataset_sha256": "b", "chunks": 104, "pairs": 104}
