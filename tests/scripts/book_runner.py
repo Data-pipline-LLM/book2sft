@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
 import logging
@@ -108,7 +109,7 @@ def count_chunks(api, jid, token):
             return count
 
 
-def run_book(pdf, api, token, timeout, interval, results):
+def run_book(pdf, api, token, timeout, interval, results, progress=True):
     started = time.monotonic()
     bar = None
     last_progress = None
@@ -118,7 +119,7 @@ def run_book(pdf, api, token, timeout, interval, results):
         if not valid_pdf(pdf):
             record["status"] = "skipped"
             raise ValueError(f"invalid or missing PDF: {pdf}")
-        bar = tqdm(total=len(STAGES), desc=pdf.name, unit="stage", leave=True) if tqdm else None
+        bar = tqdm(total=len(STAGES), desc=pdf.name, unit="stage", leave=True) if tqdm and progress else None
         if bar:
             bar.set_postfix_str("uploading")
         else:
@@ -214,6 +215,7 @@ def main():
             p.add_argument("--pdf", type=Path, default=ROOT / "tests/fixtures/books/book1.pdf")
         elif mode == "batch":
             p.add_argument("--books-dir", type=Path, default=ROOT / "tests/fixtures/books")
+            p.add_argument("--concurrency", type=int, default=3)
         else:
             for n in (1, 2, 3):
                 p.add_argument(f"--pdf{n}", type=Path, required=True)
@@ -222,6 +224,8 @@ def main():
     args = parser.parse_args()
     if args.timeout <= 0 or args.poll <= 0:
         parser.error("--timeout and --poll must be positive")
+    if args.mode == "batch" and not 1 <= args.concurrency <= 32:
+        parser.error("--concurrency must be 1..32")
     results = args.results_dir.resolve()
     log_setup(results / f"run_{'single_book' if args.mode == 'single' else 'batch_test' if args.mode == 'batch' else 'shadow_compare'}.log")
     token = os.environ.get("OPS_API_TOKEN", "")
@@ -238,19 +242,21 @@ def main():
             writer = csv.DictWriter(handle, fieldnames=["file", "job_id", "status", "total_seconds", "ocr_seconds", "chunker_seconds", "sft_seconds", "chunks", "sft_pairs", "checksum", "error"])
             writer.writeheader()
             rows = []
-            for pdf in books:
-                row = run_book(pdf, args.api, token, args.timeout, args.poll, results)
-                rows.append(row)
-                writer.writerow({"file": pdf.name, "job_id": row["job_id"], "status": row["status"], "total_seconds": row["elapsed_seconds"],
+            with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
+                futures = {pool.submit(run_book, pdf, args.api, token, args.timeout, args.poll, results, False): pdf for pdf in books}
+                for future in as_completed(futures):
+                    pdf, row = futures[future], future.result()
+                    rows.append(row)
+                    writer.writerow({"file": pdf.name, "job_id": row["job_id"], "status": row["status"], "total_seconds": row["elapsed_seconds"],
                                  "ocr_seconds": row["stage_seconds"].get("ocr"), "chunker_seconds": row["stage_seconds"].get("chunker"),
                                  "sft_seconds": row["stage_seconds"].get("sft"), "chunks": row["chunks"], "sft_pairs": row["sft_pairs"],
                                  "checksum": row["checksum"], "error": row["error"]})
-                handle.flush()
-                if batch_bar:
-                    batch_bar.update(1)
-                    batch_bar.set_postfix_str(f"{pdf.name}: {row['status']}")
-                else:
-                    print(f"{pdf.name}: {row['status']}", flush=True)
+                    handle.flush()
+                    if batch_bar:
+                        batch_bar.update(1)
+                        batch_bar.set_postfix_str(f"{pdf.name}: {row['status']}")
+                    else:
+                        print(f"{pdf.name}: {row['status']}", flush=True)
         if batch_bar:
             batch_bar.close()
         passed = [r for r in rows if r["status"] == "completed"]

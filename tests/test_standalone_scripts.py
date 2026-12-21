@@ -1,12 +1,14 @@
 """Exercise the standalone scripts against the actual API response shapes, without an LLM."""
 
 import hashlib
+import csv
 import importlib.util
 import json
 import os
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -164,6 +166,40 @@ class StandaloneScriptsTest(unittest.TestCase):
                        {"name": "chunker", "status": "completed"}],
             "chunks": {"completed": 1, "running": 3},
         }), (2, "SFT 1/4 chunks"))
+
+    def test_batch_runs_books_concurrently(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            books = Path(tmp) / "books"
+            books.mkdir()
+            for name in ("one.pdf", "two.pdf"):
+                (books / name).write_bytes(PDF.read_bytes())
+            lock = threading.Lock()
+            active = peak = 0
+            original = RUNNER.run_book
+
+            def fake_run(pdf, *_args, **_kwargs):
+                nonlocal active, peak
+                with lock:
+                    active += 1
+                    peak = max(peak, active)
+                time.sleep(0.05)
+                with lock:
+                    active -= 1
+                return {"pdf": str(pdf), "job_id": pdf.stem, "status": "completed",
+                        "elapsed_seconds": 0.05, "stage_seconds": {}, "chunks": 0,
+                        "sft_pairs": 0, "checksum": None, "error": None}
+
+            RUNNER.run_book = fake_run
+            old_argv = __import__("sys").argv
+            try:
+                __import__("sys").argv = ["book_runner.py", "batch", "--books-dir", str(books),
+                                           "--results-dir", tmp, "--concurrency", "2"]
+                self.assertEqual(RUNNER.main(), 0)
+            finally:
+                RUNNER.run_book = original
+                __import__("sys").argv = old_argv
+            self.assertEqual(peak, 2)
+            self.assertEqual(len(list(csv.DictReader((Path(tmp) / "batch_results.csv").open()))), 2)
 
 
 if __name__ == "__main__":
