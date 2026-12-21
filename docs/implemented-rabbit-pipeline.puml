@@ -1,74 +1,49 @@
 @startuml
-title Book2SFT - implemented Compose architecture (2026-12-20)
+!pragma layout smetana
+title Book2SFT - implemented local architecture
 left to right direction
 skinparam componentStyle rectangle
 skinparam shadowing false
 skinparam defaultFontName DejaVu Sans
+skinparam linetype ortho
+skinparam nodesep 25
+skinparam ranksep 35
 
 actor User
-component "Frontend\nBrowser UI" as Frontend
-component "Web Edge\nHTTP + SSE proxy" as Edge
-component "Operations API\ncompatible routes + command outbox" as Ops
-database "PostgreSQL\nstate + outbox + claims" as DB
-component "Tracker process\ncommands + events + fan-in\nfence + sweeper + relay" as Tracker
-component "Tracker claim API\nclaim + heartbeat" as ClaimAPI
-queue "RabbitMQ\nq.commands | q.events\nq.ocr | q.chunker | q.sft\nq.review | q.publish\nq.llm.requests | q.llm.retry\nq.llm.responses.* | DLQ" as MQ
-database "MinIO\nPDF + stage artifacts" as MinIO
-component "OCR\nlocal PDF extraction" as OCR
-component "Chunker\nembedded processor" as Chunker
-component "SFT x3\nembedded processor" as SFT
-component "Review\nlocal selection + PDF" as Review
-component "Publish\njob finalization" as Publish
-cloud "Configured LLM endpoints\nvision / text / vLLM" as LLM
-component "LLM Caller\nlocal MLFQ + adaptive window\nfive attempts" as Caller
-component "LLM Gateway\noptional proxy" as Gateway #EEEEEE
-component "Temporal + legacy code\nretained pending cutover" as Legacy #EEEEEE
+component "Frontend\n:18080" as UI
+component "Web Edge\nREST / SSE" as Edge
+component "Operations API\njobs, downloads, monitoring" as Ops
+database "PostgreSQL\nstate + outbox" as DB
+component "Tracker + claim API\nstate machine, relay, fan-in\nlease + epoch fence" as Tracker
+queue "RabbitMQ\ncommands, events, task queues\nLLM request / reply / retry / DLQ" as MQ
+rectangle "Independent workers\nOCR | Chunker | SFT x3\nReview | Publish" as Workers
+database "MinIO\nPDF + artifacts" as Store
+component "LLM Caller\nadaptive concurrency + retry" as Caller
+cloud "LLM endpoint" as LLM
+component "LLM Gateway\nseparate path" as Gateway #EEEEEE
+component "Temporal / legacy\nretained for old jobs" as Legacy #EEEEEE
 
-User --> Frontend
-Frontend --> Edge : REST + SSE
-Edge --> Ops : HTTP proxy
-Ops --> DB : job + command outbox; status
-Ops --> MinIO : upload + download
-Ops ..> Legacy : Temporal-owned jobs
-DB --> Tracker : pending outbox + state
-Tracker --> DB : fenced transitions + next tasks
-Tracker --> MQ : confirmed task publication
-MQ --> Tracker : q.commands / q.events
-MQ --> OCR : q.ocr
-MQ --> Chunker : q.chunker
-MQ --> SFT : q.sft
-MQ --> Review : q.review
-MQ --> Publish : q.publish
-OCR --> ClaimAPI : claim + heartbeat
-Chunker --> ClaimAPI : claim + heartbeat
-SFT --> ClaimAPI : claim + heartbeat
-Review --> ClaimAPI : claim + heartbeat
-Publish --> ClaimAPI : claim + heartbeat
-ClaimAPI --> DB : lease + epoch checks
-OCR --> MinIO : PDF / OCR result
-Chunker --> MinIO : OCR / chunks
-SFT --> MinIO : chunks / pairs
-Review --> MinIO : pairs / dataset + PDF
-Tracker --> MinIO : verify result hash
-OCR --> MQ : q.llm.requests RPC
-Chunker --> MQ : q.llm.requests RPC
-SFT --> MQ : q.llm.requests RPC
-MQ --> Caller : q.llm.requests
-Caller --> LLM : model HTTP
-Caller --> MQ : confirmed private reply
-MQ --> OCR : q.llm.responses.*
-MQ --> Chunker : q.llm.responses.*
-MQ --> SFT : q.llm.responses.*
-OCR --> MQ : durable done / failed outbox
-Chunker --> MQ : durable done / failed outbox
-SFT --> MQ : durable done / failed outbox
-Review --> MQ : durable done / failed outbox
-Publish --> MQ : durable done / failed outbox
-Gateway ..> LLM : deployed separately; workers do not use it by default
+User --> UI
+UI --> Edge
+Edge --> Ops
+Ops --> DB : jobs / outbox
+DB --> Tracker : state + commands
+Tracker --> MQ : fenced tasks
+MQ --> Workers : stage queues
+Workers --> Tracker : claim / heartbeat
+Workers --> MQ : done / failed + LLM RPC
+Workers --> Store : inputs / outputs
+Ops --> Store : upload / download
+MQ --> Caller : model requests
+Caller --> MQ : replies
+Caller --> LLM : HTTP
+Ops --> Caller : live metrics
+Ops ..> Legacy
+Gateway ..> LLM
 
-note bottom of Tracker
-  Verified locally: synthetic full PDF-to-publish flow,
-  OCR-only real PDF slice, lease recovery and API golden.
-  Real LLM books, shadow parity and production cutover are open.
+note bottom
+  Local evidence: one real PDF completed all five stages;
+  its five SFT chunk attempts overlapped. Ten-book acceptance,
+  shadow parity and production cutover are still open.
 end note
 @enduml
