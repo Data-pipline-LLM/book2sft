@@ -31,6 +31,21 @@ def test_caller_counts_each_worker_reply_queue():
     assert sum(len(level) for level in caller.pending.levels) == 2
 
 
+def test_adaptive_window_starts_warm_and_grows_then_backs_off():
+    sys.path.insert(
+        0, str(Path(__file__).resolve().parents[1] / "services/llm-caller/src")
+    )
+    AdaptiveWindow = importlib.import_module("llm_caller.core").AdaptiveWindow
+    window = AdaptiveWindow(16)
+    assert window.size == 4
+    window.success()
+    window.success()
+    assert window.size == 5
+    window.overload()
+    assert window.size == 2
+    assert AdaptiveWindow(2).size == 2
+
+
 def test_bridge_publishes_to_rabbit_and_returns_matching_response(monkeypatch):
     monkeypatch.setitem(
         sys.modules,

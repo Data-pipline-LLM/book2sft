@@ -4,7 +4,8 @@ from collections import deque
 
 
 class AdaptiveWindow:
-    def __init__(self, maximum: int, initial: int = 1):
+    def __init__(self, maximum: int, initial: int | None = None):
+        initial = min(4, maximum) if initial is None else initial
         if not 1 <= initial <= maximum:
             raise ValueError("invalid concurrency window")
         self.maximum = maximum
@@ -13,7 +14,7 @@ class AdaptiveWindow:
 
     def success(self):
         self.successes += 1
-        if self.successes >= self.size:
+        if self.successes >= max(1, self.size // 2):
             self.size = min(self.maximum, self.size + 1)
             self.successes = 0
 

@@ -83,7 +83,7 @@ class Caller:
                 self.window.success()
                 self.completed += 1
                 self.clients[self.client_id(request)]["completed"] += 1
-            elif retryable:
+            elif status in {429, 503}:
                 self.window.overload()
             if retryable and failures < 4:
                 confirmation = await self.channel.default_exchange.publish(

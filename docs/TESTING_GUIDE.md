@@ -99,3 +99,16 @@ between runs, so a differing digest needs review but is not converted into
 a percentage. Both stacks must provide compatible operations API routes.
 The book and shadow commands have only been exercised in dry-run and mocked
 tests; no real-book acceptance has been run yet.
+
+## Local processing capacity
+
+The disposable Compose stack runs two OCR consumers, two Chunker consumers,
+and six SFT consumers. Each instance has its own durable outbox volume. The
+LLM Caller starts with four concurrent requests, grows after successful calls,
+and halves its window on upstream 429 or 503 responses. Its configured ceiling
+is `LLM_CALLER_MAX_CONCURRENCY` in the ignored
+`deploy/env/llm-caller.env`; changing it requires recreating `llm-caller`.
+Connection failures such as 502 remain retryable without being treated as
+proof that the model's concurrency limit was exceeded. Check
+`/v1/ops/services` for queue consumer counts and `/v1/ops/live-llm` for the
+current Caller window and queue before raising the ceiling further.

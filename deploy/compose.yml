@@ -110,6 +110,19 @@ services:
       llm-caller:
         condition: service_healthy
 
+  ocr-worker-2:
+    image: ${REGISTRY:-local}/book2sft-ocr-worker:${TAG:-dev}
+    env_file: ./env/ocr-worker.env
+    restart: unless-stopped
+    volumes: [ocr_outbox_2:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      llm-caller:
+        condition: service_healthy
+
   chunker-worker:
     build:
       context: ..
@@ -118,6 +131,19 @@ services:
     env_file: ./env/chunker-worker.env
     restart: unless-stopped
     volumes: [chunker_outbox:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      llm-caller:
+        condition: service_healthy
+
+  chunker-worker-2:
+    image: ${REGISTRY:-local}/book2sft-chunker-worker:${TAG:-dev}
+    env_file: ./env/chunker-worker.env
+    restart: unless-stopped
+    volumes: [chunker_outbox_2:/data]
     depends_on:
       tracker-api:
         condition: service_healthy
@@ -160,6 +186,45 @@ services:
     env_file: ./env/sft-worker.env
     restart: unless-stopped
     volumes: [sft_outbox_3:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      llm-caller:
+        condition: service_healthy
+
+  sft-worker-4:
+    image: ${REGISTRY:-local}/book2sft-sft-worker:${TAG:-dev}
+    env_file: ./env/sft-worker.env
+    restart: unless-stopped
+    volumes: [sft_outbox_4:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      llm-caller:
+        condition: service_healthy
+
+  sft-worker-5:
+    image: ${REGISTRY:-local}/book2sft-sft-worker:${TAG:-dev}
+    env_file: ./env/sft-worker.env
+    restart: unless-stopped
+    volumes: [sft_outbox_5:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      llm-caller:
+        condition: service_healthy
+
+  sft-worker-6:
+    image: ${REGISTRY:-local}/book2sft-sft-worker:${TAG:-dev}
+    env_file: ./env/sft-worker.env
+    restart: unless-stopped
+    volumes: [sft_outbox_6:/data]
     depends_on:
       tracker-api:
         condition: service_healthy
@@ -247,9 +312,14 @@ services:
 
 volumes:
   ocr_outbox:
+  ocr_outbox_2:
   chunker_outbox:
+  chunker_outbox_2:
   sft_outbox:
   sft_outbox_2:
   sft_outbox_3:
+  sft_outbox_4:
+  sft_outbox_5:
+  sft_outbox_6:
   review_outbox:
   publish_outbox:
