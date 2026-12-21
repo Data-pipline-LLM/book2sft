@@ -149,7 +149,7 @@
         <div id="liveLLMNumbers" class="live-llm-numbers" aria-live="polite"></div>
         <div class="live-llm-meter"><div id="liveLLMMeterFill"></div></div>
         <div id="liveLLMClients" class="live-clients"></div>
-        <p class="muted mini-explain">Active درخواست‌های در حال عبور از Gateway است؛ الزاماً برابر با Running Sequence داخل vLLM نیست. شمارنده‌های موفق/ناموفق با Restart شدن Gateway صفر می‌شوند.</p>
+        <p class="muted mini-explain">این آمار فقط درخواست‌های عبوری از Gateway را نشان می‌دهد. OCR، Chunker و SFT فعلاً از LLM Caller جداگانه استفاده می‌کنند و در این شمارنده‌ها دیده نمی‌شوند. شمارنده‌های Gateway با Restart آن صفر می‌شوند.</p>
       </section>
       <section class="monitor-analytics-grid" aria-label="نمودارهای تحلیلی">
         <article class="dashboard-card graph-large"><div class="section-heading"><div><span class="small-label">THROUGHPUT</span><h3>تولید و پذیرش کیفیت SFT</h3></div><small>جفت در هر بازه · Quality Pass ≠ انتخاب نهایی کتاب</small></div><div id="pairsChart" class="chart-holder" aria-live="polite"></div></article>

@@ -241,7 +241,7 @@ def install(app, store, objects, principal, worker_available):
     @app.get("/v1/ops/live-llm")
     async def live_llm(p=Depends(principal)):
         # Metrics only: never route model requests or send service credentials.
-        url = os.getenv("LLM_GATEWAY_BASE_URL", "http://llm-gateway:8090").rstrip("/")
+        url = os.getenv("LLM_GATEWAY_BASE_URL", "http://llm-gateway:8080").rstrip("/")
         try:
             async with httpx.AsyncClient(timeout=2.5) as client:
                 response = await client.get(url + "/internal/metrics")
@@ -274,7 +274,7 @@ def install(app, store, objects, principal, worker_available):
     async def services(p=Depends(principal)):
         urls = {
             "chunker": os.getenv("CHUNKER_BASE_URL", "http://chunker:8080"),
-            "llm_gateway": os.getenv("LLM_GATEWAY_BASE_URL", "http://llm-gateway:8090"),
+            "llm_gateway": os.getenv("LLM_GATEWAY_BASE_URL", "http://llm-gateway:8080"),
             "sft_orchestrator": os.getenv(
                 "SFT_ORCHESTRATOR_BASE_URL", "http://orchestrator:8000"
             ),
