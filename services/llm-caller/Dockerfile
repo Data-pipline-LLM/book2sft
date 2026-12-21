@@ -1,7 +1,7 @@
 FROM python:3.11-slim AS build
 RUN pip install --no-cache-dir --timeout 120 --retries 10 \
     --index-url https://pypi.org/simple --prefix=/install \
-    aio-pika==9.6.2 httpx==0.28.1
+    aio-pika==9.6.2 'httpx[socks]==0.28.1'
 
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

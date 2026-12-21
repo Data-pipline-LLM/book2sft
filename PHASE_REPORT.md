@@ -1,5 +1,16 @@
 # Migration phase report — gates open
 
+## User book test follow-up (2026-12-21)
+
+The frontend's nginx 1 MiB default caused HTTP 413 for a 1.6 MiB PDF; its
+limit is now 500 MiB. An upload-shaped probe returned 404 from a nonexistent
+API route, proving nginx accepted the body. The disposable caller reached
+model metadata through the test-only SOCKS5 forwarder (HTTP 200). A one-page
+job completed OCR and Chunker, then failed in SFT because the worker used a
+stale model ID. The ignored SFT env was corrected, but the host proxy later
+stopped, so post-correction full-book acceptance remains open. See
+`reports/migration/user-book-failure-2026-12-21.md`.
+
 ## Full disposable stack after ops-api extraction (2026-12-20)
 
 The first full Compose startup exposed eager evaluation of a source-tree

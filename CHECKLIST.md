@@ -1,5 +1,11 @@
 # RabbitMQ migration master checklist
 
+- [ ] **unverified (real book through SFT)** A one-page disposable test reached
+  completed OCR and Chunker, then failed on a stale SFT model ID. The ignored
+  SFT env was corrected and workers recreated; a post-correction book run is
+  pending because the local test proxy stopped. Evidence:
+  `reports/migration/user-book-failure-2026-12-21.md`.
+
 - [x] **done (disposable full-stack startup)** Following the ops-api path fix,
   all application and infra containers became healthy; frontend `/health`,
   `/ready`, and `/v1/ops/jobs` returned 200. Evidence:

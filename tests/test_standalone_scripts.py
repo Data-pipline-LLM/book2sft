@@ -31,12 +31,16 @@ class API(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/v1/jobs":
             return self.send(404, {})
-        self.rfile.read(int(self.headers["Content-Length"]))
-        self.send(202, {"job_id": "sample-job"})
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        self.send(202, {"job_id": "sample-failed" if b'filename="failed.pdf"' in body else "sample-job"})
 
     def do_GET(self):
         if self.path == "/v1/ops/jobs/sample-job":
             return self.send(200, {"status": "completed"})
+        if self.path == "/v1/ops/jobs/sample-failed":
+            return self.send(200, {"status": "failed", "chunks": {"failed": 1}})
+        if self.path == "/v1/ops/jobs/sample-failed/stages":
+            return self.send(200, {"items": [{"name": "ocr", "status": "completed"}]})
         if self.path == "/v1/ops/jobs/sample-job/stages":
             return self.send(200, {"items": [{"name": name, "started": 1, "ended": 2, "status": "completed"}
                                                for name in ("ocr", "chunker", "sft", "review", "publish")]})
@@ -100,6 +104,17 @@ class StandaloneScriptsTest(unittest.TestCase):
                             "--results-dir", result)
             self.assertNotEqual(run.returncode, 0)
             self.assertEqual(json.loads((result / "single_book_results.json").read_text())["status"], "skipped")
+
+    def test_failed_chunk_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = Path(tmp) / "results"
+            pdf = Path(tmp) / "failed.pdf"
+            pdf.write_bytes(PDF.read_bytes())
+            run = self.call("run_single_book.sh", "--pdf", pdf, "--api", self.api,
+                            "--results-dir", result)
+            self.assertNotEqual(run.returncode, 0)
+            row = json.loads((result / "single_book_results.json").read_text())
+            self.assertIn("1 SFT chunk(s) failed", row["error"])
 
 
 if __name__ == "__main__":

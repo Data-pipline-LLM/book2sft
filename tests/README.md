@@ -37,8 +37,20 @@ The report is `tests/results/shadow_compare.json`. Each book must complete on bo
 - `invalid or missing PDF`: check the path and `%PDF-` header. The batch run records this as skipped.
 - `timed out`: inspect the per-script log, job status, worker queues, and model configuration; increase `--timeout` for large books.
 - `checksum mismatch`: the downloaded bytes differ from the API checksum; inspect artifact storage and do not accept that run.
+- `HTTP 413` at upload: rebuild/restart the frontend with its 500 MiB nginx body limit; the API also enforces `MAX_UPLOAD_MB` (default 500).
+- `Chunker ... LLM_MODEL_DISCOVERY_ERROR`: set `CHUNKER_LLM_MODEL` to an explicit model ID in `deploy/env/chunker-worker.env`, and verify `llm-caller` can reach the configured model endpoint. A model reachable through a proxy on the host's `127.0.0.1` is not automatically reachable from a Docker container.
+- `SFT ... model ... does not exist`: set `VLLM_MODEL_NAME` in `deploy/env/sft-worker.env` to the real model ID, then recreate the SFT worker containers.
 - A shadow failure on an unavailable Temporal endpoint is expected until a separate Temporal stack exists.
 
 The test suite can verify script logic without an LLM: `python3 -m pytest -q tests/test_standalone_scripts.py`. It starts a local fake API and exercises single, batch, shadow, result reader, and invalid PDF handling. This validates the scripts, not a real Book2SFT pipeline.
 
 For a light model connectivity check through the test-only SOCKS5 proxy, use `python3 tools/acceptance/model_connection_probe.py --env .env --proxy socks5h://localhost:1080 --chat`. The probe sends one output token. Proxy settings belong to this test command, not production code.
+
+If the test model is reachable only through a SOCKS5 proxy bound to the host's loopback address, expose that proxy **only to Docker's host-gateway address** for the test session. With `socat` installed, run the following in a separate terminal and keep it open during tests:
+
+```bash
+gateway=$(docker exec book2sft-migration-test-llm-caller-1 getent hosts host.docker.internal | awk '{print $1}')
+socat "TCP-LISTEN:1081,bind=$gateway,reuseaddr,fork" TCP:127.0.0.1:1080
+```
+
+In ignored `deploy/env/llm-caller.env`, set `ALL_PROXY=socks5://host.docker.internal:1081` alongside the model URL and key, then recreate `llm-caller`. The proxy forwarding and env entry are for the disposable test stack only; production does not require either. To check reachability without a book run, request `/v1/models` from inside the caller container.

@@ -111,7 +111,14 @@ def run_book(pdf, api, token, timeout, interval, results):
                                    and isinstance(row.get("started"), (int, float))
                                    and isinstance(row.get("ended"), (int, float))}
         if status != "completed":
-            raise RuntimeError(f"job {jid} ended as {status}: {job.get('error') or job.get('error_code') or ''}")
+            failed = [row["name"] for row in stage_rows if row.get("status") == "failed"]
+            failed_chunks = (job.get("chunks") or {}).get("failed", 0)
+            detail = job.get("error") or job.get("error_code") or (
+                f"stage {', '.join(failed)} failed; inspect that worker's logs" if failed else "inspect job events and worker logs"
+            )
+            if failed_chunks and not (job.get("error") or job.get("error_code")):
+                detail = f"{failed_chunks} SFT chunk(s) failed; inspect sft-worker logs"
+            raise RuntimeError(f"job {jid} ended as {status}: {detail}")
         record["chunks"] = count_chunks(api, jid, token)
         path = f"/v1/jobs/{jid}/download/sft_pairs.jsonl"
         body, headers = request(api, path, token, timeout=120)
