@@ -45,9 +45,16 @@ class Caller:
         self.active = 0
         self.completed = 0
         self.failed = 0
+        self.clients = {}
+
+    def client_id(self, request):
+        return request.profile + ":" + request.reply_to.rsplit(".", 1)[-1][:8]
 
     async def put(self, message, request, failures=0):
         async with self.condition:
+            self.clients.setdefault(
+                self.client_id(request), {"active": 0, "completed": 0, "failed": 0}
+            )
             self.pending.put((message, request, failures), failures)
             self.condition.notify()
 
@@ -63,6 +70,7 @@ class Caller:
                 )
                 item = self.pending.get()
                 self.active += 1
+                self.clients[self.client_id(item[1])]["active"] += 1
             asyncio.create_task(self.process(*item))
 
     async def process(self, message, request, failures):
@@ -74,6 +82,7 @@ class Caller:
             if status == 200:
                 self.window.success()
                 self.completed += 1
+                self.clients[self.client_id(request)]["completed"] += 1
             elif retryable:
                 self.window.overload()
             if retryable and failures < 4:
@@ -95,6 +104,7 @@ class Caller:
             result = LLMResponse(request.request_id, 1, status, body)
             if status != 200:
                 self.failed += 1
+                self.clients[self.client_id(request)]["failed"] += 1
             confirmation = await self.channel.default_exchange.publish(
                 aio_pika.Message(
                     body=result.to_json(),
@@ -117,6 +127,7 @@ class Caller:
         finally:
             async with self.condition:
                 self.active -= 1
+                self.clients[self.client_id(request)]["active"] -= 1
                 self.condition.notify()
 
 
@@ -165,6 +176,18 @@ async def run():
                         "queued": sum(len(level) for level in caller.pending.levels),
                         "total_completed": caller.completed,
                         "total_failed": caller.failed,
+                        "clients": {
+                            name: {
+                                **values,
+                                "queued": sum(
+                                    1
+                                    for level in caller.pending.levels
+                                    for _, req, _ in level
+                                    if caller.client_id(req) == name
+                                ),
+                            }
+                            for name, values in caller.clients.items()
+                        },
                     }
                 ).encode()
             else:

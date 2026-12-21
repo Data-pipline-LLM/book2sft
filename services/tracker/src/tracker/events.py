@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -709,6 +710,13 @@ async def apply_sft_result(pool, event: Envelope, objects, bucket) -> bool:
     manifest = event.payload.get("artifact")
     if event.event_type == "sft.completed" and not isinstance(manifest, dict):
         raise ValueError("SFT result manifest missing")
+    quality = event.payload.get("quality")
+    if quality is not None and (
+        isinstance(quality, bool)
+        or not isinstance(quality, (int, float))
+        or not math.isfinite(quality)
+    ):
+        raise ValueError("invalid SFT quality score")
     async with pool.acquire() as conn:
         if await conn.fetchval(
             "SELECT id FROM tracker_event_receipts WHERE id=$1", event.event_id
@@ -808,11 +816,12 @@ async def apply_sft_result(pool, event: Envelope, objects, bucket) -> bool:
                     now,
                 )
                 await conn.execute(
-                    "UPDATE ops_attempts SET status='completed',ended=$2,output_ref=$3 "
+                    "UPDATE ops_attempts SET status='completed',ended=$2,output_ref=$3,quality=$4 "
                     "WHERE id=$1",
                     lease,
                     now,
                     artifact_id,
+                    quality,
                 )
                 await conn.execute(
                     "UPDATE ops_chunks SET status='completed',output_ref=$3,output_hash=$4,"

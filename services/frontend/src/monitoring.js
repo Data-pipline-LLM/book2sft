@@ -179,7 +179,7 @@
     const data=await api('/v1/ops/services');
     const checks=data.services||[];
     $('serviceHealth').innerHTML=checks.map(r=>`<div class="service-health"><span class="indicator ${r.health==='healthy'?'ok':'down'}"></span><div><strong>${escapeHTML(r.name)}</strong><small>${escapeHTML(r.health)} · ${r.probe_latency_sec==null?'latency —':secs(r.probe_latency_sec)}</small></div></div>`).join('')||placeholder('اطلاعات سرویس در دسترس نیست.');
-    $('workerHealth').innerHTML=`<div class="health-summary">Book slots: ${num(data.active_book_slots||0)} · Workerهای گزارش‌شده: ${num((data.workers||[]).length)} (نمایش حداکثر ۲۰۰)</div>`
+    $('workerHealth').innerHTML=`<div class="health-summary">کتاب‌های در حال اجرا: ${num(data.active_book_slots||0)} · صف‌های Worker: ${num((data.workers||[]).length)}</div>`
       +(data.workers||[]).slice(0,12).map(w=>`<div class="service-health"><span class="indicator ${w.health==='healthy'?'ok':'down'}"></span><div><strong>${escapeHTML(w.kind)} · ${escapeHTML(w.id)}</strong><small>${escapeHTML(w.health)} · capacity ${num(w.capacity)} · ${when(w.heartbeat)}</small></div></div>`).join('');
     traceTemplate = data.trace_url_template || '';
     const trace=data.telemetry||{};

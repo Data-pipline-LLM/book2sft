@@ -289,34 +289,23 @@ def install(app, store, objects, principal, worker_available):
     @app.get("/v1/ops/services")
     async def services(p=Depends(principal)):
         urls = {
-            "chunker": os.getenv("CHUNKER_BASE_URL", "http://chunker:8080"),
-            "llm_gateway": os.getenv("LLM_GATEWAY_BASE_URL", "http://llm-gateway:8080"),
-            "sft_orchestrator": os.getenv(
-                "SFT_ORCHESTRATOR_BASE_URL", "http://orchestrator:8000"
-            ),
-            "sft_generator": os.getenv(
-                "SFT_GENERATOR_BASE_URL", "http://generator:8000"
-            ),
-            "sft_assessment": os.getenv(
-                "SFT_ASSESSMENT_BASE_URL", "http://assessment:8000"
-            ),
-            "sft_quality": os.getenv("SFT_QUALITY_BASE_URL", "http://quality:8000"),
+            "ops_api": "http://127.0.0.1:8088",
+            "tracker_api": os.getenv("TRACKER_API_URL", "http://tracker-api:8081"),
+            "llm_caller": os.getenv("LLM_CALLER_BASE_URL", "http://llm-caller:8082"),
         }
 
         async def check(name, url):
             started = time.monotonic()
             try:
                 async with httpx.AsyncClient(timeout=3) as client:
-                    health_path = "/ready" if name == "llm_gateway" else "/health"
-                    response = await client.get(url.rstrip("/") + health_path)
-                payload = response.json() if response.is_success else {}
+                    response = await client.get(url.rstrip("/") + "/health")
                 result = {
                     "name": name,
                     "health": "healthy" if response.is_success else "unhealthy",
                     "probe_latency_sec": time.monotonic() - started,
                     "at": store.clock(),
                 }
-                if name == "llm_gateway" and response.is_success:
+                if name == "llm_caller" and response.is_success:
                     async with httpx.AsyncClient(timeout=3) as client:
                         metrics_response = await client.get(
                             url.rstrip("/") + "/internal/metrics"
@@ -328,8 +317,10 @@ def install(app, store, objects, principal, worker_available):
                         "active": int(metrics_payload.get("active") or 0),
                         "capacity": int(metrics_payload.get("capacity") or 0),
                         "queued": int(metrics_payload.get("queued") or 0),
-                        "slots_available": int(
-                            metrics_payload.get("slots_available") or 0
+                        "slots_available": max(
+                            0,
+                            int(metrics_payload.get("capacity") or 0)
+                            - int(metrics_payload.get("active") or 0),
                         ),
                         "target_reached": bool(metrics_payload.get("target_reached")),
                         "clients": metrics_payload.get("clients") or {},
@@ -344,9 +335,61 @@ def install(app, store, objects, principal, worker_available):
                 }
 
         fleet = await analytics.fleet()
-        fleet["services"] = await asyncio.gather(
-            *(check(name, url) for name, url in urls.items())
-        )
+        checks = await asyncio.gather(*(check(name, url) for name, url in urls.items()))
+        import aio_pika
+
+        queues = {
+            "ocr-worker": "q.ocr",
+            "chunker-worker": "q.chunker",
+            "sft-worker": "q.sft",
+            "review": "q.review",
+            "publish": "q.publish",
+            "tracker": "q.events",
+        }
+        try:
+            connection = await asyncio.wait_for(
+                aio_pika.connect(os.environ["RABBITMQ_URL"]), 3
+            )
+            try:
+                channel = await connection.channel()
+                for name, queue_name in queues.items():
+                    queue = await channel.declare_queue(queue_name, passive=True)
+                    count = queue.declaration_result.consumer_count
+                    checks.append(
+                        {
+                            "name": name,
+                            "health": "healthy" if count else "unhealthy",
+                            "consumers": count,
+                            "at": store.clock(),
+                        }
+                    )
+                    fleet["workers"].append(
+                        {
+                            "id": queue_name,
+                            "kind": name,
+                            "health": "healthy" if count else "unhealthy",
+                            "capacity": count,
+                            "heartbeat": store.clock(),
+                        }
+                    )
+            finally:
+                await connection.close()
+        except (
+            OSError,
+            asyncio.TimeoutError,
+            aio_pika.exceptions.AMQPException,
+            KeyError,
+        ):
+            checks.extend(
+                {
+                    "name": name,
+                    "health": "unknown",
+                    "consumers": None,
+                    "at": store.clock(),
+                }
+                for name in queues
+            )
+        fleet["services"] = checks
         fleet["telemetry"] = __import__("ops_api.telemetry", fromlist=["status"]).status
         url_template = os.getenv("LANGFUSE_TRACE_URL_TEMPLATE", "")
         fleet["trace_url_template"] = (

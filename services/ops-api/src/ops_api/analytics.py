@@ -160,6 +160,60 @@ class Analytics:
         )
         async with self.store.db.transaction() as conn:
             rows = [dict(row) for row in (await conn.execute(query)).mappings()]
+            if not rows:
+                # Rabbit workers write attempts directly; legacy rollup receipts are absent.
+                raw = (
+                    (
+                        await conn.execute(
+                            select(
+                                attempts.c.started,
+                                attempts.c.ended,
+                                attempts.c.status,
+                                attempts.c.number,
+                                attempts.c.quality,
+                            )
+                            .where(
+                                and_(
+                                    attempts.c.started >= since,
+                                    attempts.c.started < until,
+                                    attempts.c.ended.is_not(None),
+                                )
+                            )
+                            .order_by(attempts.c.started)
+                            .limit(10000)
+                        )
+                    )
+                    .mappings()
+                    .all()
+                )
+                buckets = {}
+                for attempt in raw:
+                    at = int(attempt["started"] // step) * step
+                    point = buckets.setdefault(
+                        at,
+                        {
+                            "at": at,
+                            "calls": 0,
+                            "errors": 0,
+                            "retries": 0,
+                            "generated": None,
+                            "accepted": None,
+                            "duration_sum": 0,
+                            "quality_sum": 0,
+                            "quality_count": 0,
+                        },
+                    )
+                    point["calls"] += 1
+                    point["errors"] += int(attempt["status"] == "failed")
+                    point["retries"] += int(attempt["number"] > 1)
+                    if attempt["ended"] is not None:
+                        point["duration_sum"] += max(
+                            0, attempt["ended"] - attempt["started"]
+                        )
+                    if attempt["quality"] is not None:
+                        point["quality_sum"] += attempt["quality"]
+                        point["quality_count"] += 1
+                rows = list(buckets.values())
             from sqlalchemy import cast, Integer
 
             if self.store.db.test_sqlite:
@@ -236,7 +290,7 @@ class Analytics:
             "from": since,
             "to": until,
             "step_seconds": step,
-            "source": "ops_metric_rollups; published attempt receipts",
+            "source": "ops_metric_rollups or Rabbit SFT attempts",
             "timezone": "UTC",
             "status": "partial" if rows else "no_data",
             "units": {"duration_sum": "seconds", "calls": "attempts"},
@@ -256,7 +310,11 @@ class Analytics:
                 ).mappings()
             ]
             active = (
-                await conn.execute(select(func.count()).select_from(slots))
+                await conn.execute(
+                    select(func.count())
+                    .select_from(jobs)
+                    .where(jobs.c.status == "running")
+                )
             ).scalar_one()
         for row in fleet:
             row["health"] = "healthy" if now - row["heartbeat"] < 30 else "stale"

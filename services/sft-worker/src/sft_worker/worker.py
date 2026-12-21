@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import os
 import uuid
 
@@ -48,7 +49,16 @@ async def execute(event, objects, bucket):
     if not isinstance(result, dict) or result.get("error"):
         raise RuntimeError("SFT orchestrator returned an error")
     data = json.dumps(result, ensure_ascii=False).encode()
-    return await asyncio.to_thread(upload, objects, bucket, data)
+    scores = [
+        value
+        for pair in result.get("final_pairs", [])
+        if isinstance(pair, dict)
+        for value in [pair.get("selection_quality_score", pair.get("final_score"))]
+        if isinstance(value, (int, float)) and math.isfinite(value)
+    ]
+    return await asyncio.to_thread(upload, objects, bucket, data), (
+        sum(scores) / len(scores) if scores else None
+    )
 
 
 async def with_heartbeat(work, client, tracker_url, token, event, lease):
@@ -130,7 +140,7 @@ async def consume(
             if lease is None:
                 continue
             try:
-                artifact = await with_heartbeat(
+                artifact, quality = await with_heartbeat(
                     execute(event, objects, bucket),
                     tracker,
                     tracker_url,
@@ -142,6 +152,7 @@ async def consume(
                     "stage": "sft",
                     "lease": lease,
                     "artifact": artifact,
+                    "quality": quality,
                 }
             except Exception as exc:
                 logging.exception("SFT execution failed")
