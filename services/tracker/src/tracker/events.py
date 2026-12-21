@@ -829,11 +829,16 @@ async def apply_sft_result(pool, event: Envelope, objects, bucket) -> bool:
                     event.job_id,
                 )
                 if counts["total"] and counts["total"] == counts["done"]:
+                    sft_started = await conn.fetchval(
+                        "SELECT min(started) FROM ops_attempts WHERE job_id=$1",
+                        event.job_id,
+                    )
                     await conn.execute(
                         "INSERT INTO ops_stages(job_id,name,status,snapshot,started,updated,ended) "
-                        "VALUES($1,'sft','completed',$2,$3,$3,$3)",
+                        "VALUES($1,'sft','completed',$2,$3,$4,$4)",
                         event.job_id,
                         json.dumps({"chunk_count": counts["total"]}),
+                        sft_started,
                         now,
                     )
                     task_id = str(uuid.uuid4())

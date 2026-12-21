@@ -1,5 +1,20 @@
 # Migration phase report — gates open
 
+## SFT duration and test model env (2026-12-21)
+
+The user's completed job `e2025d0e-2ebe-4e8a-a403-798908feb7d9` produced
+four chunks and two SFT pairs, but Tracker had inserted the SFT stage with
+identical start and end timestamps. Its first real SFT attempt began 937.390
+seconds before stage completion. Tracker now uses the earliest SFT attempt
+timestamp, and migration `003_sft_stage_started.sql` corrected existing zero
+duration rows in the disposable database. The public API and saved local test
+result both report 937.390 seconds for that job.
+
+The ignored OCR, Chunker, SFT and Caller env files were synchronized with the
+model settings in root `.env`, without copying secrets into Git. The disposable
+containers were recreated. The test proxy listeners were absent during this
+check, so no new model request or full-book run was made.
+
 ## User book test follow-up (2026-12-21)
 
 The frontend's nginx 1 MiB default caused HTTP 413 for a 1.6 MiB PDF; its

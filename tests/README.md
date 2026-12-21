@@ -2,6 +2,8 @@
 
 These scripts run without an agent. They need Python 3 and `curl`; `check_results.py --chart` optionally uses matplotlib. Put PDFs in `tests/fixtures/books/` and start the Book2SFT stack first. The default API is `http://localhost:18080`. For an authenticated API, set `OPS_API_TOKEN` in your shell. The token is not written to result files.
 
+For the disposable stack, values in the root `.env` are **not automatically passed** to worker containers. Copy `VLLM_BASE_URL` and `VLLM_API_KEY` to `LLM_BASE_URL` and `LLM_API_KEY` in ignored `deploy/env/llm-caller.env`; copy `VLLM_MODEL_NAME` to `OCR_LLM_MODEL` in `ocr-worker.env`, `CHUNKER_LLM_MODEL` in `chunker-worker.env`, and `VLLM_MODEL_NAME` in `sft-worker.env`. Recreate those containers after changing env files. The workers use RabbitMQ to reach `llm-caller`; only the caller needs the external model URL and key at runtime.
+
 ```bash
 ./tests/scripts/run_single_book.sh --pdf tests/fixtures/sample.pdf --api http://localhost:18080
 ./tests/scripts/run_batch_test.sh --books-dir tests/fixtures/books --api http://localhost:18080
@@ -31,6 +33,8 @@ The report is `tests/results/shadow_compare.json`. Each book must complete on bo
 ## Results and troubleshooting
 
 `single_book_results.json` contains job ID, final status, `stage_seconds` for OCR/Chunker/SFT/Review/Publish, chunk and pair counts, SHA-256 checksum, download URL, total seconds, and any error. The CSV contains one row per PDF with the corresponding stage timings and error. The shadow JSON contains both runs and percentage differences. Generated results and downloaded books are ignored by Git.
+
+SFT time is wall-clock time from the first SFT attempt through completion of the last chunk, including parallel work and retries. Older databases that reported `sft: 0.0` are corrected by Tracker migration `003_sft_stage_started.sql`.
 
 - `API unavailable`: start the stack, check `--api`, and verify `GET /ready`.
 - `HTTP 401/403`: set `OPS_API_TOKEN` for the target stack.
