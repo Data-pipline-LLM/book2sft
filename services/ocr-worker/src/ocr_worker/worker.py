@@ -199,8 +199,10 @@ async def run():
     bucket = os.environ["OPS_S3_BUCKET"]
     tracker_url = os.environ["TRACKER_URL"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
-    bridge = await LLMBridge(connection, "ocr").start()
-    os.environ["OCR_LLM_URL"] = "http://127.0.0.1:8765/v1/chat/completions"
+    bridge = await LLMBridge(
+        connection, "ocr", port=int(os.getenv("LLM_RPC_PORT", "8765"))
+    ).start()
+    os.environ["OCR_LLM_URL"] = f"http://127.0.0.1:{bridge.port}/v1/chat/completions"
     os.environ.pop("OCR_LLM_API_KEY", None)
     channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
     objects = boto3.client("s3", endpoint_url=os.getenv("OPS_S3_ENDPOINT") or None)

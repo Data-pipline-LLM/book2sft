@@ -102,8 +102,11 @@ tests; no real-book acceptance has been run yet.
 
 ## Local processing capacity
 
-The disposable Compose stack runs two OCR consumers, two Chunker consumers,
-and six SFT consumers. Each instance has its own durable outbox volume. The
+The disposable Compose stack runs one container per worker type with two OCR,
+two Chunker and six SFT child processes. Each process has its own durable
+outbox file and LLM reply identity. Set `OCR_PROCESSES`,
+`CHUNKER_PROCESSES` and `SFT_PROCESSES` in their ignored
+`deploy/env/<service>.env` files; the tracked `.env.example` files show defaults. The
 LLM Caller starts with four concurrent requests, grows after successful calls,
 and halves its window on upstream 429 or 503 responses. Its configured ceiling
 is `LLM_CALLER_MAX_CONCURRENCY` in the ignored

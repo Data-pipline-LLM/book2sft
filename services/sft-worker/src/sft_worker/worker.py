@@ -193,9 +193,11 @@ async def run():
     bucket = os.environ["OPS_S3_BUCKET"]
     tracker_url = os.environ["TRACKER_URL"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
-    bridge = await LLMBridge(connection, "sft").start()
-    os.environ["VLLM_BASE_URL"] = "http://127.0.0.1:8765/v1"
-    os.environ["VLLM_BASE_URLS"] = "http://127.0.0.1:8765/v1"
+    bridge = await LLMBridge(
+        connection, "sft", port=int(os.getenv("LLM_RPC_PORT", "8765"))
+    ).start()
+    os.environ["VLLM_BASE_URL"] = f"http://127.0.0.1:{bridge.port}/v1"
+    os.environ["VLLM_BASE_URLS"] = f"http://127.0.0.1:{bridge.port}/v1"
     os.environ["VLLM_API_KEY"] = "local-rpc"
     os.environ["SFT_LLM_MAX_ATTEMPTS"] = "1"
     os.environ["SFT_LLM_RPC_TIMEOUT"] = "7200"

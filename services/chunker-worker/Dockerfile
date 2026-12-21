@@ -12,4 +12,4 @@ COPY packages/ /app/packages/
 RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
 USER worker
 VOLUME /data
-CMD ["python", "-m", "chunker_worker.worker"]
+CMD ["python", "-m", "chunker_worker.pool"]

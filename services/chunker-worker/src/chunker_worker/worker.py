@@ -199,8 +199,12 @@ async def run():
     bucket = os.environ["OPS_S3_BUCKET"]
     tracker_url = os.environ["TRACKER_URL"]
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
-    bridge = await LLMBridge(connection, "chunker").start()
-    os.environ["CHUNKER_LLM_URL"] = "http://127.0.0.1:8765/v1/chat/completions"
+    bridge = await LLMBridge(
+        connection, "chunker", port=int(os.getenv("LLM_RPC_PORT", "8765"))
+    ).start()
+    os.environ["CHUNKER_LLM_URL"] = (
+        f"http://127.0.0.1:{bridge.port}/v1/chat/completions"
+    )
     os.environ.pop("CHUNKER_LLM_API_KEY", None)
     os.environ["CHUNKER_LLM_TIMEOUT"] = "7200"
     for key in ("CHUNKER_LLM_URLS", "CHUNKER_LLM_HOST", "CHUNKER_LLM_PORTS"):

@@ -145,7 +145,7 @@ async def run():
         )
     maximum = int(os.getenv("LLM_CALLER_MAX_CONCURRENCY", "32"))
     queue_limit = int(os.getenv("LLM_CALLER_QUEUE_LIMIT", "32"))
-    if not 1 <= maximum <= 256 or not 1 <= queue_limit <= 10000:
+    if not 1 <= maximum <= 1024 or not 1 <= queue_limit <= 10000:
         raise ValueError("invalid LLM caller concurrency or queue limit")
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     try:

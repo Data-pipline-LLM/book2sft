@@ -16,7 +16,7 @@ component "Operations API\njobs, downloads, monitoring" as Ops
 database "PostgreSQL\nstate + outbox" as DB
 component "Tracker + claim API\nstate machine, relay, fan-in\nlease + epoch fence" as Tracker
 queue "RabbitMQ\ncommands, events, task queues\nLLM request / reply / retry / DLQ" as MQ
-rectangle "Independent workers\nOCR | Chunker | SFT x3\nReview | Publish" as Workers
+rectangle "One container per worker type\nOCR: 2 processes | Chunker: 2 processes\nSFT: 6 processes | Review | Publish" as Workers
 database "MinIO\nPDF + artifacts" as Store
 component "LLM Caller\nadaptive concurrency + retry" as Caller
 cloud "LLM endpoint" as LLM
