@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 import tempfile
 import threading
@@ -75,7 +76,8 @@ class StandaloneScriptsTest(unittest.TestCase):
 
     def call(self, name, *args):
         return subprocess.run([str(ROOT / "tests/scripts" / name), *map(str, args)],
-                              cwd=ROOT, capture_output=True, text=True, timeout=30)
+                              cwd=ROOT, capture_output=True, text=True, timeout=30,
+                              env={**os.environ, "BOOK2SFT_TEST_PROXY_RELAY": "0"})
 
     def test_single_batch_and_shadow(self):
         with tempfile.TemporaryDirectory() as tmp:

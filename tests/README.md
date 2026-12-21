@@ -1,6 +1,6 @@
 # Standalone book tests
 
-These scripts run without an agent. They need Python 3 and `curl`; install `tqdm` with `python3 -m pip install tqdm` for live progress bars. Without it, stage changes are printed as text. `check_results.py --chart` optionally uses matplotlib. Put PDFs in `tests/fixtures/books/` and start the Book2SFT stack first. The default API is `http://localhost:18080`. For an authenticated API, set `OPS_API_TOKEN` in your shell. The token is not written to result files.
+These scripts run without an agent. They need Python 3 and `curl`; install `tqdm` with `python3 -m pip install tqdm` for live progress bars. Without it, stage changes are printed as text. `check_results.py --chart` optionally uses matplotlib. Put PDFs in `tests/fixtures/books/` and start the Book2SFT stack first. The default API is `http://localhost:18080`. For an authenticated API, set `OPS_API_TOKEN` in your shell. The token is not written to result files. When the disposable caller env uses a host SOCKS proxy, the runners additionally need Docker and `socat`.
 
 For the disposable stack, values in the root `.env` are **not automatically passed** to worker containers. Copy `VLLM_BASE_URL` and `VLLM_API_KEY` to `LLM_BASE_URL` and `LLM_API_KEY` in ignored `deploy/env/llm-caller.env`; copy `VLLM_MODEL_NAME` to `OCR_LLM_MODEL` in `ocr-worker.env`, `CHUNKER_LLM_MODEL` in `chunker-worker.env`, and `VLLM_MODEL_NAME` in `sft-worker.env`. Recreate those containers after changing env files. The workers use RabbitMQ to reach `llm-caller`; only the caller needs the external model URL and key at runtime.
 
@@ -52,11 +52,4 @@ The test suite can verify script logic without an LLM: `python3 -m pytest -q tes
 
 For a light model connectivity check through the test-only SOCKS5 proxy, use `python3 tools/acceptance/model_connection_probe.py --env .env --proxy socks5h://localhost:1080 --chat`. The probe sends one output token. Proxy settings belong to this test command, not production code.
 
-If the test model is reachable only through a SOCKS5 proxy bound to the host's loopback address, expose that proxy **only to Docker's host-gateway address** for the test session. With `socat` installed, run the following in a separate terminal and keep it open during tests:
-
-```bash
-gateway=$(docker exec book2sft-migration-test-llm-caller-1 getent hosts host.docker.internal | awk '{print $1}')
-socat "TCP-LISTEN:1081,bind=$gateway,reuseaddr,fork" TCP:127.0.0.1:1080
-```
-
-In ignored `deploy/env/llm-caller.env`, set `ALL_PROXY=socks5://host.docker.internal:1081` alongside the model URL and key, then recreate `llm-caller`. The proxy forwarding and env entry are for the disposable test stack only; production does not require either. To check reachability without a book run, request `/v1/models` from inside the caller container.
+If the test model is reachable only through SOCKS5 on host `127.0.0.1:1080`, put `ALL_PROXY=socks5://host.docker.internal:1081` in ignored `deploy/env/llm-caller.env` and recreate `llm-caller`. The three runner scripts now open a relay bound only to Docker's host-gateway address, verify `/v1/models` from inside the caller, run the test, and close the relay. They fail before uploading a PDF when the proxy is unavailable. You do not need a separate `socat` terminal. Set `BOOK2SFT_TEST_SOCKS_HOST`, `BOOK2SFT_TEST_SOCKS_PORT`, or `BOOK2SFT_CALLER_CONTAINER` only if your local test setup differs. The relay and proxy env are for the disposable test stack only; production does not use either.
