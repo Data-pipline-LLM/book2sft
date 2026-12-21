@@ -26,6 +26,10 @@ DEFAULT_RESULTS = ROOT / "tests/results"
 STAGES = ("ocr", "chunker", "sft", "review", "publish")
 
 
+class TransientAPIError(RuntimeError):
+    pass
+
+
 def progress_state(job):
     done = {row["name"] for row in job.get("stages", []) if row.get("status") == "completed"}
     current = next((name for name in STAGES if name not in done), "completed")
@@ -54,9 +58,10 @@ def request(api, path, token, timeout=30):
         with urlopen(Request(api.rstrip("/") + path, headers=headers), timeout=timeout) as response:
             return response.read(), response.headers
     except HTTPError as exc:
-        raise RuntimeError(f"HTTP {exc.code} on {path}: {exc.read(300).decode(errors='replace')}") from exc
+        error = TransientAPIError if exc.code in {502, 503, 504} else RuntimeError
+        raise error(f"HTTP {exc.code} on {path}: {exc.read(300).decode(errors='replace')}") from exc
     except URLError as exc:
-        raise RuntimeError(f"API unavailable at {api}: {exc.reason}") from exc
+        raise TransientAPIError(f"API unavailable at {api}: {exc.reason}") from exc
 
 
 def json_get(api, path, token):
@@ -124,7 +129,16 @@ def run_book(pdf, api, token, timeout, interval, results):
         logging.info("job %s submitted", jid)
         deadline = time.monotonic() + timeout
         while True:
-            job = json_get(api, f"/v1/ops/jobs/{jid}", token)
+            try:
+                job = json_get(api, f"/v1/ops/jobs/{jid}", token)
+            except TransientAPIError as exc:
+                logging.warning("job %s status temporarily unavailable: %s", jid, exc)
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"job {jid} status unavailable after {timeout}s") from exc
+                if bar:
+                    bar.set_postfix_str("API unavailable; retrying")
+                time.sleep(min(interval, max(0, deadline - time.monotonic())))
+                continue
             status = job["status"]
             logging.info("job %s status %s", jid, status)
             completed, label = progress_state(job)

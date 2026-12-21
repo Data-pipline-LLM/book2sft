@@ -21,6 +21,8 @@ SPEC.loader.exec_module(RUNNER)
 
 
 class API(BaseHTTPRequestHandler):
+    flaky_requests = 0
+
     def log_message(self, *_):
         pass
 
@@ -38,9 +40,19 @@ class API(BaseHTTPRequestHandler):
         if self.path != "/v1/jobs":
             return self.send(404, {})
         body = self.rfile.read(int(self.headers["Content-Length"]))
-        self.send(202, {"job_id": "sample-failed" if b'filename="failed.pdf"' in body else "sample-job"})
+        jid = "sample-failed" if b'filename="failed.pdf"' in body else (
+            "sample-flaky" if b'filename="flaky.pdf"' in body else "sample-job"
+        )
+        self.send(202, {"job_id": jid})
 
     def do_GET(self):
+        if self.path == "/v1/ops/jobs/sample-flaky":
+            API.flaky_requests += 1
+            if API.flaky_requests == 1:
+                return self.send(503, {})
+            return self.send(200, {"status": "failed", "chunks": {"failed": 1}})
+        if self.path == "/v1/ops/jobs/sample-flaky/stages":
+            return self.send(200, {"items": []})
         if self.path == "/v1/ops/jobs/sample-job":
             return self.send(200, {"status": "completed", "stages": [
                 {"name": name, "status": "completed"}
@@ -130,6 +142,18 @@ class StandaloneScriptsTest(unittest.TestCase):
             self.assertNotEqual(run.returncode, 0)
             row = json.loads((result / "single_book_results.json").read_text())
             self.assertIn("1 SFT chunk(s) failed", row["error"])
+
+    def test_temporary_503_keeps_polling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = Path(tmp) / "flaky.pdf"
+            pdf.write_bytes(PDF.read_bytes())
+            run = self.call("run_single_book.sh", "--pdf", pdf, "--api", self.api,
+                            "--poll", "0.01", "--results-dir", Path(tmp) / "results")
+            self.assertNotEqual(run.returncode, 0)
+            row = json.loads((Path(tmp) / "results/single_book_results.json").read_text())
+            self.assertEqual(row["job_id"], "sample-flaky")
+            self.assertIn("1 SFT chunk(s) failed", row["error"])
+            self.assertEqual(API.flaky_requests, 2)
 
     def test_progress_identifies_sft_chunk_counts(self):
         self.assertEqual(RUNNER.progress_state({"status": "queued", "stages": []}),
