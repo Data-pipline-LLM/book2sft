@@ -37,6 +37,7 @@ def test_sft_execute_preserves_run_payload_and_uploads_result(monkeypatch):
         "idem",
         {"chunk": {"text": "probe"}, "request": request},
     )
-    artifact = asyncio.run(worker.execute(event, Objects(), "bucket"))
+    artifact, quality = asyncio.run(worker.execute(event, Objects(), "bucket"))
     assert seen["payload"] == request
+    assert quality is None
     assert artifact["sha256"] == hashlib.sha256(seen["stored"]["Body"]).hexdigest()

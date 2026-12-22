@@ -1,70 +1,49 @@
-"""Extract the OCR JSON shape consumed by the supplied Persian chunker."""
+"""External OCR API adapter that emits the chunker's internal page shape."""
 
-import base64
 import json
 import os
 
-import fitz
 import httpx
 
 
-def vision_ocr(image: bytes) -> str:
-    url = os.environ["OCR_LLM_URL"]
-    model = os.environ["OCR_LLM_MODEL"]
-    if not url or not model:
-        raise ValueError("OCR_LLM_URL and OCR_LLM_MODEL are required for scanned PDFs")
-    headers = {}
-    if key := os.getenv("OCR_LLM_API_KEY"):
-        headers["Authorization"] = f"Bearer {key}"
-    response = httpx.post(
-        url,
-        headers=headers,
-        json={
-            "model": model,
-            "temperature": 0,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": "Transcribe every visible word on this page exactly, preserving Persian text and reading order. Return only the transcription. Do not summarize or add text.",
-                        },
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": "data:image/png;base64,"
-                                + base64.b64encode(image).decode()
-                            },
-                        },
-                    ],
-                }
-            ],
-        },
-        timeout=7200,
-    )
-    response.raise_for_status()
-    content = response.json()["choices"][0]["message"]["content"]
-    if not isinstance(content, str) or not content.strip():
-        raise ValueError("OCR LLM returned no page text")
-    return content.strip()
-
-
 def extract(pdf: bytes) -> bytes:
+    address = os.environ["OCR_ADDRESS"].strip()
+    key = os.environ["OCR_API_KEY"].strip()
+    if not address or not key:
+        raise ValueError("OCR_ADDRESS and OCR_API_KEY are required")
+    base = address if "://" in address else "http://" + address
+    with httpx.Client(
+        proxy=os.getenv("OCR_PROXY_URL") or None,
+        timeout=httpx.Timeout(7200, connect=30),
+        trust_env=False,
+    ) as client:
+        response = client.post(
+            base.rstrip("/") + "/ocr/pdf",
+            headers={"Authorization": "Bearer " + key},
+            files={"pdf_file": ("book.pdf", pdf, "application/pdf")},
+            data={
+                "prompt_mode": os.getenv("OCR_PROMPT_MODE", "prompt_layout_all_en"),
+                "post_correct": "false",
+                "quality_retry": "true",
+                "quality_max_retries": "1",
+            },
+        )
+    response.raise_for_status()
+    result = response.json()
+    if not isinstance(result, dict) or not isinstance(result.get("pages"), list):
+        raise ValueError("OCR API returned no pages")
     pages = []
-    with fitz.open(stream=pdf, filetype="pdf") as document:
-        if not document.page_count:
-            raise ValueError("PDF has no pages")
-        for index, page in enumerate(document):
-            blocks = [
-                {"category": "Text", "text": block[4].strip()}
-                for block in page.get_text("blocks")
-                if block[6] == 0 and block[4].strip()
-            ]
-            if not blocks:
-                image = page.get_pixmap(matrix=fitz.Matrix(2, 2)).tobytes("png")
-                blocks = [{"category": "Text", "text": vision_ocr(image)}]
-            pages.append({"page_no": index + 1, "blocks": blocks})
+    for index, page in enumerate(result["pages"]):
+        if not isinstance(page, dict) or not isinstance(page.get("cells"), list):
+            raise ValueError("OCR API returned an invalid page")
+        blocks = [
+            cell
+            for cell in page["cells"]
+            if isinstance(cell, dict)
+            and isinstance(cell.get("text"), str)
+            and cell["text"].strip()
+        ]
+        pages.append({"page_no": index + 1, "blocks": blocks})
     if not any(page["blocks"] for page in pages):
-        raise ValueError("OCR found no text in PDF")
+        raise ValueError("OCR API found no text in PDF")
     return json.dumps({"pages": pages}, ensure_ascii=False).encode()

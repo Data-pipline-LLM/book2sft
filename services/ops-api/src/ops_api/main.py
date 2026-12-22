@@ -1,4 +1,4 @@
-"""Production operations API factory; legacy generation implementation is reused by workers."""
+"""Production operations API factory."""
 
 import os
 import asyncio
@@ -21,7 +21,7 @@ def configured_app():
     )
 
     async def workflow_ready():
-        # Durable submission is allowed while workers/Temporal recover; the
+        # Durable submission is allowed while workers recover; the
         # outbox retains intents. It is not an execution-success acknowledgement.
         return os.getenv("OPS_ACCEPT_SUBMISSIONS", "true").lower() == "true"
 
@@ -32,25 +32,12 @@ def configured_app():
             asyncio.to_thread(objects.client.head_bucket, Bucket=objects.bucket),
             timeout=5,
         )
-        if os.getenv("OPS_ENGINE", "temporal").lower() == "rabbit":
-            import aio_pika
+        import aio_pika
 
-            broker = await asyncio.wait_for(
-                aio_pika.connect(os.environ["RABBITMQ_URL"]), timeout=5
-            )
-            await broker.close()
-            return
-        from temporalio.client import Client
-
-        client = await asyncio.wait_for(
-            Client.connect(
-                os.getenv("TEMPORAL_ADDRESS", "temporal:7233"),
-                namespace=os.getenv("TEMPORAL_NAMESPACE", "default"),
-            ),
-            timeout=5,
+        broker = await asyncio.wait_for(
+            aio_pika.connect(os.environ["RABBITMQ_URL"]), timeout=5
         )
-        if not await asyncio.wait_for(client.service_client.check_health(), timeout=5):
-            raise RuntimeError("workflow health check failed")
+        await broker.close()
 
     app.state.readiness = readiness
     return app

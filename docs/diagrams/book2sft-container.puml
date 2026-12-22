@@ -1,0 +1,49 @@
+@startuml Book2SFT_Container
+' C4 level 2: primary runtime containers; detailed service instances in deployment view.
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 55
+actor "User / operator" as user
+rectangle "Browser UI\n[JavaScript]" as browser #DDEEFF
+package "Book2SFT operations system" #F4F8FD {
+  rectangle "Operations API\n[FastAPI]" as api #DDEEFF
+  rectangle "Workflow + stage workers\n[Python / Temporal SDK]" as worker #DDEEFF
+  rectangle "Cleanup worker\n[Python]" as cleanup #DDEEFF
+  rectangle "LLM gateway\n[FastAPI]" as gateway #DDEEFF
+  rectangle "Temporal\n[Workflow engine and task queues]" as temporal #EAF6EA
+  database "Operations PostgreSQL\n[Jobs, commands, checkpoints]" as opsdb #FFF2D6
+  database "Temporal PostgreSQL\n[Workflow history]" as temporaldb #FFF2D6
+  database "MinIO\n[Input and output objects]" as minio #FFF2D6
+  rectangle "Chunker\n[OCR and semantic chunks]" as chunker #EAF6EA
+  rectangle "SFT services\n[Orchestrator, generator, assessment, quality]" as sft #EAF6EA
+}
+cloud "OCR endpoint\n[Configured service]" as ocr
+cloud "Model endpoint\n[Configured service]" as model
+user --> browser
+browser --> api
+api --> opsdb
+api --> minio
+worker --> temporal
+worker --> opsdb
+worker --> minio
+worker --> chunker
+worker --> sft
+cleanup --> opsdb
+cleanup --> minio
+temporal --> temporaldb
+chunker --> ocr
+chunker --> gateway
+sft --> gateway
+gateway --> model
+note bottom of api
+The legacy API is an alternative deployment.
+See the separate legacy-flow diagram.
+end note
+legend bottom
+C4 level 2: boxes are running containers or grouped sibling services.
+The deployment view expands the SFT service group and optional observability services.
+endlegend
+@enduml

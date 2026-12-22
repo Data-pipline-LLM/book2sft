@@ -1,0 +1,23 @@
+@startuml Book2SFT_System_Context
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam linetype ortho
+actor "Book uploader / operator" as user
+rectangle "Book2SFT\n[System under study]\nTurns PDF or OCR text into reviewed SFT datasets" as system #DDEEFF
+rectangle "Chunker\n[External system / sibling repository]" as chunker #EEEEEE
+rectangle "SFT construction pipeline\n[External system / sibling repository]" as sft #EEEEEE
+rectangle "OCR service\n[Configured external endpoint]" as ocr #EEEEEE
+rectangle "Model endpoint\n[Configured external endpoint]" as model #EEEEEE
+rectangle "Observability backend\n[Optional]" as observe #EEEEEE
+user --> system : Uploads books; monitors jobs; downloads datasets
+system --> chunker : OCR and semantic chunking jobs
+system --> sft : Generate, assess and select training pairs
+chunker --> ocr : Extract PDF text
+chunker --> model : Model calls via gateway
+sft --> model : Model calls via gateway
+system ..> observe : Optional traces and metrics
+legend bottom
+C4 level 1: system context. Sibling repositories and configured endpoints are outside this repository's system boundary.
+endlegend
+@enduml

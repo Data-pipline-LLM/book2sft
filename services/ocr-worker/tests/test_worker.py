@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 import fitz
+import httpx
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ocr_worker.worker import execute
@@ -12,12 +14,32 @@ from ocr_worker import local
 from packages.contracts import Envelope
 
 
-def test_local_ocr_preserves_chunker_input_shape():
+def test_external_ocr_preserves_chunker_input_shape(monkeypatch):
     pdf = fitz.open()
-    page = pdf.new_page()
-    page.insert_text((72, 72), "Book text")
+    pdf.new_page()
     content = pdf.tobytes()
     digest = hashlib.sha256(content).hexdigest()
+    seen = []
+    options = []
+
+    def respond(request):
+        seen.append(request)
+        return httpx.Response(200, json={"pages": [{"page_no": 0, "cells": [
+            {"category": "Text", "text": "متن کتاب", "bbox": [1, 2, 3, 4]}
+        ]}]})
+
+    client = httpx.Client
+
+    def fake_client(**kwargs):
+        options.append(kwargs)
+        return client(
+            transport=httpx.MockTransport(respond),
+            **{k: v for k, v in kwargs.items() if k != "proxy"},
+        )
+    monkeypatch.setattr(local.httpx, "Client", fake_client)
+    monkeypatch.setenv("OCR_ADDRESS", "https://ocr.example.test")
+    monkeypatch.setenv("OCR_API_KEY", "test-secret")
+    monkeypatch.delenv("OCR_PROXY_URL", raising=False)
 
     class Body:
         def iter_chunks(self, chunk_size):
@@ -35,56 +57,39 @@ def test_local_ocr_preserves_chunker_input_shape():
 
     objects = Objects()
     event = Envelope(
-        "event",
-        "ocr.requested",
-        1,
-        "job",
-        "book",
-        None,
-        1,
-        1,
-        "ocr:job:1",
-        {"input_object": {"key": "a" * 32 + "/" + digest, "sha256": digest}},
+        "event", "ocr.requested", 1, "job", "book", None, 1, 1,
+        "ocr:job:1", {"input_object": {"key": "a" * 32 + "/" + digest, "sha256": digest}},
     )
-
-    async def run():
-        loop = asyncio.get_running_loop()
-
-        def tick():
-            loop.call_later(0.01, tick)
-
-        tick()
-        return await execute(event, objects, "bucket")
-
-    artifact = asyncio.run(run())
+    artifact = asyncio.run(execute(event, objects, "bucket"))
     parsed = json.loads(objects.saved["Body"])
-    assert parsed["pages"][0]["blocks"][0]["text"] == "Book text"
+    assert parsed["pages"][0]["page_no"] == 1
+    assert parsed["pages"][0]["blocks"][0]["text"] == "متن کتاب"
+    assert parsed["pages"][0]["blocks"][0]["bbox"] == [1, 2, 3, 4]
     assert artifact["sha256"] == hashlib.sha256(objects.saved["Body"]).hexdigest()
+    assert seen[0].url.path == "/ocr/pdf"
+    assert seen[0].headers["authorization"] == "Bearer test-secret"
+    assert b'name="pdf_file"' in seen[0].content
+    assert b'name="quality_retry"' in seen[0].content
+    assert options[0]["proxy"] is None and options[0]["trust_env"] is False
 
 
-def test_scanned_page_uses_only_vision_llm(monkeypatch):
-    pdf = fitz.open()
-    pdf.new_page()
-    calls = []
+def test_external_ocr_error_does_not_fall_back(monkeypatch):
+    client = httpx.Client
+    options = []
 
-    def fake_post(url, **kwargs):
-        calls.append((url, kwargs["json"]))
-
-        class Response:
-            def raise_for_status(self):
-                pass
-
-            def json(self):
-                return {"choices": [{"message": {"content": "متن کتاب"}}]}
-
-        return Response()
-
-    monkeypatch.setenv("OCR_LLM_URL", "http://llm/v1/chat/completions")
-    monkeypatch.setenv("OCR_LLM_MODEL", "vision-model")
-    monkeypatch.setattr(local.httpx, "post", fake_post)
-    result = json.loads(local.extract(pdf.tobytes()))
-    assert result["pages"][0]["blocks"][0]["text"] == "متن کتاب"
-    assert calls[0][0] == "http://llm/v1/chat/completions"
-    assert calls[0][1]["messages"][0]["content"][1]["image_url"]["url"].startswith(
-        "data:image/png;base64,"
-    )
+    def fake_client(**kwargs):
+        options.append(kwargs)
+        return client(
+            transport=httpx.MockTransport(
+                lambda _: httpx.Response(401, json={"detail": "invalid key"})
+            ),
+            **{k: v for k, v in kwargs.items() if k != "proxy"},
+        )
+    monkeypatch.setattr(local.httpx, "Client", fake_client)
+    monkeypatch.setenv("OCR_ADDRESS", "https://ocr.example.test")
+    monkeypatch.setenv("OCR_API_KEY", "bad-key")
+    monkeypatch.setenv("OCR_PROXY_URL", "socks5://host.docker.internal:1081")
+    with pytest.raises(httpx.HTTPStatusError) as error:
+        local.extract(b"%PDF-test")
+    assert error.value.response.status_code == 401
+    assert options[0]["proxy"] == "socks5://host.docker.internal:1081"

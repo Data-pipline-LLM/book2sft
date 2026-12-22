@@ -51,14 +51,13 @@ explicit listed-model call returned 200. The probe prints no key, model name
 or response body and does not configure a proxy for production. Evidence is
 in `reports/acceptance/model-proxy-probe.txt`.
 
-Each worker needs its model name (`OCR_LLM_MODEL`, `CHUNKER_LLM_MODEL`,
-`VLLM_MODEL_NAME`). The upstream URL and optional key belong only in
-`deploy/env/llm-caller.env`: use a shared `LLM_BASE_URL`, or set all three
-`LLM_OCR_BASE_URL`, `LLM_CHUNKER_BASE_URL`, `LLM_SFT_BASE_URL` values.
-Per-profile keys are `LLM_OCR_API_KEY`, `LLM_CHUNKER_API_KEY`, and
-`LLM_SFT_API_KEY`; `LLM_API_KEY` is a shared fallback. The older
-`OCR_LLM_URL` and `SFT_LLM_URL` names do not configure upstream calls in
-the Rabbit workers. Keep real env files under `deploy/env/`; Git ignores them.
+OCR needs `OCR_ADDRESS` and `OCR_API_KEY` in `deploy/env/ocr-worker.env` and
+calls the external `/ocr/pdf` API. `OCR_PROXY_URL` is optional for local tests
+and remains unset in production. Chunker and SFT need their model names
+(`CHUNKER_LLM_MODEL`, `VLLM_MODEL_NAME`). Their upstream URL and optional key
+belong in `deploy/env/llm-caller.env`: use shared `LLM_BASE_URL` and
+`LLM_API_KEY`, or set `LLM_CHUNKER_*` and `LLM_SFT_*` overrides. Keep real env
+files under `deploy/env/`; Git ignores them.
 
 `python -m tools.migration.live_llm_e2e` checks env consistency without
 connecting to a model. A missing value causes the runner scripts to print

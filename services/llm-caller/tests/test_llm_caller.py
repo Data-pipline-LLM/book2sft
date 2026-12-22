@@ -17,14 +17,14 @@ def test_window_grows_and_halves_on_overload():
     window.success()
     assert window.size == 2
     window.success()
-    assert window.size == 3
-    window.success()
     assert window.size == 4
+    window.success()
+    assert window.size == 8
     window.overload()
-    assert window.size == 2 and window.ssthresh == 2 and window.successes == 0
+    assert window.size == 4 and window.ssthresh == 4 and window.successes == 0
     for _ in range(20):
         window.success()
-    assert window.size > 2
+    assert window.size > 4
 
 
 def test_failed_work_demotes_without_blocking_fresh_work():

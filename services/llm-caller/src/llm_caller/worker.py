@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import os
-
+import aio_pika
 import httpx
 
 from packages.contracts import LLMRequest, LLMResponse
@@ -75,7 +75,6 @@ class Caller:
             asyncio.create_task(self.process(*item))
 
     async def process(self, message, request, failures):
-        import aio_pika
 
         client = self.clients.setdefault(
             self.client_id(request), {"active": 0, "completed": 0, "failed": 0}
@@ -88,7 +87,9 @@ class Caller:
                 self.window.success()
                 self.completed += 1
                 client["completed"] += 1
-            elif status in {429, 503}:
+            elif status == 502:
+                self.window.timeout()
+            else:
                 self.window.overload()
             if retryable and failures < 4:
                 confirmation = await self.channel.default_exchange.publish(
@@ -106,6 +107,7 @@ class Caller:
                     raise RuntimeError("LLM retry publication was not confirmed")
                 await message.ack()
                 return
+
             result = LLMResponse(request.request_id, 1, status, body)
             if status != 200:
                 self.failed += 1
@@ -136,11 +138,78 @@ class Caller:
                 self.condition.notify()
 
 
-async def run():
-    import aio_pika
 
+
+# from your_module import Caller, LLMRequest
+
+class HealthCheckHandler:
+
+    def __init__(self):
+        self.caller = None
+
+    async def __call__(self, reader, writer):
+        line = await reader.readline()
+        if b"/internal/metrics" in line and self.caller is not None:
+            caller = self.caller
+            body = json.dumps(
+                {
+                    "capacity": caller.window.size,
+                    "active": caller.active,
+                    "queued": sum(len(level) for level in caller.pending.levels),
+                    "total_completed": caller.completed,
+                    "total_failed": caller.failed,
+                    "clients": {
+                        name: {
+                            **values,
+                            "queued": sum(
+                                1
+                                for level in caller.pending.levels
+                                for _, req, _ in level
+                                if caller.client_id(req) == name
+                            ),
+                        }
+                        for name, values in caller.clients.items()
+                    },
+                }
+            ).encode()
+        else:
+            body = b"OK"
+
+        writer.write(
+            b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+            + str(len(body)).encode()
+            + b"\r\n\r\n"
+            + body
+        )
+        await writer.drain()
+        writer.close()
+        await writer.wait_closed()
+
+
+async def consume(source, caller, retry=False):
+
+    async with source.iterator() as messages:
+        async for message in messages:
+            try:
+                request = LLMRequest.from_json(message.body)
+                failures = int(
+                    (message.headers or {}).get("x-llm-failures", 0)
+                )
+                if retry != (1 <= failures <= 4):
+                    raise ValueError("invalid LLM retry level")
+            except (ValueError, TypeError):
+                await message.reject(requeue=False)
+                continue
+
+            if retry:
+                await caller.delayed_put(message, request, failures)
+            else:
+                await caller.put(message, request)
+
+
+async def run():
     profiles = {}
-    for name in ("ocr", "chunker", "sft"):
+    for name in ("chunker", "sft"):
         base = os.getenv(f"LLM_{name.upper()}_BASE_URL") or os.getenv("LLM_BASE_URL")
         if not base:
             raise ValueError(f"LLM_{name.upper()}_BASE_URL or LLM_BASE_URL is required")
@@ -148,11 +217,14 @@ async def run():
             base,
             os.getenv(f"LLM_{name.upper()}_API_KEY") or os.getenv("LLM_API_KEY", ""),
         )
+
     maximum = int(os.getenv("LLM_CALLER_MAX_CONCURRENCY", "32"))
     initial = int(os.getenv("LLM_CALLER_INITIAL_CONCURRENCY", str(min(4, maximum))))
     queue_limit = int(os.getenv("LLM_CALLER_QUEUE_LIMIT", "32"))
+
     if not 1 <= initial <= maximum <= 1024 or not 1 <= queue_limit <= 10000:
         raise ValueError("invalid LLM caller concurrency or queue limit")
+
     connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
     try:
         channel = await connection.channel(
@@ -162,6 +234,7 @@ async def run():
         queue = await channel.declare_queue(
             "q.llm.requests", durable=True, arguments={"x-queue-type": "quorum"}
         )
+
         retry_channel = await connection.channel(
             publisher_confirms=True, on_return_raises=True
         )
@@ -170,69 +243,22 @@ async def run():
             "q.llm.retry", durable=True, arguments={"x-queue-type": "quorum"}
         )
 
-        caller = None
 
-        async def health(reader, writer):
-            line = await reader.readline()
-            if b"/internal/metrics" in line and caller is not None:
-                body = json.dumps(
-                    {
-                        "capacity": caller.window.size,
-                        "active": caller.active,
-                        "queued": sum(len(level) for level in caller.pending.levels),
-                        "total_completed": caller.completed,
-                        "total_failed": caller.failed,
-                        "clients": {
-                            name: {
-                                **values,
-                                "queued": sum(
-                                    1
-                                    for level in caller.pending.levels
-                                    for _, req, _ in level
-                                    if caller.client_id(req) == name
-                                ),
-                            }
-                            for name, values in caller.clients.items()
-                        },
-                    }
-                ).encode()
-            else:
-                body = b"OK"
-            writer.write(
-                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
-                + str(len(body)).encode()
-                + b"\r\n\r\n"
-                + body
-            )
-            await writer.drain()
-            writer.close()
-            await writer.wait_closed()
+        handler = HealthCheckHandler()
+        server = await asyncio.start_server(handler, "0.0.0.0", 8082)
 
-        server = await asyncio.start_server(health, "0.0.0.0", 8082)
         async with httpx.AsyncClient(timeout=httpx.Timeout(180, connect=30)) as client:
             caller = Caller(channel, client, profiles, maximum, initial)
+
+
+            handler.caller = caller
+
             dispatcher = asyncio.create_task(caller.dispatch())
 
-            async def consume(source, retry=False):
-                async with source.iterator() as messages:
-                    async for message in messages:
-                        try:
-                            request = LLMRequest.from_json(message.body)
-                            failures = int(
-                                (message.headers or {}).get("x-llm-failures", 0)
-                            )
-                            if retry != (1 <= failures <= 4):
-                                raise ValueError("invalid LLM retry level")
-                        except (ValueError, TypeError):
-                            await message.reject(requeue=False)
-                            continue
-                        if retry:
-                            await caller.delayed_put(message, request, failures)
-                        else:
-                            await caller.put(message, request)
 
-            primary = asyncio.create_task(consume(queue))
-            retries = asyncio.create_task(consume(retry_queue, retry=True))
+            primary = asyncio.create_task(consume(queue, caller))
+            retries = asyncio.create_task(consume(retry_queue, caller, retry=True))
+
             try:
                 await asyncio.gather(primary, retries, dispatcher)
             finally:

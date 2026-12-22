@@ -1,0 +1,58 @@
+@startuml Book2SFT_Deployment
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam linetype ortho
+node "Host / Docker Compose\ncompose.task2.yml" as host {
+  node "Operations image\nDockerfile.operations" as image {
+    artifact "API process" as api
+    artifact "Worker process" as worker
+    artifact "Cleanup process" as cleanup
+    artifact "LLM gateway process" as gateway
+    artifact "Migration / storage-init jobs" as init
+  }
+  node "Data services" as data {
+    database "PostgreSQL: operations" as opsdb
+    database "PostgreSQL: Temporal" as tempdb
+    database "MinIO object store" as minio
+    artifact "Temporal server" as temporal
+  }
+  node "Sibling-repository images" as siblings {
+    artifact "Chunker" as chunker
+    artifact "SFT orchestrator" as sft
+    artifact "Generator" as generator
+    artifact "Assessment" as assessment
+    artifact "Quality" as quality
+  }
+  artifact "OTel collector\noptional profile" as collector
+}
+cloud "Configured OCR endpoint" as ocr
+cloud "Configured model endpoint" as model
+cloud "Optional Langfuse overlay" as langfuse
+api --> opsdb
+api --> minio
+worker --> opsdb
+worker --> temporal
+worker --> minio
+worker --> chunker
+worker --> sft
+cleanup --> opsdb
+cleanup --> minio
+init --> opsdb
+init --> minio
+temporal --> tempdb
+chunker --> ocr
+chunker --> gateway
+sft --> generator
+sft --> assessment
+sft --> quality
+generator --> gateway
+assessment --> gateway
+quality --> gateway
+gateway --> model
+collector ..> langfuse
+legend bottom
+Deployment view of compose.task2.yml. OCR and model endpoints are configured URLs, not guaranteed Compose services.
+The legacy docker-compose.yml is a separate deployment, shown in the container view.
+endlegend
+@enduml

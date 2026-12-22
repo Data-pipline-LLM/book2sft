@@ -11,37 +11,43 @@ skinparam ranksep 35
 
 actor User
 component "Frontend\n:18080" as UI
-component "Web Edge\nREST / SSE" as Edge
-component "Operations API\njobs, downloads, monitoring" as Ops
+component "Operations API\nREST / SSE, jobs, downloads, monitoring" as Ops
 database "PostgreSQL\nstate + outbox" as DB
-component "Tracker + claim API\nstate machine, relay, fan-in\nlease + epoch fence" as Tracker
+component "Tracker\nstate machine, relay, fan-in\nlease + epoch fence" as Tracker
+component "Tracker API\nclaim + heartbeat" as TrackerAPI
 queue "RabbitMQ\ncommands, events, task queues\nLLM request / reply / retry / DLQ" as MQ
-rectangle "One container per worker type\nOCR: 2 processes | Chunker: 2 processes\nSFT: 6 processes | Review | Publish" as Workers
+component "OCR worker\n1 container / 2 processes" as OCR
+rectangle "Other stage workers (current local env)\nChunker: 1 container / 10 processes\nSFT: 1 container / 10 processes\nReview: 1 container | Publish: 1 container" as Workers
 database "MinIO\nPDF + artifacts" as Store
 component "LLM Caller\nadaptive concurrency + retry" as Caller
 cloud "LLM endpoint" as LLM
-component "LLM Gateway\nseparate path" as Gateway #EEEEEE
-component "Temporal / legacy\nretained for old jobs" as Legacy #EEEEEE
+cloud "External OCR API\n/ocr/pdf" as OCRAPI
 
 User --> UI
-UI --> Edge
-Edge --> Ops
+UI --> Ops
 Ops --> DB : jobs / outbox
 DB --> Tracker : state + commands
 Tracker --> MQ : fenced tasks
+MQ --> OCR : q.ocr
 MQ --> Workers : stage queues
-Workers --> Tracker : claim / heartbeat
+OCR --> TrackerAPI : claim / heartbeat
+Workers --> TrackerAPI : claim / heartbeat
+TrackerAPI --> DB : leases + epoch
+OCR --> MQ : done / failed
 Workers --> MQ : done / failed + LLM RPC
+OCR --> Store : PDF / OCR JSON
 Workers --> Store : inputs / outputs
+OCR --> OCRAPI : HTTP Bearer
 Ops --> Store : upload / download
 MQ --> Caller : model requests
 Caller --> MQ : replies
 Caller --> LLM : HTTP
 Ops --> Caller : live metrics
-Ops ..> Legacy
-Gateway ..> LLM
 
 note bottom
+  Default Compose: 13 long-running containers (3 infrastructure + 10 application).
+  Three one-shot containers exit successfully: ops-migrate, migrate,
+  storage-init. They are setup jobs, not extra workers.
   Local evidence: one real PDF completed all five stages;
   its five SFT chunk attempts overlapped. Ten-book acceptance,
   shadow parity and production cutover are still open.

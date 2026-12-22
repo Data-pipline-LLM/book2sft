@@ -38,5 +38,6 @@ def test_processes_have_separate_durable_state(
         "/data/outbox.sqlite",
         *[f"/data/outbox-{i}.sqlite" for i in range(1, count)],
     ]
-    assert len({env["LLM_RPC_ID_FILE"] for _, env in launched}) == count
-    assert [env["LLM_RPC_PORT"] for _, env in launched] == [str(8765 + i) for i in range(count)]
+    if service != "ocr-worker":
+        assert len({env["LLM_RPC_ID_FILE"] for _, env in launched}) == count
+        assert [env["LLM_RPC_PORT"] for _, env in launched] == [str(8765 + i) for i in range(count)]

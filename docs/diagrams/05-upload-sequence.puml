@@ -1,0 +1,62 @@
+@startuml Book2SFT_Upload_to_Output
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+autonumber
+actor User
+participant "Browser" as browser
+participant "Operations API" as api
+participant "PostgreSQL" as db
+participant "MinIO" as minio
+participant "Outbox" as outbox
+participant "Temporal" as temporal
+participant "Stage worker" as worker
+participant "Chunker / OCR" as chunker
+participant "SFT services" as sft
+User -> browser : Select PDF and submit
+browser -> api : POST /v1/jobs (multipart)
+api -> api : Validate signature, size, form
+api -> minio : Store input PDF
+api -> db : Create book, job and pending command
+api --> browser : 202 + job_id
+... asynchronous boundary ...
+outbox -> db : Read pending command
+outbox -> temporal : Start/signal book workflow
+temporal -> worker : OCR activity
+worker -> chunker : Extract text (or skip supplied OCR JSON)
+chunker --> worker : OCR output
+worker -> minio : Save OCR checkpoint
+worker -> db : Commit stage checkpoint
+worker --> temporal : OCR complete
+temporal -> worker : Chunker activity (may be another worker)
+worker -> chunker : Submit OCR text, poll, download chunks.jsonl
+chunker --> worker : Chunks
+worker -> minio : Save chunk checkpoint
+worker -> db : Commit stage checkpoint
+worker --> temporal : Chunker complete
+temporal -> worker : SFT activity (may be another worker)
+loop Chunks, bounded by per-book semaphore
+  worker -> sft : POST /run
+  sft --> worker : Candidate pairs
+  worker -> db : Record attempt and committed output reference
+end
+worker -> sft : Select pairs across book
+sft --> worker : Selected pairs
+worker -> minio : Save SFT files
+worker -> db : Commit SFT checkpoint
+worker --> temporal : SFT complete
+temporal -> worker : Review activity
+worker -> worker : Generate review PDFs
+worker -> minio : Save PDFs
+worker -> db : Commit review checkpoint
+worker --> temporal : Review complete
+temporal -> worker : Publish activity
+worker -> db : Commit final summary and file references
+worker --> temporal : Publish complete
+temporal -> db : Mark job completed via activity
+browser -> api : GET /v1/jobs/{id} or SSE
+api -> db : Read status
+api --> browser : Completed + download references
+browser -> api : GET download
+api -> minio : Read artifact
+api --> browser : Stream output
+@enduml

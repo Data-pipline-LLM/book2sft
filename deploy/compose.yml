@@ -100,14 +100,13 @@ services:
       dockerfile: services/ocr-worker/Dockerfile
     image: ${REGISTRY:-local}/book2sft-ocr-worker:${TAG:-dev}
     env_file: ./env/ocr-worker.env
+    extra_hosts: ["host.docker.internal:host-gateway"]
     restart: unless-stopped
     volumes: [ocr_outbox:/data]
     depends_on:
       tracker-api:
         condition: service_healthy
       rabbitmq:
-        condition: service_healthy
-      llm-caller:
         condition: service_healthy
 
   chunker-worker:
@@ -172,48 +171,17 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  web-edge:
-    build:
-      context: ..
-      dockerfile: services/web-edge/Dockerfile
-    image: ${REGISTRY:-local}/book2sft-web-edge:${TAG:-dev}
-    env_file: ./env/web-edge.env
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    restart: unless-stopped
-    depends_on:
-      ops-api:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health',timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  llm-gateway:
-    build:
-      context: ..
-      dockerfile: services/llm-gateway/Dockerfile
-    image: ${REGISTRY:-local}/book2sft-llm-gateway:${TAG:-dev}
-    env_file: ./env/llm-gateway.env
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   frontend:
     build:
       context: ..
       dockerfile: services/frontend/Dockerfile
     image: ${REGISTRY:-local}/book2sft-frontend:${TAG:-dev}
     env_file: ./env/frontend.env
-    ports: ["127.0.0.1:${FRONTEND_PORT:-8080}:8080"]
+    ports: ["127.0.0.1:${FRONTEND_PORT:-18080}:8080"]
     restart: unless-stopped
     depends_on:
-      web-edge:
-        condition: service_started
+      ops-api:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 10s

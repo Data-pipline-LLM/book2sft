@@ -1,13 +1,13 @@
-# Embedded processing sources
+# Processing sources
 
-The OCR, Chunker, and SFT queue workers no longer call external OCR, Chunker,
-or SFT HTTP services. Tracker remains the claim and result authority.
+The OCR worker calls the external OCR HTTP service. Chunker and SFT run their
+supplied processing code in their own queue workers. Tracker remains the claim
+and result authority.
 
-- OCR: PyMuPDF extracts PDF text blocks. Pages without embedded text are rendered
-  and sent to the configured vision-capable LLM endpoint. The output follows the
-  supplied Chunker input shape: `pages[].blocks[].{category,text}`. The supplied
-  OCR implementation was only an HTTP call to `/ocr/pdf`; exact model parity is
-  unverified.
+- OCR: `POST /ocr/pdf` with Bearer authentication follows `ocr_md.md`. The
+  adapter converts `pages[].cells[]` into the Chunker input shape
+  `pages[].blocks[]`. `OCR_PROXY_URL` is optional for local tests; production
+  sends requests directly.
 - Chunker: `services/chunker-worker/src/chunker_worker/source_v14.py` is an
   unchanged copy of `external_codes/Chunker_Book/src/persian_ocr_chunker_full_llm_v14.py`
   (SHA-256 `3207c54f8e9ccc649b42f1073981bf006918aaa0daa7b53a29541f8ac876bb86`).
@@ -21,7 +21,7 @@ or SFT HTTP services. Tracker remains the claim and result authority.
 
 ## Model request transport
 
-OCR, Chunker and SFT use a loopback OpenAI-compatible facade supplied by
+Chunker and SFT use a loopback OpenAI-compatible facade supplied by
 `packages/contracts/llm_bridge.py`. The facade publishes durable requests to
 `q.llm.requests` and awaits a response on each worker's durable reply queue.
 `llm-caller` alone sends HTTP to the configured model endpoint. It admits
@@ -37,7 +37,7 @@ unit tests with a mocked HTTP client; no real LLM connection was tested.
 
 The compatibility operations API now runs inside Compose. `ops-migrate` creates
 the operational schema before Tracker's additive migration; `storage-init`
-creates the dedicated object bucket. The public edge proxies to `ops-api`.
+creates the dedicated object bucket. The frontend proxies directly to `ops-api`.
 
 Evidence: `reports/migration/empty-db-migration.txt`,
 `reports/migration/embedded-stack-smoke.txt`, and
@@ -47,13 +47,13 @@ or real LLM output parity.
 `reports/migration/backup-restore-live.txt` verifies metadata backup/restore
 including Rabbit outbox bytes. MinIO object bytes need a separate backup.
 
-`reports/migration/embedded-ocr-live.txt` verifies the public upload through
-the embedded OCR stage and cancellation fencing on the disposable Compose stack.
+`reports/migration/embedded-ocr-live.txt` records an earlier embedded OCR test;
+the current external adapter was checked with a one-page scanned PDF.
 
 ## Real model acceptance script
 
-Fill the gitignored `deploy/env/*.env` files from their examples. Set the OCR
-model to one that accepts image input. The first command checks configuration
+Fill the gitignored `deploy/env/*.env` files from their examples. Configure
+`OCR_ADDRESS` and `OCR_API_KEY`. The first command checks configuration
 without contacting the LLM or the stack:
 
 ```bash
@@ -64,7 +64,7 @@ Start the Compose stack with those files, then use a representative PDF that
 should produce at least one accepted training pair:
 
 ```bash
-python -m tools.migration.live_llm_e2e --pdf /path/to/book.pdf --base-url http://127.0.0.1:8080
+python -m tools.migration.live_llm_e2e --pdf /path/to/book.pdf --base-url http://127.0.0.1:18080
 ```
 
 For the ten-book gate, list ten distinct PDF paths after `--pdf`.

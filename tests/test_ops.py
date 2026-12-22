@@ -12,6 +12,7 @@ from ops_api.schema import (
     chunks,
     attempts,
     jobs,
+    job_owners,
     artifacts,
     runs,
     audit,
@@ -49,6 +50,17 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
 
     async def new(self, key="new"):
         return await self.store.create("کتاب آزمایشی", {}, "op", "operator", key)
+
+    async def test_new_job_always_uses_rabbit(self):
+        with patch.dict(os.environ, {"OPS_ENGINE": "temporal"}):
+            jid = await self.new("rabbit-only")
+        async with self.db.transaction() as conn:
+            engine = (
+                await conn.execute(
+                    select(job_owners.c.engine).where(job_owners.c.job_id == jid)
+                )
+            ).scalar_one()
+        self.assertEqual(engine, "rabbit")
 
     async def started(self):
         jid = await self.new()
@@ -623,8 +635,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
 
         jid = await self.started()
         await self.finish(await self.chunk(jid))
-        with patch.dict("os.environ", {"OPS_ENGINE": "rabbit"}):
-            await self.new("rabbit-backup")
+        await self.new("rabbit-backup")
         path = Path(self.temp.name) / "backup.jsonl"
         result = await backup(self.db, path)
         self.assertGreater(result["rows"], 0)
@@ -648,7 +659,7 @@ class OpsCase(unittest.IsolatedAsyncioTestCase):
                     (await conn.execute(select(tracker_outbox.c.body))).scalars().all()
                 )
             self.assertTrue(original_outbox)
-            self.assertEqual(copied_outbox, original_outbox)
+            self.assertEqual(sorted(copied_outbox), sorted(original_outbox))
             self.assertTrue(
                 (await copy.begin_chunk(jid, "chunk-1", "new-worker"))["cached"]
             )

@@ -1,6 +1,6 @@
 """Transactional commands, checkpoint publication and query contracts.
 
-Temporal owns scheduling; this repository never schedules work from RAM or SQL.
+RabbitMQ owns scheduling; this repository never schedules work from RAM or SQL.
 """
 
 import hashlib
@@ -181,13 +181,7 @@ class Store:
                 raise ValueError("invalid historical import status")
         if not key or len(key) > 128 or len(title) > 512:
             raise ValueError("invalid idempotency key/title")
-        engine = (
-            "temporal"
-            if historical_status
-            else os.getenv("OPS_ENGINE", "temporal").lower()
-        )
-        if engine not in {"temporal", "rabbit"}:
-            raise ValueError("OPS_ENGINE must be temporal or rabbit")
+        engine = "rabbit"
         semantic_config = dict(config)
         if isinstance(config.get("input_object"), dict):
             semantic_config["input_object"] = {
@@ -241,7 +235,7 @@ class Store:
                     created=now,
                 )
             )
-            if engine == "rabbit" and not historical_status:
+            if not historical_status:
                 await self._rabbit_outbox(
                     conn,
                     cid,
@@ -684,7 +678,7 @@ class Store:
             return valid
 
     async def recover(self, job_id):
-        """Fence a known-dead activity after Temporal confirms its old lease ended."""
+        """Fence a known-dead activity after its old lease ended."""
         async with self.db.transaction() as conn:
             job = await self._job(conn, job_id)
             if job["status"] not in {"running", "recovering"}:

@@ -1,0 +1,29 @@
+@startuml Book2SFT_Legacy_Flow
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+actor User
+participant "Legacy FastAPI\nbackend/main.py" as api
+queue "asyncio.Queue\nprocess memory" as queue
+participant "In-process book worker" as worker
+participant "Chunker service" as chunker
+participant "SFT orchestrator" as sft
+database "Local job files\nSQLite monitoring" as files
+User -> api : POST /v1/jobs
+api -> files : Save input and job.json
+api -> queue : Enqueue job ID
+api --> User : 202 + job_id
+queue -> worker : Dequeue book ID
+worker -> chunker : Submit PDF/OCR, poll, download chunks
+chunker --> worker : chunks.jsonl
+worker -> sft : Generate per chunk; select book pairs
+sft --> worker : SFT results
+worker -> worker : Build review PDFs and final summary
+worker -> files : Save outputs and state
+User -> api : Poll status / SSE / download
+api -> files : Read state and output
+api --> User : Status or file
+legend bottom
+Alternative legacy deployment. One in-process worker owns a book through the whole pipeline.
+This queue is not Temporal and does not provide the new path's durable stage handoff.
+endlegend
+@enduml

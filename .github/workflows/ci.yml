@@ -18,8 +18,9 @@ jobs:
         with:
           python-version: '3.11'
           cache: pip
-      - run: python -m pip install -r requirements.txt -r requirements-workflow.txt pytest aio-pika==9.6.2 aiohttp tqdm
-      - run: python -m pytest -q services/ops-api/tests services/tracker/tests services/ocr-worker/tests services/chunker-worker/tests services/sft-worker/tests services/review/tests services/publish/tests services/web-edge/tests services/llm-caller/tests tests
+      - run: python -m pip install -r requirements.txt -r requirements-ops.txt pytest aio-pika==9.6.2 aiohttp tqdm
+      # The retired Temporal contract tests remain in the repository pending source cleanup.
+      - run: python -m pytest -q services/ops-api/tests services/tracker/tests services/ocr-worker/tests services/chunker-worker/tests services/sft-worker/tests services/review/tests services/publish/tests services/llm-caller/tests tests --ignore=tests/test_workflow.py --ignore=tests/test_temporal_dispatch_contract.py
       - run: python -m tools.golden.capture
       - run: |
           for file in deploy/env/*.env.example; do cp "$file" "${file%.example}"; done

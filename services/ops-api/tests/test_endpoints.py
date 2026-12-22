@@ -56,7 +56,7 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
             (response.status_code, response.json()), (200, {"status": "alive"})
         )
 
-    async def test_live_llm_uses_gateway_service_port(self):
+    async def test_live_llm_uses_caller_service_port(self):
         seen = []
 
         def metrics(request):
@@ -65,17 +65,17 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
 
         client = httpx.AsyncClient
 
-        def gateway_client(**kwargs):
+        def caller_client(**kwargs):
             return client(transport=httpx.MockTransport(metrics), **kwargs)
 
         with patch.dict(os.environ, {}, clear=False), patch.object(
-            web_routes.httpx, "AsyncClient", gateway_client
+            web_routes.httpx, "AsyncClient", caller_client
         ):
-            os.environ.pop("LLM_GATEWAY_BASE_URL", None)
+            os.environ.pop("LLM_CALLER_BASE_URL", None)
             response = await self.client.get("/v1/ops/live-llm")
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["available"])
-        self.assertEqual(seen, ["http://llm-gateway:8080/internal/metrics"])
+        self.assertEqual(seen, ["http://llm-caller:8082/internal/metrics"])
 
     async def test_frontend_override_in_shallow_container_path(self):
         frontend = Path(self.temp.name) / "frontend"

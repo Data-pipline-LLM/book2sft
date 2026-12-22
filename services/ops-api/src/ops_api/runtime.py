@@ -132,7 +132,7 @@ class Runtime:
             ]
 
     async def recover_claims(self, jid):
-        """Only after Temporal's prior activity attempt is closed/expired.
+        """Only after the prior activity attempt is closed or expired.
 
         Each old attempt remains recorded. Old processes cannot publish into a
         newer attempt, even if a remote provider finishes after its lease expires.

@@ -11,7 +11,7 @@ import httpx
 
 
 REQUIRED = {
-    "ocr-worker": ("OCR_LLM_MODEL",),
+    "ocr-worker": ("OCR_ADDRESS", "OCR_API_KEY"),
     "chunker-worker": ("CHUNKER_LLM_MODEL",),
     "sft-worker": ("VLLM_MODEL_NAME", "USE_MOCK_MODEL"),
     "ops-api": ("OPS_ENGINE",),
@@ -50,6 +50,18 @@ def check_config(env_dir: Path) -> None:
     names = set(REQUIRED) | set(STORAGE_SERVICES) | set(TOKEN_SERVICES) | {"llm-caller"}
     configs = {name: read_env(env_dir / f"{name}.env") for name in names}
     infra = read_env(env_dir / "infra.env")
+    for service, key in (
+        ("ops-api", "OPS_DATABASE_URL"),
+        ("tracker", "TRACKER_DATABASE_URL"),
+    ):
+        database = urlsplit(configs[service].get(key, ""))
+        if (
+            unquote(database.username or "") != infra.get("POSTGRES_USER")
+            or unquote(database.password or "") != infra.get("POSTGRES_PASSWORD")
+            or database.hostname != "postgres"
+            or database.path.lstrip("/") != infra.get("POSTGRES_DB")
+        ):
+            raise ValueError(f"{service}.env {key} must match infra.env PostgreSQL settings")
     for service in TOKEN_SERVICES + ("ops-api", "llm-caller"):
         broker = urlsplit(configs[service].get("RABBITMQ_URL", ""))
         if (
@@ -79,7 +91,7 @@ def check_config(env_dir: Path) -> None:
             if not value or "replace-me" in value:
                 raise ValueError(f"{name}.env requires {key}")
     caller = configs["llm-caller"]
-    for profile in ("OCR", "CHUNKER", "SFT"):
+    for profile in ("CHUNKER", "SFT"):
         value = caller.get(f"LLM_{profile}_BASE_URL") or caller.get("LLM_BASE_URL", "")
         if not value or "replace-me" in value:
             raise ValueError(

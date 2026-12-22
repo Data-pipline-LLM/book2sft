@@ -1,24 +1,18 @@
+FROM python:3.11-slim AS build
+COPY requirements-ops.txt /tmp/requirements-ops.txt
+RUN pip install --no-cache-dir --prefix=/install \
+    fastapi==0.124.0 uvicorn==0.44.0 httpx==0.28.1 \
+    python-multipart==0.0.20 aio-pika==9.6.2 \
+    -r /tmp/requirements-ops.txt
+
 FROM python:3.11-slim
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AWS_EC2_METADATA_DISABLED=true OPS_FRONTEND_DIR=/app/frontend
+COPY --from=build /install /usr/local
 WORKDIR /app
-
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-dejavu-core \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt
-
-COPY backend /app/backend
 COPY services/ops-api/src/ /app/
-COPY frontend /app/frontend
-COPY tools /app/tools
-
-RUN mkdir -p /data/jobs
-
+COPY frontend/ /app/frontend/
+COPY packages/ /app/packages/
+RUN useradd --uid 10001 --create-home ops
+USER ops
 EXPOSE 8088
-
-CMD ["sh", "-c", "uvicorn backend.main:app --host ${BOOK2SFT_HOST:-0.0.0.0} --port ${BOOK2SFT_PORT:-8088} --workers 1"]
+CMD ["uvicorn", "ops_api.main:configured_app", "--factory", "--host", "0.0.0.0", "--port", "8088"]

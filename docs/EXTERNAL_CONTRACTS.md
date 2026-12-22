@@ -2,10 +2,18 @@
 
 Source: `backend/ops/pipeline_adapter.py`, `backend/main.py`, and the read-only
 `external_codes/` checkouts. These are the historical external calls preserved
-for the legacy path. The Rabbit workers now embed processing code; see
-`docs/EMBEDDED_PROCESSORS.md`.
+for the legacy path. The current Rabbit OCR adapter uses the separate service
+documented below; see `docs/EMBEDDED_PROCESSORS.md` for other stages.
 
-## OCR and Chunker
+## Current OCR adapter
+
+The Rabbit OCR worker uses the separate service described in `ocr_md.md`:
+`POST /ocr/pdf` with multipart field `pdf_file` and
+`Authorization: Bearer <OCR_API_KEY>`. It maps the returned `pages[].cells[]`
+to the Chunker input `pages[].blocks[]`. Local tests may set `OCR_PROXY_URL`;
+production leaves it unset.
+
+## Historical OCR and Chunker
 
 Both stages currently use `CHUNKER_BASE_URL`. OCR posts a PDF to `POST /v1/jobs`
 as multipart field `pdf_file` with `X-Chunker-Mode: ocr-only`; Chunker posts the

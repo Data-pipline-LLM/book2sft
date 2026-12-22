@@ -34,14 +34,11 @@ def main():
             env = os.environ.copy()
             suffix = "" if index == 0 else "-" + str(index)
             outbox = os.getenv(PREFIX + "_OUTBOX_DB", "/data/outbox.sqlite")
-            identity = os.getenv("LLM_RPC_ID_FILE", "/data/llm-rpc-id")
             env[PREFIX + "_OUTBOX_DB"] = (
                 outbox
                 if index == 0
                 else outbox.removesuffix(".sqlite") + suffix + ".sqlite"
             )
-            env["LLM_RPC_ID_FILE"] = identity + suffix
-            env["LLM_RPC_PORT"] = str(8765 + index)
             children.append(
                 subprocess.Popen([sys.executable, "-m", MODULE + ".worker"], env=env)
             )

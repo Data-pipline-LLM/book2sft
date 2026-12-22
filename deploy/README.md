@@ -2,20 +2,28 @@
 
 `compose.infra.yml` provides PostgreSQL, RabbitMQ and MinIO. `compose.yml`
 provides the application services. Docker build context is the repository root.
-Each worker reads only its own queue. Three SFT worker containers have separate
-persistent SQLite outbox volumes.
+Each worker reads only its own queue and keeps a persistent SQLite outbox.
 
 Copy each `deploy/env/*.env.example` to its matching `.env` file and replace
 the example credentials. Configure `deploy/env/infra.env` for Compose variable
-substitution. These real env files are ignored by Git. Set `LLM_BASE_URL`
+substitution. Set `COMPOSE_PROJECT_NAME` there to reuse an existing stack's
+volumes. These real env files are ignored by Git. Set `LLM_BASE_URL`
 and `LLM_API_KEY` in `deploy/env/llm-caller.env`, or use the per-profile
-`LLM_OCR_*`, `LLM_CHUNKER_*`, and `LLM_SFT_*` overrides. Set model names in
-the corresponding worker env files. The workers send model requests through
-RabbitMQ; only `llm-caller` connects to the model endpoint.
-`USE_MOCK_MODEL=0` is required. The workers no longer call external OCR,
-Chunker or SFT HTTP services. `web-edge` proxies the in-stack `ops-api`.
+`LLM_CHUNKER_*` and `LLM_SFT_*` overrides. Set model names in the corresponding
+worker env files. OCR uses the external `/ocr/pdf` service
+configured by `OCR_ADDRESS` and `OCR_API_KEY` in `ocr-worker.env`; only Chunker
+and SFT send model requests through `llm-caller`. For a local SOCKS test, set
+`OCR_ADDRESS=192.168.130.77:8091` and
+`OCR_PROXY_URL=socks5://host.docker.internal:1081` in the ignored OCR env and
+use `tests/scripts/with_test_proxy.sh`. Its temporary relay forwards Docker
+port 1081 to the host SOCKS proxy at `127.0.0.1:1080`. Production leaves
+`OCR_PROXY_URL` unset and connects directly to its configured OCR address.
+`USE_MOCK_MODEL=0` is required for SFT. Chunker and SFT no longer call external
+Chunker or SFT HTTP services. The frontend proxies API requests directly to
+`ops-api`. `llm-caller` is the only active model request gateway.
 
 ```sh
+python -m tools.migration.live_llm_e2e  # checks env consistency without network calls
 docker compose --env-file deploy/env/infra.env \
   -f deploy/compose.infra.yml -f deploy/compose.yml build
 docker compose --env-file deploy/env/infra.env \
@@ -25,7 +33,7 @@ docker compose --env-file deploy/env/infra.env \
 The one-shot `ops-migrate` and `migrate` services must finish before Tracker
 starts; `storage-init` ensures the MinIO bucket exists. Review
 includes the existing PDF script and licensed DejaVu fonts. `frontend` is the
-only application service with a host port (`FRONTEND_PORT`, default `8080`).
+only application service with a host port (`FRONTEND_PORT`, default `18080`).
 Do not run `docker compose down -v` on a stack with real data or pending worker
 outboxes.
 
