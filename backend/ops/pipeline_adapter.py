@@ -212,13 +212,19 @@ class PipelineAdapter:
                     await self.finish_stage(current, 'ocr')
                     await self.persist(current)
 
-            async def run_one_sft_chunk(self, client, semaphore, current, source, index):
+            async def run_one_sft_chunk(self, client, semaphore, current, source, index, recovery_targets=None):
                 task = asyncio.current_task()
                 all_tasks.add(task)
                 cid = legacy.first_text(source[index].get('id'), source[index].get('original_id'), f'chunk_{index:06d}')
                 try:
                     async with store.db.transaction() as conn:
                         row = (await conn.execute(select(chunks).where(and_(chunks.c.job_id == jid, chunks.c.id == cid)))).mappings().one()
+                    if recovery_targets is not None:
+                        from ..sft_coverage import recovery_chunk_id, pass_ordinal
+                        cid = recovery_chunk_id(cid)
+                        await store.add_chunk(jid, cid, pass_ordinal(len(source), index, recovery_targets), row['input_ref'])
+                        async with store.db.transaction() as conn:
+                            row = (await conn.execute(select(chunks).where(and_(chunks.c.job_id == jid, chunks.c.id == cid)))).mappings().one()
                     if row['status'] in {'completed', 'failed'} and row['output_ref']:
                         cached = json.loads(await adapter.read(row['output_ref']))
                         return index, cached, cached.get('_book2sft', {}).get('elapsed_sec', 0)
@@ -240,7 +246,7 @@ class PipelineAdapter:
                                 with span('book.chunk', attributes=identity, carrier={
                                     'traceparent': f'00-{claim["trace_id"]}-{uuid.uuid4().hex[:16]}-01'}):
                                     result_index, result, elapsed = await super().run_one_sft_chunk(
-                                        client, already_acquired(), current, source, index)
+                                        client, already_acquired(), current, source, index, recovery_targets)
                             finally:
                                 correlation.reset(context_token)
                             ref, manifest = await adapter.put(jid, 'chunk_outputs', encoded(result).encode())

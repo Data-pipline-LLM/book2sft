@@ -59,9 +59,11 @@ SFT_PAIR_CONCURRENCY = max(1, env_int("SFT_PAIR_CONCURRENCY", 2))
 SFT_MAX_PAIRS_PER_CHUNK = max(1, env_int("SFT_MAX_PAIRS_PER_CHUNK", 12))
 SFT_BOOK_MAX_PAIRS = max(0, env_int("SFT_BOOK_MAX_PAIRS", 0))
 SFT_TARGET_PAIRS_PER_PAGE = max(0.0, env_float("SFT_TARGET_PAIRS_PER_PAGE", 1.0))
+SFT_BOOK_RECOVERY_MAX_CHUNKS = max(0, min(256, env_int("SFT_BOOK_RECOVERY_MAX_CHUNKS", 128)))
+SFT_BOOK_RECOVERY_ENABLED = os.getenv("SFT_BOOK_RECOVERY_ENABLED", "1") != "0"
 SFT_MAX_PER_CONCEPT = max(1, env_int("SFT_MAX_PER_CONCEPT", 2))
 SFT_REQUEST_RETRIES = max(0, env_int("SFT_REQUEST_RETRIES", 0))
-SFT_SOURCE_LANGUAGE = os.getenv("SFT_SOURCE_LANGUAGE", "fa")
+SFT_SOURCE_LANGUAGE = os.getenv("SFT_SOURCE_LANGUAGE", "auto")
 SFT_TARGET_LANGUAGE = os.getenv("SFT_TARGET_LANGUAGE", "fa")
 SFT_DEFAULT_DOMAIN = os.getenv("SFT_DEFAULT_DOMAIN", "general")
 SFT_BOOK_SELECTION_TIMEOUT_SEC = max(30.0, env_float("SFT_BOOK_SELECTION_TIMEOUT_SEC", 900.0))
@@ -853,6 +855,11 @@ class JobManager:
         sft["current_targets"] = current_targets[: max(1, SFT_CONCURRENCY)]
         sft["active_chunks"] = len(active)
         message = f"SFT generation: {completed}/{total} chunks"
+        recovery = sft.get("coverage_recovery") or {}
+        if recovery.get("planned_chunks"):
+            done, planned = recovery.get("completed_chunks", 0), recovery["planned_chunks"]
+            message += f" | coverage recovery {done}/{planned}"
+            stage_pct = clamp(100.0 * (completed + done + active_fraction) / max(1, total + planned), 0.0, 100.0)
         if targets_total:
             message += f" | live targets {targets_completed}/{targets_total}"
         await self.set_stage(
@@ -871,11 +878,16 @@ class JobManager:
         job: JobState,
         chunks: list[dict[str, Any]],
         index: int,
+        recovery_targets: list[dict[str, Any]] | None = None,
     ) -> tuple[int, dict[str, Any], float]:
+        from .sft_coverage import pass_ordinal
         chunk = chunks[index]
         chunk_id = first_text(chunk.get("id"), chunk.get("original_id"), f"chunk_{index:06d}")
         telemetry_run_id = f"{job.job_id}-{index:06d}-{uuid.uuid4().hex[:8]}"
         payload = self.build_sft_payload(job, chunks, index, telemetry_run_id)
+        if recovery_targets is not None:
+            payload["metadata"].update(sft_coverage_recovery=True, sft_excluded_targets=recovery_targets)
+        operation_index = pass_ordinal(len(chunks), index, recovery_targets)
         async with semaphore:
             started = time.perf_counter()
             stop_event = asyncio.Event()
@@ -892,7 +904,7 @@ class JobManager:
                         response = await client.post(
                             f"{SFT_ORCHESTRATOR_BASE_URL}/run",
                             json=payload,
-                            headers=self.sft_request_headers(job, index),
+                            headers=self.sft_request_headers(job, operation_index),
                             timeout=SFT_TIMEOUT_SEC,
                         )
                         logger.info("SFT /run END job=%s chunk=%s status=%d elapsed=%.1fs", job.job_id, chunk_id, response.status_code, time.perf_counter() - started)
@@ -922,6 +934,7 @@ class JobManager:
                 "chunk_index": index,
                 "elapsed_sec": elapsed,
                 "telemetry_run_id": telemetry_run_id,
+                "coverage_pass": 1 if recovery_targets is not None else 0,
             }
             return index, result, elapsed
 
@@ -978,6 +991,7 @@ class JobManager:
             await self.fail(job, "SFT_NO_CHUNKS", "No chunks available for SFT generation")
             return
 
+        from .sft_coverage import recovery_plan, training_pair, add_planner_funnel
         sft_dir = self.job_dir(job.job_id) / "sft"
         sft_dir.mkdir(parents=True, exist_ok=True)
         sft_metrics = job.metrics.setdefault("pipeline", {}).setdefault("sft", {})
@@ -1049,6 +1063,8 @@ class JobManager:
                         counts = sft_metrics[key]
                         counts[value] = counts.get(value, 0) + 1
                 planner_metrics = result.get("generation", {}).get("telemetry", {}).get("metrics", {})
+                add_planner_funnel(sft_metrics, planner_metrics)
+                sft_metrics["planner_unverified_topics_omitted"] = sft_metrics.get("planner_unverified_topics_omitted", 0) + int(planner_metrics.get("unified_planner_unverified_topic_omitted") or 0)
                 for reason, count in planner_metrics.get("unified_planner_rejection_counts", {}).items():
                     counts = sft_metrics["planner_rejection_counts"]
                     counts[reason] = counts.get(reason, 0) + count
@@ -1067,61 +1083,121 @@ class JobManager:
                 }
                 await self.update_sft_stage(job, emit=True)
 
-        await self.finish_stage(job, "sft_generation")
-        sft_metrics["generation_wall_sec"] = round(time.monotonic() - generation_started, 3)
         raw_results = [raw_results_by_index[i] for i in sorted(raw_results_by_index)]
         write_jsonl(sft_dir / "sft_raw_results.jsonl", raw_results)
         write_jsonl(sft_dir / "sft_errors.jsonl", errors)
-
         write_json(sft_dir / "sft_metrics.json", sft_metrics)
         if int(sft_metrics.get("failed_chunks") or 0) >= len(chunks):
             await self.fail(job, "SFT_ALL_CHUNKS_FAILED", "Every SFT /run request failed")
             return
 
-        candidates, all_pairs = self.quality_candidates(raw_results)
-        for pair in all_pairs:
-            pair.setdefault("book2sft", {})["job_id"] = job.job_id
-        for pair in candidates:
-            pair.setdefault("book2sft", {})["job_id"] = job.job_id
-        write_jsonl(sft_dir / "all_evaluated_pairs.jsonl", all_pairs)
-        write_jsonl(sft_dir / "quality_pass_candidates.jsonl", candidates)
-
-        await self.set_stage(job, "sft_book_selection", message=f"Book-level selection from {len(candidates)} quality candidates", local_progress=5)
-        selected_pairs: list[dict[str, Any]] = []
-        selection_response: dict[str, Any] = {}
-        selection_started = time.monotonic()
-        if candidates:
-            book_budget = SFT_BOOK_MAX_PAIRS if SFT_BOOK_MAX_PAIRS > 0 else max(1, len(chunks) * SFT_MAX_PAIRS_PER_CHUNK)
-            payload = {
-                "book_id": job.book_title or job.filename,
-                "pairs": candidates,
-                "max_pairs": book_budget,
-                "max_per_concept": SFT_MAX_PER_CONCEPT,
-            }
-            logger.info("SFT selection START job=%s candidates=%d budget=%d", job.job_id, len(candidates), book_budget)
+        book_budget = SFT_BOOK_MAX_PAIRS if SFT_BOOK_MAX_PAIRS > 0 else max(1, len(chunks) * SFT_MAX_PAIRS_PER_CHUNK)
+        selection_wall = 0.0
+        async def select_book(candidates):
+            nonlocal selection_wall
+            if not candidates:
+                return {"book_id": job.book_title or job.filename, "quality_candidate_count": 0,
+                        "selected_count": 0, "selected_pairs": [], "reason": "no_quality_pass_candidates"}
+            payload = {"book_id": job.book_title or job.filename, "pairs": candidates,
+                       "max_pairs": book_budget, "max_per_concept": SFT_MAX_PER_CONCEPT}
+            started = time.monotonic()
             try:
                 async with httpx.AsyncClient(timeout=httpx.Timeout(SFT_BOOK_SELECTION_TIMEOUT_SEC, connect=30.0)) as client:
                     response = await client.post(f"{SFT_ORCHESTRATOR_BASE_URL}/select_instruction_book", json=payload,
                         headers={'X-Service-Token': os.getenv('OPS_SERVICE_TOKEN', '')})
-            except httpx.HTTPError as exc:
-                logger.exception("SFT selection ERROR job=%s elapsed=%.1fs", job.job_id, time.monotonic() - selection_started)
-                await self.fail(job, "SFT_BOOK_SELECTION_REQUEST_FAILED", f"{type(exc).__name__}: {exc}")
-                return
-            logger.info("SFT selection END job=%s status=%d elapsed=%.1fs", job.job_id, response.status_code, time.monotonic() - selection_started)
-            if response.status_code >= 400:
-                await self.fail(job, "SFT_BOOK_SELECTION_FAILED", response.text)
-                return
-            selection_response = response.json()
-            selected_pairs = selection_response.get("selected_pairs", []) or []
-        else:
-            selection_response = {
-                "book_id": job.book_title or job.filename,
-                "quality_candidate_count": 0,
-                "selected_count": 0,
-                "selected_pairs": [],
-                "reason": "no_quality_pass_candidates",
-            }
-        sft_metrics["book_selection_wall_sec"] = round(time.monotonic() - selection_started, 3)
+                response.raise_for_status()
+                return response.json()
+            finally:
+                selection_wall += time.monotonic() - started
+
+        def gather_candidates(results):
+            candidates, all_pairs = self.quality_candidates(results)
+            # A second pass may produce identical pair IDs. Keep one authoritative
+            # evaluated row per pair key; raw per-attempt results retain every row.
+            def unique(rows):
+                chosen = {}
+                for pair in rows:
+                    pair.setdefault("book2sft", {})["job_id"] = job.job_id
+                    key = (str(pair.get("id") or ""), source_chunk_id(pair))
+                    old = chosen.get(key)
+                    accepted = lambda p: p.get("quality_decision", p.get("final_decision")) == "accept"
+                    if old is None or (accepted(pair) and not accepted(old)):
+                        chosen[key] = pair
+                return list(chosen.values())
+            return unique(candidates), unique(all_pairs)
+
+        candidates, all_pairs = gather_candidates(raw_results)
+        try:
+            selection_response = await select_book(candidates)
+        except (httpx.HTTPError, ValueError) as exc:
+            await self.fail(job, "SFT_BOOK_SELECTION_FAILED", str(exc))
+            return
+        selected_pairs = selection_response.get("selected_pairs", []) or []
+        target = min(sft_metrics["target_pairs"], book_budget)
+        planned = recovery_plan(raw_results_by_index, selected_pairs, target,
+                                SFT_BOOK_RECOVERY_MAX_CHUNKS if SFT_BOOK_RECOVERY_ENABLED else 0,
+                                SFT_MAX_PAIRS_PER_CHUNK)
+        recovery = sft_metrics["coverage_recovery"] = {"target": target, "selected_before": len(selected_pairs),
+            "planned_chunks": len(planned), "completed_chunks": 0, "failed_chunks": 0,
+            "generated_pairs": 0, "quality_pass_pairs": 0, "planner_rejection_counts": {},
+            "chunk_outcomes": {}, "planner_unverified_topics_omitted": 0}
+        if planned:
+            recovery_start = time.monotonic()
+            recovery_results = {}
+            async with httpx.AsyncClient(timeout=timeout, limits=limits) as client:
+                recovery_tasks = [asyncio.create_task(self.run_one_sft_chunk(client, semaphore, job, chunks, i, excluded),
+                                   name=f"sft-coverage-{i}") for i, excluded in planned]
+                try:
+                    for task in asyncio.as_completed(recovery_tasks):
+                        index, result, elapsed = await task
+                        recovery_results[index] = result
+                        recovery["completed_chunks"] += 1
+                        planner = result.get("generation", {}).get("telemetry", {}).get("metrics", {})
+                        add_planner_funnel(recovery, planner)
+                        outcome = result.get("chunk_outcome") or ("request_error" if result.get("error") else "unknown")
+                        recovery["chunk_outcomes"][outcome] = recovery["chunk_outcomes"].get(outcome, 0) + 1
+                        recovery["planner_unverified_topics_omitted"] += int(planner.get("unified_planner_unverified_topic_omitted") or 0)
+                        for reason, count in planner.get("unified_planner_rejection_counts", {}).items():
+                            counts = recovery["planner_rejection_counts"]
+                            counts[reason] = counts.get(reason, 0) + count
+                        if result.get("error"):
+                            recovery["failed_chunks"] += 1
+                            errors.append({"chunk_index": index, "chunk_id": result.get("_book2sft", {}).get("chunk_id"), "coverage_pass": 1, "result": result})
+                        else:
+                            self.aggregate_sft_result(sft_metrics, result)
+                            recovery["generated_pairs"] += int(result.get("generated_pairs_count") or 0)
+                            recovery["quality_pass_pairs"] += int(result.get("quality_pass_count") or 0)
+                        await self.update_sft_stage(job, emit=True)
+                finally:
+                    for task in recovery_tasks:
+                        if not task.done(): task.cancel()
+                    await asyncio.gather(*recovery_tasks, return_exceptions=True)
+            raw_results.extend(recovery_results[i] for i in sorted(recovery_results))
+            candidates, all_pairs = gather_candidates(raw_results)
+            if recovery["quality_pass_pairs"]:
+                try:
+                    recovered_response = await select_book(candidates)
+                    recovered_selected = recovered_response.get("selected_pairs", []) or []
+                    # No drop in count from an optional recovery pass.
+                    if len(recovered_selected) >= len(selected_pairs):
+                        selection_response, selected_pairs = recovered_response, recovered_selected
+                    else:
+                        recovery["selection_note"] = "kept_initial_selection_count"
+                except (httpx.HTTPError, ValueError) as exc:
+                    recovery["selection_note"] = "reselection_failed_kept_initial"
+                    logger.warning("SFT coverage reselection failed job=%s type=%s", job.job_id, type(exc).__name__)
+            recovery["wall_sec"] = round(time.monotonic() - recovery_start, 3)
+        recovery["selected_after"] = len(selected_pairs)
+        recovery["selected_added"] = len(selected_pairs) - recovery["selected_before"]
+        recovery["remaining_shortfall"] = max(0, target - len(selected_pairs))
+        await self.finish_stage(job, "sft_generation")
+        sft_metrics["generation_wall_sec"] = round(time.monotonic() - generation_started, 3)
+        write_jsonl(sft_dir / "sft_raw_results.jsonl", raw_results)
+        write_jsonl(sft_dir / "sft_errors.jsonl", errors)
+        write_jsonl(sft_dir / "all_evaluated_pairs.jsonl", all_pairs)
+        write_jsonl(sft_dir / "quality_pass_candidates.jsonl", candidates)
+        await self.set_stage(job, "sft_book_selection", message=f"Book-level selection from {len(candidates)} quality candidates", local_progress=5)
+        sft_metrics["book_selection_wall_sec"] = round(selection_wall, 3)
         sft_metrics["selected_pairs"] = len(selected_pairs)
         if "selected_difficulty_counts" in selection_response:
             sft_metrics["selected_difficulty_counts"] = selection_response["selected_difficulty_counts"]
@@ -1152,6 +1228,7 @@ class JobManager:
             source_chunk = chunk_index.get(chunk_id, {})
             enriched.append({"sft": pair, "chunk": source_chunk})
             question, answer = pair_question_answer(pair)
+            question, answer = training_pair(pair, question, answer)
             if question and answer:
                 rating = pair.get("difficulty")
                 difficulty_metadata = (
@@ -1178,6 +1255,8 @@ class JobManager:
                         **difficulty_metadata,
                     },
                 })
+        sft_metrics["exported_axolotl_pairs"] = len(axolotl)
+        sft_metrics["export_shortfall"] = len(selected_pairs) - len(axolotl)
         write_jsonl(sft_dir / "sft_pairs_with_chunks.jsonl", enriched)
         await self.set_stage(job, "sft_finalize", message="Building enriched and Axolotl SFT artifacts", local_progress=60)
         write_jsonl(sft_dir / "sft_axolotl.jsonl", axolotl)
