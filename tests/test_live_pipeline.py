@@ -185,3 +185,25 @@ class LivePipelineTest(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_rabbit_sft_uses_attempt_time_and_chunk_progress():
+    from ops_api.live_pipeline import _job_view
+
+    job = dict(id='job', title='book', status='running', config='{}', updated=110)
+    stages = [dict(name=name, status='completed', started=10, ended=20,
+                   updated=20, snapshot='{}') for name in ('ocr', 'chunker')]
+    result = _job_view(job, stages, 3, {'completed': 1, 'running': 2}, 120,
+                       now=150, sft_started=100)
+    assert result['stage'] == 'sft'
+    assert result['stage_started'] == 100
+    assert result['stage_ended'] is None
+    assert result['stage_elapsed_sec'] == 50
+    assert abs(result['stage_progress'] - 100 / 3) < 0.001
+
+
+def test_single_sft_service_retains_its_persistent_state():
+    import yaml
+    compose = yaml.safe_load(Path('deploy/compose.yml').read_text())
+    assert 'sft-worker2' not in compose['services']
+    assert compose['services']['sft-worker']['volumes'] == ['sft_outbox:/data']

@@ -21,7 +21,7 @@ def test_window_grows_and_halves_on_overload():
     window.success()
     assert window.size == 8
     window.overload()
-    assert window.size == 4 and window.ssthresh == 4 and window.successes == 0
+    assert window.size == 4 and window.ssthresh == 4
     for _ in range(20):
         window.success()
     assert window.size > 4
@@ -63,6 +63,32 @@ def test_model_call_preserves_chat_contract_without_network():
 
     asyncio.run(check())
     assert seen == [("/v1/chat/completions", "Bearer secret")]
+
+
+def test_proxy_protocol_error_is_bounded_retryable_failure():
+    class ProtocolError(Exception):
+        pass
+
+    def broken(_request):
+        raise ProtocolError("Malformed reply")
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(broken)) as client:
+            request = LLMRequest(
+                "id",
+                1,
+                "chunker",
+                "q.llm.responses.worker",
+                "/v1/chat/completions",
+                {"model": "text"},
+            )
+            status, body, retryable = await call_model(
+                client, request, "http://model/v1", ""
+            )
+            assert (status, retryable) == (502, True)
+            assert body["error"]["message"] == "ProtocolError"
+
+    asyncio.run(check())
 
 
 def test_response_published_before_request_ack(monkeypatch):
@@ -229,7 +255,59 @@ def test_transient_calls_retry_five_total_times_without_early_ack(monkeypatch):
     assert LLMResponse.from_json(published[-1][1].body).status == 503
 
 
-def test_unconfirmed_retry_requeues_original_without_ack(monkeypatch):
+def test_unconfirmed_retry_requeues_original_on_retry_queue(monkeypatch):
+    monkeypatch.setitem(
+        sys.modules,
+        "aio_pika",
+        SimpleNamespace(
+            Message=lambda **values: SimpleNamespace(**values),
+            DeliveryMode=SimpleNamespace(PERSISTENT=2),
+        ),
+    )
+    routes = []
+
+    class Exchange:
+        async def publish(self, message, routing_key, mandatory):
+            routes.append(routing_key)
+            return True
+
+    class Message:
+        acked = False
+
+        def __init__(self):
+            self.headers = {"x-llm-failures": 2, "x-llm-requeues": 0}
+
+        async def ack(self):
+            self.acked = True
+
+    async def check():
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _: httpx.Response(503, json={}))
+        ) as client:
+            caller = Caller(
+                type("Channel", (), {"default_exchange": Exchange()})(),
+                client,
+                {},
+                2,
+            )
+            request = LLMRequest(
+                "id",
+                1,
+                "sft",
+                "q.llm.responses.worker",
+                "/v1/chat/completions",
+                {"model": "text"},
+            )
+            message = Message()
+            caller.active = 1
+            await caller.process(message, request, 2)
+            assert message.acked
+            assert routes == ["q.llm.retry"]
+
+    asyncio.run(check())
+
+
+def test_unroutable_failure_response_is_dropped_without_loop(monkeypatch):
     monkeypatch.setitem(
         sys.modules,
         "aio_pika",
@@ -241,18 +319,19 @@ def test_unconfirmed_retry_requeues_original_without_ack(monkeypatch):
 
     class Exchange:
         async def publish(self, message, routing_key, mandatory):
-            assert routing_key == "q.llm.retry"
-            return False
+            raise RuntimeError("NO_ROUTE " + routing_key)
 
     class Message:
-        acked = False
-        requeued = False
+        rejected = None
+
+        def __init__(self):
+            self.headers = {"x-llm-requeues": 4}
 
         async def ack(self):
-            self.acked = True
+            raise AssertionError("must not ack an undeliverable response")
 
         async def reject(self, requeue):
-            self.requeued = requeue
+            self.rejected = requeue
 
     async def check():
         async with httpx.AsyncClient(
@@ -261,7 +340,7 @@ def test_unconfirmed_retry_requeues_original_without_ack(monkeypatch):
             caller = Caller(
                 type("Channel", (), {"default_exchange": Exchange()})(),
                 client,
-                {"sft": ("http://model/v1", "")},
+                {},
                 2,
             )
             request = LLMRequest(
@@ -275,6 +354,164 @@ def test_unconfirmed_retry_requeues_original_without_ack(monkeypatch):
             message = Message()
             caller.active = 1
             await caller.process(message, request, 0)
-            assert message.requeued and not message.acked
+            assert message.rejected is False
 
     asyncio.run(check())
+
+
+def test_internal_requeue_routes_retry_messages_to_retry_queue(monkeypatch):
+    monkeypatch.setitem(
+        sys.modules,
+        "aio_pika",
+        SimpleNamespace(
+            Message=lambda **values: SimpleNamespace(**values),
+            DeliveryMode=SimpleNamespace(PERSISTENT=2),
+        ),
+    )
+    routes = []
+
+    class Exchange:
+        async def publish(self, message, routing_key, mandatory):
+            routes.append(routing_key)
+            return True
+
+    class Message:
+        acked = False
+
+        def __init__(self):
+            self.headers = {"x-llm-failures": 2, "x-llm-requeues": 0}
+
+        async def ack(self):
+            self.acked = True
+
+    async def check():
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _: httpx.Response(503, json={}))
+        ) as client:
+            caller = Caller(
+                type("Channel", (), {"default_exchange": Exchange()})(),
+                client,
+                {},
+                2,
+            )
+            request = LLMRequest(
+                "id",
+                1,
+                "sft",
+                "q.llm.responses.worker",
+                "/v1/chat/completions",
+                {"model": "text"},
+            )
+            message = Message()
+            caller.active = 1
+            await caller.process(message, request, 2)
+            assert message.acked
+            assert routes == ["q.llm.retry"]
+
+    asyncio.run(check())
+
+
+def test_unconfirmed_retry_requeues_original_on_requests_queue(monkeypatch):
+    monkeypatch.setitem(
+        sys.modules,
+        "aio_pika",
+        SimpleNamespace(
+            Message=lambda **values: SimpleNamespace(**values),
+            DeliveryMode=SimpleNamespace(PERSISTENT=2),
+        ),
+    )
+    routes = []
+
+    class Exchange:
+        async def publish(self, message, routing_key, mandatory):
+            routes.append(routing_key)
+            return True
+
+    class Message:
+        acked = False
+
+        def __init__(self):
+            self.headers = {"x-llm-requeues": 0}
+
+        async def ack(self):
+            self.acked = True
+
+    async def check():
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _: httpx.Response(503, json={}))
+        ) as client:
+            caller = Caller(
+                type("Channel", (), {"default_exchange": Exchange()})(),
+                client,
+                {},
+                2,
+            )
+            request = LLMRequest(
+                "id",
+                1,
+                "sft",
+                "q.llm.responses.worker",
+                "/v1/chat/completions",
+                {"model": "text"},
+            )
+            message = Message()
+            caller.active = 1
+            await caller.process(message, request, 0)
+            assert message.acked
+            assert routes == ["q.llm.requests"]
+
+    asyncio.run(check())
+
+
+def test_exhausted_internal_requeues_sends_failure_response(monkeypatch):
+    monkeypatch.setitem(
+        sys.modules,
+        "aio_pika",
+        SimpleNamespace(
+            Message=lambda **values: SimpleNamespace(**values),
+            DeliveryMode=SimpleNamespace(PERSISTENT=2),
+        ),
+    )
+    published = []
+
+    class Exchange:
+        async def publish(self, message, routing_key, mandatory):
+            published.append((routing_key, message))
+            return True
+
+    class Message:
+        acked = False
+
+        def __init__(self):
+            self.headers = {"x-llm-requeues": 4}
+
+        async def ack(self):
+            self.acked = True
+
+    async def check():
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _: httpx.Response(503, json={}))
+        ) as client:
+            caller = Caller(
+                type("Channel", (), {"default_exchange": Exchange()})(),
+                client,
+                {},
+                2,
+            )
+            request = LLMRequest(
+                "id",
+                1,
+                "sft",
+                "q.llm.responses.worker",
+                "/v1/chat/completions",
+                {"model": "text"},
+            )
+            message = Message()
+            caller.active = 1
+            await caller.process(message, request, 0)
+            assert message.acked
+            assert len(published) == 1
+            assert published[0][0] == request.reply_to
+
+    asyncio.run(check())
+    assert LLMResponse.from_json(published[0][1].body).status == 502

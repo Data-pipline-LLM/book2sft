@@ -20,3 +20,7 @@ external_codes/
 # Runtime snapshots are not source code
 data/monitoring/*.sqlite3*
 *.log
+
+# Private rollback archives from cleanup script
+/.cleanup-backups/
+.idea/

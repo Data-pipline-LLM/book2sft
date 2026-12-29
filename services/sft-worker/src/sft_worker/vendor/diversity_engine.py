@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import random
 import re
+from genre_policy import BIBLIO_LINE_RE, CONTACT_LINE_RE
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -92,18 +93,8 @@ class ContentAffordanceProfiler:
     into general-purpose SFT examples.
     """
 
-    _BIBLIO = re.compile(
-        r"(?:نویسنده|مترجم|ویراستار|ناشر|چاپ\s*(?:اول|دوم|سوم|چهارم|پنجم)?|"
-        r"شمارگان|طراح\s*جلد|کتابشناسی|شابک|ISBN|فیپا|رده\s*بندی|"
-        r"شماره\s*کتابشناسی|publisher|author|editor|edition|isbn)",
-        re.IGNORECASE,
-    )
-    _CONTACT_META = re.compile(
-        r"(?:آدرس|نشانی|تلفن|دورنگار|فکس|ایمیل|پست\s*الکترونیک|وب\s*سایت|"
-        r"www\.|https?://|@|فروشگاه|مرکز\s*پخش|مرکز\s*توزیع|صندوق\s*پستی|"
-        r"قیمت|بها|ریال|تومان|چاپخانه|لیتوگرافی|صحافی|all rights reserved|copyright)",
-        re.IGNORECASE,
-    )
+    _BIBLIO = BIBLIO_LINE_RE
+    _CONTACT_META = CONTACT_LINE_RE
     _TOC = re.compile(r"(?:فهرست\s*مطالب|فهرست|contents|table\s+of\s+contents)", re.IGNORECASE)
     _TOC_LINE = re.compile(r"^.{2,90}\s+[۰-۹0-9]{1,4}\s*$")
     _PROCEDURE = re.compile(

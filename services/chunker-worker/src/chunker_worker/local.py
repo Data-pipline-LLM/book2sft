@@ -34,11 +34,39 @@ def chunk(ocr_json: bytes) -> bytes:
             "--output-mode",
             "minimal",
             "--force",
-            "--llm-url",
-            llm_url,
+            "--llm-concurrency",
+            os.getenv("CHUNKER_LLM_CONCURRENCY", "500"),
+            "--llm-timeout",
+            os.getenv("CHUNKER_LLM_TIMEOUT", "240"),
+            "--llm-max-retries",
+            str(max(1, min(10, int(os.getenv("CHUNKER_LLM_MAX_RETRIES", "3"))))),
+            "--llm-max-output-tokens",
+            os.getenv("CHUNKER_LLM_MAX_OUTPUT_TOKENS", "1536"),
+            "--atomizer-overlap-lines",
+            os.getenv("ATOMIZER_OVERLAP_LINES", "8"),
+            "--planner-overlap-units",
+            os.getenv("PLANNER_OVERLAP_UNITS", "4"),
             "--llm-model",
             os.getenv("CHUNKER_LLM_MODEL", "auto"),
         ]
+        if os.getenv("CHUNKER_LLM_RESPONSE_FORMAT_JSON", "false").lower() in {
+            "1",
+            "true",
+            "yes",
+        }:
+            command.append("--response-format-json")
+        urls = os.getenv("CHUNKER_LLM_URLS", "")
+        host = os.getenv("CHUNKER_LLM_HOST", "")
+        ports = os.getenv("CHUNKER_LLM_PORTS", "")
+        if urls:
+            command += ["--llm-urls", urls]
+        elif host and ports:
+            command += ["--llm-host", host, "--llm-ports", ports]
+        else:
+            command += ["--llm-url", llm_url]
+        api_key = os.getenv("CHUNKER_LLM_API_KEY", "")
+        if api_key:
+            command += ["--llm-api-key", api_key]
         result = subprocess.run(
             command, capture_output=True, text=True, timeout=7200, check=False
         )

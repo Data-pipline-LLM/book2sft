@@ -23,12 +23,19 @@ Chunker or SFT HTTP services. The frontend proxies API requests directly to
 `ops-api`. `llm-caller` is the only active model request gateway.
 
 ```sh
-python -m tools.migration.live_llm_e2e  # checks env consistency without network calls
-docker compose --env-file deploy/env/infra.env \
-  -f deploy/compose.infra.yml -f deploy/compose.yml build
-docker compose --env-file deploy/env/infra.env \
-  -f deploy/compose.infra.yml -f deploy/compose.yml up -d --wait
+./scripts/start.sh              # build images and start/rebuild the whole stack
+./scripts/start.sh --no-build   # start without rebuilding images
+./scripts/stop.sh               # stop containers, preserving named volumes
 ```
+
+`scripts/start.sh` creates any missing `deploy/env/*.env` from its example
+template, passes `deploy/env/infra.env` to Compose automatically, runs
+migrations and storage initialization, and waits for the stack to become healthy.
+`scripts/stop.sh` brings the stack down without removing named volumes. Both
+scripts are safe to run from any directory. For a local env-consistency check
+without network calls, run `python -m tools.migration.live_llm_e2e`.
+
+API usage is documented in [`../docs/API_USAGE.md`](../docs/API_USAGE.md).
 
 The one-shot `ops-migrate` and `migrate` services must finish before Tracker
 starts; `storage-init` ensures the MinIO bucket exists. Review

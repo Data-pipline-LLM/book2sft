@@ -57,7 +57,7 @@ def _current_stage(job, stage_rows):
     return next_stage, "waiting_for_stage", latest
 
 
-def _job_view(job, stage_rows, chunk_attempts, chunk_states, chunk_updated):
+def _job_view(job, stage_rows, chunk_attempts, chunk_states, chunk_updated, now=None, sft_started=None):
     config = _safe_object(job["config"])
     stage, stage_state, chosen = _current_stage(job, stage_rows)
     if job["status"] == "failed" and chunk_states.get("failed"):
@@ -77,6 +77,22 @@ def _job_view(job, stage_rows, chunk_attempts, chunk_states, chunk_updated):
     last_update = chosen["updated"] if chosen else None
     if stage == "sft" and chunk_updated:
         last_update = max(last_update or 0, chunk_updated)
+    started = chosen["started"] if chosen else None
+    ended = chosen["ended"] if chosen else None
+    if stage == "sft" and sft_started is not None:
+        started, ended = sft_started, None
+    if stage == "sft" and chunk_states:
+        progress = dict(progress)
+        progress["stage_progress"] = 100.0 * chunk_states.get("completed", 0) / sum(chunk_states.values())
+    retries = snapshot.get("retries")
+    if not isinstance(retries, int):
+        retries = None
+    elapsed = None
+    if started is not None:
+        if stage_state == "running" and now is not None:
+            elapsed = max(0.0, float(now) - float(started))
+        elif ended is not None:
+            elapsed = max(0.0, float(ended) - float(started))
     return {
         "id": job["id"],
         "title": job["title"],
@@ -108,7 +124,16 @@ def _job_view(job, stage_rows, chunk_attempts, chunk_states, chunk_updated):
         "sft_pairs_generated": sft.get("generated_pairs"),
         "sft_pairs_quality_pass": sft.get("quality_pass_pairs"),
         "sft_chunk_attempts": chunk_attempts,
+        "stage_started": started,
+        "stage_ended": ended,
+        "stage_elapsed_sec": elapsed,
+        "stage_retries": retries,
         "stage_last_update": last_update,
+        "activity_age_sec": (
+            max(0.0, float(now) - float(last_update))
+            if last_update is not None and now is not None
+            else None
+        ),
         "updated": job["updated"],
         # A chunk attempt is a downstream SFT /run, not a model request.
         "llm_calls_per_book": None,
@@ -149,6 +174,7 @@ async def live_snapshot(store, limit=50):
         ids = [job["id"] for job in rows]
         stage_by_job = defaultdict(list)
         attempt_by_job = defaultdict(int)
+        sft_started_by_job = {}
         chunk_by_job = defaultdict(dict)
         chunk_updated_by_job = {}
         if ids:
@@ -158,14 +184,15 @@ async def live_snapshot(store, limit=50):
                 .all()
             ):
                 stage_by_job[row["job_id"]].append(dict(row))
-            for jid, count in (
+            for jid, count, started in (
                 await conn.execute(
-                    select(attempts.c.job_id, func.count())
+                    select(attempts.c.job_id, func.count(), func.min(attempts.c.started))
                     .where(attempts.c.job_id.in_(ids))
                     .group_by(attempts.c.job_id)
                 )
             ).all():
                 attempt_by_job[jid] = count
+                sft_started_by_job[jid] = started
             for jid, status, count, updated in (
                 await conn.execute(
                     select(
@@ -223,6 +250,8 @@ async def live_snapshot(store, limit=50):
                 attempt_by_job[job["id"]],
                 chunk_by_job[job["id"]],
                 chunk_updated_by_job.get(job["id"]),
+                store.clock(),
+                sft_started_by_job.get(job["id"]),
             )
             for job in rows
         ],

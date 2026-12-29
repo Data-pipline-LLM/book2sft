@@ -22,6 +22,8 @@ from models import (
 from diversity_engine import AttributeInjector
 from task_contract import task_fidelity_problem
 from adaptive_response import AdaptiveResponsePlanner
+from genre_policy import GENRE_GUIDANCE
+from difficulty_policy import enabled as difficulty_enabled, planning_guidance, parse_rating, generation_guidance
 from response_quality import assess_and_revise, source_fingerprint
 from quality_policy import is_reasoning_source, standalone_problem, usable_topic, missing_visual_reference, normalize as normalize_question
 
@@ -289,6 +291,7 @@ class SemanticTarget:
     question_blueprint: str = ""
     task_distinction: str = ""
     response_plan: Optional[Dict[str, Any]] = None
+    difficulty_plan: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -304,6 +307,7 @@ class SemanticTarget:
             "question_blueprint": self.question_blueprint,
             "task_distinction": self.task_distinction,
             "response_plan": dict(self.response_plan or {}),
+            **({"difficulty_plan": dict(self.difficulty_plan)} if self.difficulty_plan else {}),
         }
 
 
@@ -373,6 +377,7 @@ SOURCE SECTION/TOPIC (book metadata, not a new factual claim): {source_section[:
 
 Allowed task types: {json.dumps(allowed, ensure_ascii=False)}
 Plan at most {max_targets} DISTINCT teachable semantic targets.
+{planning_guidance()}
 Keep the JSON compact. Prefer fewer COMPLETE targets to many incomplete or truncated targets.
 
 Hard rules:
@@ -592,6 +597,7 @@ Return exactly this JSON shape:
                 completeness=str(row.get("completeness") or "complete"),
                 anchor_supported=True,
                 answer_plan=answer_plan,
+                difficulty_plan=parse_rating(row.get("difficulty"), "planner") if difficulty_enabled() else None,
             ))
 
         timings["target_validation_sec"] = round(time.perf_counter() - validation_start, 6)
@@ -811,9 +817,9 @@ SEMANTIC CONTRACT -- higher priority than style:
    structure/facts only; do not fabricate deeper conceptual relations.
 7. Each pair must target a different supported fact, concept, relation, or
    reasoning step from the source.
-8. Do NOT ask about ISBN/شابک, addresses, phone/fax/email, publisher contacts,
-   bookstore locations, prices, print-shop details, catalog/classification
-   numbers, copyright notices, page numbers, or TOC navigation.
+8. Avoid incidental publication/contact/catalog metadata and TOC navigation.
+   Substantive prices, places, names and communication details are allowed.
+{GENRE_GUIDANCE}
 9. Avoid greetings, praise, and filler such as "استاد", "فرزندم", "سؤال خوبی
    است" unless those words are part of the source and essential to the task.
 
@@ -1106,12 +1112,12 @@ Never mention SFT, DPO, prompts, datasets, generation, or evaluation.
 
         user = f"""ANCHOR CHUNK:
 ---
-{anchor_text[:4200]}
+{anchor_text}
 ---
 
 FULL SOURCE CONTEXT (neighbor text is supporting context only):
 ---
-{generation_context[:6800]}
+{generation_context}
 ---
 
 SELECTED SEMANTIC TARGET:
@@ -1125,6 +1131,7 @@ SELECTED SEMANTIC TARGET:
 - {blueprint_wording_note}
 - target_id: {target.target_id}
 - target_summary: {target.summary}
+{generation_guidance(target.difficulty_plan)}
 - explicit_topic: {target.topic or "not established; do not guess"}
 - dependency_type: {target.dependency_type}
 - completeness: {target.completeness}
@@ -1139,6 +1146,7 @@ TASK-SPECIFIC ANSWER ORGANIZATION: {cls._task_contract_short(task)}
 {userlike_qa_guidance}
 {opening_shape_guidance}
 CONTENT-NEUTRAL SOURCE DISCIPLINE (source fidelity outranks formatting):
+{GENRE_GUIDANCE}
 - Whenever the source makes an inference, preserve the source-stated premises,
   distinctions, objections, replies, conclusions, attribution and qualifications.
 - Whenever the source gives an operation, preserve executable source-backed actions,
@@ -1684,6 +1692,7 @@ class PairValidator:
         pair: InstructionPair,
         source_text: str = "",
         expected_language: Optional[str] = None,
+        *, check_duplicate: bool = True,
     ) -> Tuple[bool, str]:
         # Length checks
         inst_words = len(pair.instruction.split())
@@ -1760,7 +1769,7 @@ class PairValidator:
 
         # Deduplication (exact match on normalized instruction)
         normalized = re.sub(r'[^\w\s]', '', pair.instruction.lower()).strip()
-        if normalized in self.seen_instructions:
+        if check_duplicate and normalized in self.seen_instructions:
             return False, "duplicate_instruction"
 
         # Basic groundedness: response should share some content with source.
@@ -1781,8 +1790,14 @@ class PairValidator:
 
         # Mark as seen only after all checks pass. Previously, rejected pairs
         # poisoned retries by remaining in the deduplication set.
-        self.seen_instructions.add(normalized)
+        if check_duplicate:
+            self.seen_instructions.add(normalized)
         return True, "accepted"
+
+    def release_instruction(self, pair: InstructionPair) -> None:
+        """A failed quality candidate must not poison its own retry."""
+        normalized = re.sub(r'[^\w\s]', '', pair.instruction.lower()).strip()
+        self.seen_instructions.discard(normalized)
 
     def validate(
         self,
@@ -2073,6 +2088,8 @@ class InstructionGenerator:
                     "planner_mode": "unified_v1",
                 }
             pair.metadata["semantic_target"] = target.to_dict()
+            if target.difficulty_plan:
+                pair.metadata["difficulty_plan"] = dict(target.difficulty_plan)
             pair.metadata["target_id"] = target.target_id
             pair.metadata["evidence"] = list(target.evidence)
             pair.metadata["answer_plan"] = [dict(x) for x in (target.answer_plan or [])]
@@ -2208,9 +2225,12 @@ class InstructionGenerator:
                             expected_language=self.generation_language,
                             max_tokens=int(os.getenv("SFT_RESPONSE_REVISE_MAX_TOKENS", "4096")),
                         )
+                        self.last_diagnostics[-1].setdefault("response_quality", []).append(quality)
                         if verified is not None:
                             verified.metadata["response_quality_gate"] = quality
                             checked_pairs.append(verified)
+                        else:
+                            self.validator.release_instruction(candidate)
                     valid = checked_pairs
                 if valid:
                     pair = valid[0]
@@ -2317,7 +2337,7 @@ class InstructionGenerator:
             return []
 
         # Unified mode replaces all six intermediate task/style decision steps.
-        # One model.generate call per chunk; the existing generator semaphore
+        # Bounded planning/coverage calls per chunk; the existing generator semaphore
         # and parallel worker pool continue to control concurrency unchanged.
         unified_mode = (
             self.model is not None and
@@ -2358,6 +2378,7 @@ class InstructionGenerator:
                 self.model, anchor_text=anchor_text, generation_context=generation_context,
                 max_targets=candidate_limit, output_language=self.generation_language,
                 max_tokens=unified_tokens, source_section=str(section), allowed_tasks=allowed,
+                recover_empty=os.getenv('SFT_ZERO_TARGET_RECOVERY', '1') != '0',
             )
             self.last_timings["unified_semantic_planner_sec"] = self._elapsed(planning_start)
             # A bounded planner recovery is a real model call; report it
@@ -2366,6 +2387,8 @@ class InstructionGenerator:
                 self._inc_metric("llm_calls")
             self.last_metrics['unified_planner_llm_calls'] = planner_diag.get('llm_calls', 1)
             self.last_metrics['unified_planner_recovery_attempted'] = planner_diag.get('recovery_attempted', False)
+            self.last_metrics['coverage_pass_attempted'] = planner_diag.get('coverage_pass_attempted', False)
+            self.last_metrics['coverage_targets_added'] = planner_diag.get('coverage_targets_added', 0)
             self.last_metrics['unified_planner_partial_json_recovery'] = planner_diag.get('partial_json_recovery', False)
             # Per-chunk funnel evidence: distinguish a genuinely empty plan from
             # targets rejected for fixable schema/evidence mismatches. Preserve
@@ -2719,14 +2742,17 @@ class InstructionGenerator:
                 if valid_pairs:
                     candidate = valid_pairs[0]
                     if os.getenv("SFT_RESPONSE_QUALITY_GATE", "1").strip().lower() not in ("0", "false", "off") and self.model:
+                        original_candidate = candidate
                         candidate, quality_report = assess_and_revise(
                             self.model, candidate, source=generation_context,
                             required_steps=target.answer_plan or [], task=task.value,
                             validator=local_validator, expected_language=self.generation_language,
                             max_tokens=int(os.getenv("SFT_RESPONSE_REVISE_MAX_TOKENS", "4096")),
                         )
+                        attempt_rows[-1]["response_quality"] = quality_report
                         if candidate is None:
-                            repair_feedback = "quality_gate_failed: source fidelity or reasoning continuity"
+                            local_validator.release_instruction(original_candidate)
+                            repair_feedback = "quality_gate_failed: " + str(quality_report.get("status", "unknown"))
                             continue
                         candidate.metadata["response_quality_gate"] = quality_report
                     result_pair = candidate
@@ -2779,6 +2805,7 @@ class InstructionGenerator:
                     result = {"assignment_index": assignment_index, "target": target,
                               "task": task, "pair": None, "attempts": [],
                               "diversity_sampling_sec": 0.0}
+                    self._inc_metric('target_generation_errors')
                     self.last_diagnostics.append({
                         "stage": "target_generation_error", "target_id": target.target_id,
                         "task_type": task.value, "error": f"{type(exc).__name__}: {exc}",

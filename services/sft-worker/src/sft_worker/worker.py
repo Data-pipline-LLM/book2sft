@@ -201,7 +201,11 @@ async def run():
     os.environ["VLLM_API_KEY"] = "local-rpc"
     os.environ["SFT_LLM_MAX_ATTEMPTS"] = "1"
     os.environ["SFT_LLM_RPC_TIMEOUT"] = "7200"
-    channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
+    # Use a dedicated RabbitMQ connection for the SFT consume channel so
+    # queue.iterator() consumers register reliably even when many workers
+    # share the bridge connection.
+    sft_connection = await aio_pika.connect_robust(os.environ["RABBITMQ_URL"])
+    channel = await sft_connection.channel(publisher_confirms=True, on_return_raises=True)
     objects = boto3.client("s3", endpoint_url=os.getenv("OPS_S3_ENDPOINT") or None)
     outbox = Outbox(os.getenv("SFT_OUTBOX_DB", "/data/outbox.sqlite"))
     lock = asyncio.Lock()
@@ -234,6 +238,7 @@ async def run():
             outbox.close()
             await bridge.close()
             await connection.close()
+            await sft_connection.close()
 
 
 if __name__ == "__main__":

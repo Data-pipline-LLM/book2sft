@@ -12,8 +12,8 @@ PREFIX = "SFT"
 
 def main():
     count = int(os.getenv(PREFIX + "_PROCESSES", "1"))
-    if not 1 <= count <= 32:
-        raise ValueError(PREFIX + "_PROCESSES must be 1..32")
+    if not 1 <= count <= 100:
+        raise ValueError(PREFIX + "_PROCESSES must be 1..100")
     children = []
 
     def stop(_signal=None, _frame=None):

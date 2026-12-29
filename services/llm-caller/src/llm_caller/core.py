@@ -14,10 +14,9 @@ class AdaptiveWindow:
 
     def success(self):
         if self.size < self.ssthresh:
-            self.size = min(self.maximum, self.size*2)
+            self.size = min(self.maximum, self.size * 2)
         else:
-            self.size = min(self.maximum, self.size + 2)
-            self.ssthresh = self.size
+            self.size = min(self.maximum, self.size + 1)
 
     def overload(self):
         self.ssthresh = max(1, self.size // 2)

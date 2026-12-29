@@ -10,6 +10,8 @@ import json
 import os
 import random
 import logging
+import time
+import re
 from typing import Optional, Dict, Any
 
 
@@ -18,6 +20,14 @@ class _TransientLLMError(Exception):
 
 
 logger = logging.getLogger(__name__)
+
+def _safe_transient_reason(exc: BaseException) -> str:
+    """Keep HTTP status/error type, not upstream response bodies or prompts."""
+    if isinstance(exc, _TransientLLMError):
+        match = re.match(r"HTTP (\d{3})", str(exc))
+        return f"HTTP {match.group(1)}" if match else "TransientHTTPError"
+    return type(exc).__name__
+
 
 
 class Gemma4APIClient:
@@ -33,7 +43,7 @@ class Gemma4APIClient:
         model_name: str = "google/gemma-4-31B-it",
         temperature: float = 0.7,
         max_tokens: int = 1500,
-        timeout: int = int(os.getenv("SFT_LLM_RPC_TIMEOUT", "120"))
+        timeout: int = int(os.getenv("SFT_LLM_RPC_TIMEOUT", os.getenv("REQUEST_TIMEOUT_SEC", "120")))
     ):
         self.base_url = base_url.rstrip('/')
         self.api_key = api_key
@@ -118,6 +128,7 @@ class Gemma4APIClient:
         async with aiohttp.ClientSession(timeout=self.timeout) as session:
             for attempt in range(1, attempts + 1):
                 try:
+                    request_started = time.monotonic()
                     async with session.post(
                         f"{self.base_url}/chat/completions",
                         headers={
@@ -134,10 +145,21 @@ class Gemma4APIClient:
                         result = await response.json()
                         return result["choices"][0]["message"]["content"].strip()
                 except (aiohttp.ClientError, asyncio.TimeoutError, _TransientLLMError) as exc:
+                    reason = _safe_transient_reason(exc)
+                    elapsed = time.monotonic() - request_started
                     if attempt == attempts:
-                        raise RuntimeError(f"LLM request failed after {attempts} attempts: {exc}") from exc
+                        logger.error(
+                            "LLM request exhausted retries: reason=%s attempt=%d/%d elapsed_sec=%.2f",
+                            reason, attempt, attempts, elapsed,
+                        )
+                        raise RuntimeError(
+                            f"LLM request failed after {attempts} attempts ({reason})"
+                        ) from exc
                     delay = min(max_delay, backoff * (2 ** (attempt - 1))) * random.uniform(0.7, 1.3)
-                    logger.warning("Transient LLM error attempt=%d/%d delay=%.1fs: %s", attempt, attempts, delay, exc)
+                    logger.warning(
+                        "Transient LLM error: reason=%s attempt=%d/%d elapsed_sec=%.2f retry_delay_sec=%.1f",
+                        reason, attempt, attempts, elapsed, delay,
+                    )
                     await asyncio.sleep(delay)
         raise RuntimeError("Unreachable LLM retry state")
 

@@ -4,11 +4,13 @@ import os
 import time
 import threading
 import uuid
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, is_dataclass
 from enum import Enum
 from typing import Any, Dict, Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field  
 
 from api_client import Gemma4APIClient
@@ -28,6 +30,49 @@ app.add_middleware(ServiceTokenMiddleware)
 _GLOBAL_LLM_LIMIT = max(1, int(os.getenv("SFT_GENERATION_GLOBAL_LLM_CONCURRENCY", "64")))
 _GLOBAL_LLM_SEMAPHORE = threading.BoundedSemaphore(_GLOBAL_LLM_LIMIT)
 
+# Use a dedicated, bounded execution pool for slow /generate requests. Starlette's
+# shared worker pool remains available for unrelated sync endpoints and middleware.
+_GENERATOR_WORKERS = max(1, int(os.getenv("SFT_GENERATOR_WORKERS", "40")))
+_GENERATOR_MAX_QUEUE = max(0, int(os.getenv("SFT_GENERATOR_MAX_QUEUE", "1024")))
+_GENERATOR_POOL = ThreadPoolExecutor(
+    max_workers=_GENERATOR_WORKERS,
+    thread_name_prefix="sft-generate-request",
+)
+_COUNTER_LOCK = threading.Lock()
+_GENERATOR_COUNTERS: Dict[str, Any] = {
+    "active": 0,
+    "queued": 0,
+    "total_accepted": 0,
+    "total_rejected": 0,
+    "total_completed": 0,
+    "total_failed": 0,
+    "queue_wait_sec_sum": 0.0,
+    "execution_sec_sum": 0.0,
+    "last_error_type": None,
+}
+_LLM_COUNTERS: Dict[str, int] = {
+    "active": 0,
+    "waiting": 0,
+    "total_completed": 0,
+    "total_failed": 0,
+}
+
+
+def _generation_metrics() -> Dict[str, Any]:
+    """In-process counters, without exposing prompts or service credentials."""
+    with _COUNTER_LOCK:
+        return {
+            "generator": {
+                **_GENERATOR_COUNTERS,
+                "worker_capacity": _GENERATOR_WORKERS,
+                "queue_capacity": _GENERATOR_MAX_QUEUE,
+            },
+            "llm_calls": {
+                **_LLM_COUNTERS,
+                "capacity": _GLOBAL_LLM_LIMIT,
+            },
+        }
+
 
 class ConcurrencyLimitedModel:
     """Process-wide limiter around the underlying vLLM client."""
@@ -36,8 +81,48 @@ class ConcurrencyLimitedModel:
         self.inner = traced_model(inner)
 
     def generate(self, *args: Any, **kwargs: Any) -> str:
-        with _GLOBAL_LLM_SEMAPHORE:
+        with _COUNTER_LOCK:
+            _LLM_COUNTERS["waiting"] += 1
+        _GLOBAL_LLM_SEMAPHORE.acquire()
+        with _COUNTER_LOCK:
+            _LLM_COUNTERS["waiting"] -= 1
+            _LLM_COUNTERS["active"] += 1
+        failed = False
+        try:
             return self.inner.generate(*args, **kwargs)
+        except BaseException:
+            failed = True
+            raise
+        finally:
+            with _COUNTER_LOCK:
+                _LLM_COUNTERS["active"] -= 1
+                _LLM_COUNTERS["total_failed" if failed else "total_completed"] += 1
+            _GLOBAL_LLM_SEMAPHORE.release()
+
+
+def _execute_generation(req: "GenerateRequest", queued_at: float) -> Dict[str, Any]:
+    """Run the existing synchronous generator in a dedicated worker thread."""
+    started_at = time.monotonic()
+    with _COUNTER_LOCK:
+        _GENERATOR_COUNTERS["queued"] -= 1
+        _GENERATOR_COUNTERS["active"] += 1
+        _GENERATOR_COUNTERS["queue_wait_sec_sum"] += started_at - queued_at
+
+    failed_type = None
+    try:
+        return _generate_sync(req)
+    except BaseException as exc:
+        failed_type = type(exc).__name__
+        raise
+    finally:
+        with _COUNTER_LOCK:
+            _GENERATOR_COUNTERS["active"] -= 1
+            _GENERATOR_COUNTERS["execution_sec_sum"] += time.monotonic() - started_at
+            if failed_type:
+                _GENERATOR_COUNTERS["total_failed"] += 1
+                _GENERATOR_COUNTERS["last_error_type"] = failed_type
+            else:
+                _GENERATOR_COUNTERS["total_completed"] += 1
 
 
 
@@ -100,6 +185,7 @@ def build_model_client() -> Optional[Any]:
         model_name=os.getenv("VLLM_MODEL_NAME", "google/gemma-3-27b-it"),
         temperature=float(os.getenv("SFT_GENERATION_TEMPERATURE", "0.45")),
         max_tokens=int(os.getenv("SFT_GENERATION_MAX_TOKENS", "4096")),
+        timeout=max(1, int(os.getenv("SFT_LLM_RPC_TIMEOUT", os.getenv("REQUEST_TIMEOUT_SEC", "600")))),
     )
     return ConcurrencyLimitedModel(client)
 
@@ -178,7 +264,7 @@ def build_generator(
 
 
 @app.get("/health")
-def health() -> Dict[str, Any]:
+async def health() -> Dict[str, Any]:
     """Return service health status."""
     return {
         "status": "ok",
@@ -200,17 +286,21 @@ def health() -> Dict[str, Any]:
         "telemetry_polling": True,
         "parallel_target_generation": True,
         "global_llm_concurrency": _GLOBAL_LLM_LIMIT,
+        "generation_runtime": _generation_metrics(),
         "unified_semantic_planner_enabled": os.getenv("SFT_UNIFIED_SEMANTIC_PLANNING", "1") != "0",
         "semantic_task_critic_enabled": os.getenv("SFT_SEMANTIC_TASK_CRITIC", "0").lower() in ("1", "true", "yes", "on"),
         "semantic_task_critic_candidates": int(os.getenv("SFT_TASK_CRITIC_CANDIDATES", "6")),
         "planner_max_tokens": int(os.getenv("SFT_PLANNER_MAX_TOKENS", "1200")),
-        "max_semantic_targets": int(os.getenv("SFT_MAX_SEMANTIC_TARGETS", "4")),
+        "max_semantic_targets": int(os.getenv("SFT_MAX_SEMANTIC_TARGETS", "12")),
+        "planner_targets_per_call": max(1, min(4, int(os.getenv("SFT_PLANNER_TARGETS_PER_CALL", "4")))),
+        "planner_tokens_per_call": max(512, int(os.getenv("SFT_PLANNER_TOKENS_PER_CALL", "5000"))),
+        "llm_request_timeout_sec": max(1, int(os.getenv("SFT_LLM_RPC_TIMEOUT", os.getenv("REQUEST_TIMEOUT_SEC", "600")))),
         "target_generation_concurrency": int(os.getenv("SFT_TARGET_GENERATION_CONCURRENCY", "4")),
     }
 
 
 @app.get("/telemetry/{run_id}")
-def get_telemetry(run_id: str) -> Dict[str, Any]:
+async def get_telemetry(run_id: str) -> Dict[str, Any]:
     """Return the latest in-memory telemetry snapshot for an active/recent run."""
     with _TELEMETRY_LOCK:
         snapshot = _TELEMETRY_RUNS.get(run_id)
@@ -219,9 +309,40 @@ def get_telemetry(run_id: str) -> Dict[str, Any]:
         return to_jsonable(dict(snapshot))
 
 
+@app.get("/internal/generation-metrics")
+async def generation_metrics() -> Dict[str, Any]:
+    """Live request/LLM counters; protected by existing service middleware."""
+    return _generation_metrics()
+
+
 @app.post("/generate")
-def generate(req: GenerateRequest) -> Dict[str, Any]:
-    """Generate instruction-response pairs from a chunk and assessment."""
+async def generate(req: GenerateRequest) -> Dict[str, Any]:
+    """Admit work without blocking FastAPI's event loop or shared threadpool."""
+    queued_at = time.monotonic()
+    with _COUNTER_LOCK:
+        in_flight = _GENERATOR_COUNTERS["queued"] + _GENERATOR_COUNTERS["active"]
+        if in_flight >= _GENERATOR_WORKERS + _GENERATOR_MAX_QUEUE:
+            _GENERATOR_COUNTERS["total_rejected"] += 1
+            raise HTTPException(status_code=503, detail="generator request queue full")
+        _GENERATOR_COUNTERS["queued"] += 1
+        _GENERATOR_COUNTERS["total_accepted"] += 1
+
+    try:
+        future = asyncio.get_running_loop().run_in_executor(
+            _GENERATOR_POOL, _execute_generation, req, queued_at,
+        )
+    except BaseException:
+        with _COUNTER_LOCK:
+            _GENERATOR_COUNTERS["queued"] -= 1
+            _GENERATOR_COUNTERS["total_accepted"] -= 1
+        raise
+    # A disconnected HTTP client must not leave a worker's accounting stuck.
+    # Underlying synchronous generation finishes independently as before.
+    return await asyncio.shield(future)
+
+
+def _generate_sync(req: GenerateRequest) -> Dict[str, Any]:
+    """Existing SFT generation semantics; executed by the dedicated pool."""
     chunk = build_chunk(req.chunk)
     assessment = build_assessment(req.assessment)
 
@@ -231,7 +352,7 @@ def generate(req: GenerateRequest) -> Dict[str, Any]:
     max_tokens = req.metadata.get("max_tokens", int(os.getenv("SFT_GENERATION_MAX_TOKENS", "4096")))
     max_semantic_targets = int(req.metadata.get(
         "max_semantic_targets",
-        os.getenv("SFT_MAX_SEMANTIC_TARGETS", "4"),
+        os.getenv("SFT_MAX_SEMANTIC_TARGETS", "12"),
     ))
     planner_max_tokens = int(req.metadata.get(
         "planner_max_tokens",

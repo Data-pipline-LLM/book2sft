@@ -62,7 +62,7 @@ def test_external_ocr_preserves_chunker_input_shape(monkeypatch):
     )
     artifact = asyncio.run(execute(event, objects, "bucket"))
     parsed = json.loads(objects.saved["Body"])
-    assert parsed["pages"][0]["page_no"] == 1
+    assert parsed["pages"][0]["page_no"] == 0
     assert parsed["pages"][0]["blocks"][0]["text"] == "متن کتاب"
     assert parsed["pages"][0]["blocks"][0]["bbox"] == [1, 2, 3, 4]
     assert artifact["sha256"] == hashlib.sha256(objects.saved["Body"]).hexdigest()
@@ -93,3 +93,39 @@ def test_external_ocr_error_does_not_fall_back(monkeypatch):
         local.extract(b"%PDF-test")
     assert error.value.response.status_code == 401
     assert options[0]["proxy"] == "socks5://host.docker.internal:1081"
+
+
+def test_ocr_normalization_preserves_page_numbers_blocks_and_table_text(monkeypatch):
+    def respond(request):
+        return httpx.Response(200, json={"pages": [
+            {"cells": [
+                {"category": "Table", "text": "<table><tr><td>x</td></tr></table>", "plain_text": "x 1"},
+                {"text": "بدون دسته"},
+            ]},
+            {"page_no": 7, "blocks": [
+                {"category": "Text", "text": "  "},
+                {"category": "Text", "text": "متن صفحه هفت"},
+            ]},
+        ]})
+
+    client = httpx.Client
+
+    def fake_client(**kwargs):
+        return client(
+            transport=httpx.MockTransport(respond),
+            **{k: v for k, v in kwargs.items() if k != "proxy"},
+        )
+    monkeypatch.setattr(local.httpx, "Client", fake_client)
+    monkeypatch.setenv("OCR_ADDRESS", "https://ocr.example.test")
+    monkeypatch.setenv("OCR_API_KEY", "test-secret")
+    monkeypatch.delenv("OCR_PROXY_URL", raising=False)
+
+    parsed = json.loads(local.extract(b"%PDF-test"))
+    assert [page["page_no"] for page in parsed["pages"]] == [0, 7]
+    first = parsed["pages"][0]["blocks"]
+    assert first[0]["category"] == "Table"
+    assert first[0]["text"] == "x 1"
+    assert first[1]["category"] == "Text"
+    assert first[1]["text"] == "بدون دسته"
+    second = parsed["pages"][1]["blocks"]
+    assert [block["text"] for block in second] == ["  ", "متن صفحه هفت"]

@@ -10,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AWS_EC2_METADATA_DISABLED=true 
 COPY --from=build /install /usr/local
 WORKDIR /app
 COPY services/ops-api/src/ /app/
-COPY frontend/ /app/frontend/
+COPY services/frontend/src/ /app/frontend/
 COPY packages/ /app/packages/
 RUN useradd --uid 10001 --create-home ops
 USER ops

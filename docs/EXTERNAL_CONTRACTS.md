@@ -1,13 +1,14 @@
 # External HTTP contracts observed in source
 
-Source: `backend/ops/pipeline_adapter.py`, `backend/main.py`, and the read-only
-`external_codes/` checkouts. These are the historical external calls preserved
+Source: archived `backend/ops/pipeline_adapter.py`,
+`archive/legacy-backend/backend/main.py`, and the read-only `external_codes/`
+checkouts. These are the historical external calls preserved
 for the legacy path. The current Rabbit OCR adapter uses the separate service
 documented below; see `docs/EMBEDDED_PROCESSORS.md` for other stages.
 
 ## Current OCR adapter
 
-The Rabbit OCR worker uses the separate service described in `ocr_md.md`:
+The Rabbit OCR worker uses the separate service described in `OCR_SERVICE.md`:
 `POST /ocr/pdf` with multipart field `pdf_file` and
 `Authorization: Bearer <OCR_API_KEY>`. It maps the returned `pages[].cells[]`
 to the Chunker input `pages[].blocks[]`. Local tests may set `OCR_PROXY_URL`;
@@ -31,8 +32,9 @@ confirmed that the OCR worker should wrap the existing `ocr-only` Chunker call.
 ## SFT
 
 The legacy caller posts to `SFT_ORCHESTRATOR_BASE_URL/run` and
-`/select_instruction_book` (see `backend/main.py`). Ops stage calls inherit
-that behavior from `backend.main` and add `X-Service-Token`, `X-Operation-ID`,
+`/select_instruction_book` (see `archive/legacy-backend/backend/main.py`). Ops
+stage calls inherit that behavior from the legacy backend and add
+`X-Service-Token`, `X-Operation-ID`,
 `X-Book-ID`, and `X-Job-ID` per chunk. Cancellation calls
 `POST /v1/ops/requests/{operation}/cancel`. Request deduplication and cancel
 handling are in read-only `external_codes/Data-construction-pipeline/services/ops_control.py`.

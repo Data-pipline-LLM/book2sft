@@ -25,6 +25,7 @@ class ChunkRequest(BaseModel):
     chunk_id: str = Field(default="chunk_0000")
     source_file: str = Field(default="api_input")
     content: str
+    supporting_context: str = Field(default="", max_length=16000)
     chunk_index: int = 0
     total_chunks: int = 1
     metadata: Dict[str, Any] = Field(default_factory=dict)
@@ -58,6 +59,7 @@ def build_model_client() -> Optional[Gemma4APIClient]:
         model_name=os.getenv("VLLM_MODEL_NAME", "google/gemma-3-27b-it"),
         temperature=0.3,
         max_tokens=800,
+        timeout=max(1, int(os.getenv("SFT_LLM_RPC_TIMEOUT", os.getenv("REQUEST_TIMEOUT_SEC", "600")))),
     ))
 
 
@@ -67,7 +69,7 @@ def build_assessor() -> InstructionValueAssessor:
 
 
 @app.get("/health")
-def health() -> Dict[str, str]:
+def health() -> Dict[str, Any]:
     """Return service health status."""
     return {
         "status": "ok",
@@ -92,7 +94,7 @@ def assess(req: ChunkRequest) -> Dict[str, Any]:
     )
 
     assessor = build_assessor()
-    result = assessor.assess(chunk)
+    result = assessor.assess(chunk, req.supporting_context)
 
     return {
         "chunk": to_jsonable(chunk),

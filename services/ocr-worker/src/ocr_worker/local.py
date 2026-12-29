@@ -34,16 +34,35 @@ def extract(pdf: bytes) -> bytes:
         raise ValueError("OCR API returned no pages")
     pages = []
     for index, page in enumerate(result["pages"]):
-        if not isinstance(page, dict) or not isinstance(page.get("cells"), list):
-            raise ValueError("OCR API returned an invalid page")
-        blocks = [
-            cell
-            for cell in page["cells"]
-            if isinstance(cell, dict)
-            and isinstance(cell.get("text"), str)
-            and cell["text"].strip()
-        ]
-        pages.append({"page_no": index + 1, "blocks": blocks})
-    if not any(page["blocks"] for page in pages):
+        if not isinstance(page, dict):
+            continue
+        cells = page.get("cells")
+        if not isinstance(cells, list):
+            cells = page.get("blocks")
+        if not isinstance(cells, list):
+            cells = []
+
+        blocks = []
+        for cell in cells:
+            if not isinstance(cell, dict):
+                continue
+            category = str(cell.get("category") or "Text")
+            text = str(cell.get("text") or "")
+            if category.lower() == "table" and str(cell.get("plain_text") or "").strip():
+                text = str(cell.get("plain_text"))
+            block = dict(cell)
+            block["category"] = category
+            block["text"] = text
+            blocks.append(block)
+
+        pages.append({"page_no": page.get("page_no", index), "blocks": blocks})
+
+    if not pages:
+        raise ValueError("OCR API returned no usable pages")
+    if not any(
+        str(block.get("text") or "").strip()
+        for page in pages
+        for block in page["blocks"]
+    ):
         raise ValueError("OCR API found no text in PDF")
     return json.dumps({"pages": pages}, ensure_ascii=False).encode()

@@ -105,7 +105,7 @@ The disposable Compose stack runs one container per worker type with two OCR,
 two Chunker and six SFT child processes. Each process has its own durable
 outbox file and LLM reply identity. Set `OCR_PROCESSES`,
 `CHUNKER_PROCESSES` and `SFT_PROCESSES` in their ignored
-`deploy/env/<service>.env` files; the tracked `.env.example` files show defaults. The
+`deploy/env/<service>.env` files; the tracked `deploy/env/*.env.example` files show defaults. The
 LLM Caller starts at `LLM_CALLER_INITIAL_CONCURRENCY` (default 4), grows by
 one slot per successful response below its congestion threshold (roughly
 doubling after one full window of successes), then grows linearly after an

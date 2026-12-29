@@ -8,6 +8,8 @@ from typing import Any, Dict, List, Optional
 
 import aiohttp
 from quality_policy import standalone_problem
+from genre_policy import GENRE_GUIDANCE, PUBLICATION_QUESTION_RE
+from difficulty_policy import enabled as difficulty_enabled, RUBRIC, hide_difficulty, parse_rating
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -86,7 +88,7 @@ def _get_multi_client() -> _MultiGemma4APIClient:
         base_urls=urls,
         api_key=os.getenv("VLLM_API_KEY", "EMPTY"),
         model_name=os.getenv("JUDGE_MODEL", os.getenv("VLLM_MODEL_NAME", "google/gemma-4-31B-it")),
-        timeout=int(os.getenv("SFT_LLM_RPC_TIMEOUT", "180")),
+        timeout=int(os.getenv("SFT_LLM_RPC_TIMEOUT", os.getenv("REQUEST_TIMEOUT_SEC", "180"))),
     )
 
 
@@ -221,7 +223,7 @@ Metric definitions:
 8. style_register_match: Is the requested presentation style followed without dominating or distorting the source content?
 9. completeness: Does the answer fully answer the selected question using all source elements necessary for the target? If the question asks for an argument, enumeration, objection/answer, comparison, or multi-step explanation, do not award 4-5 when a required premise, item, distinction, or conclusion is omitted.
 10. self_containedness: If metadata.standalone_sft is true, can the Instruction be understood without seeing an unnamed passage? Penalize vague references such as “according to the text”, “in this section”, “the above”, “the author/writer”, “some people”, or “this view” when the referent is not explicitly named in the Instruction. If standalone_sft is false, judge whether the reference is clear given the expected passage input.
-11. usefulness_as_sft_sample: Would this materially improve a general-purpose SFT corpus? Score 4-5 only when the sample teaches substantive knowledge/reasoning or a useful language/task behavior. Score 1-2 for publication metadata, navigation trivia, or content-free reformulations.
+11. usefulness_as_sft_sample: Would this materially improve a general-purpose SFT corpus? Score 4 for a useful complete grounded instance of its task (including simple factual, narrative, poetic or humorous text comprehension); reserve 5 for exceptional quality. Score 3 for limited instructional value, not just low difficulty. Score 1-2 for incidental publication metadata, navigation trivia, or content-free reformulations.
 12. explanatory_depth: Is the answer developed to the appropriate depth for THIS semantic target and source? Reward answers that begin directly, then clearly cover the relevant source-supported reasons, conditions, distinctions, items, consequences, or conclusion. Do not reward raw length. Penalize an answer that is needlessly terse when several relevant source-supported points are available, and also penalize padding, repetition, or expansion beyond the source. For inherently simple factual/extraction targets, a concise complete answer can still score 4-5.
 
 SOURCE-GROUNDED HARD RULES:
@@ -236,9 +238,9 @@ SOURCE-GROUNDED HARD RULES:
 - A table of contents, bibliography, metadata page, or list does not justify deeper causal/analytical claims unless those relations are explicit.
 - Teacher-student, chat, interview, exam, and flashcard voice are allowed as presentation, but a single-turn sample must not contain a self-authored multi-turn transcript inside the response.
 - Never accept references to SFT, DPO, prompt construction, training-data generation, or the generation process unless SOURCE_CONTEXT itself is explicitly about those topics.
-- For general SFT, reject questions whose answer target is merely ISBN/شابک, address, phone/fax/email, bookstore location, publisher contact, price, print-shop/production details, catalog/classification number, copyright notice, page number, or TOC navigation.
+- For general SFT, reject questions whose answer target is merely incidental metadata of the source publication (its ISBN, publisher contact, cover price, catalog identifier, copyright notice or page navigation). Substantive prices, locations, names, communication details and historical facts within the source content remain eligible.
 - For poetry, do not reward unsupported claims about author intent, psychology, symbolism, or biography.
-- For narrative, motives/causes must be explicit or strongly entailed by SOURCE_CONTEXT.
+- For narrative, motives/causes must be explicit or strongly entailed by SOURCE_CONTEXT. For humor and satire, preserve setup/punchline, ambiguity and tone where relevant; distinguish story or satirical statements from factual reportage.
 - For religious text, preserve attribution and do not import doctrine/commentary absent from SOURCE_CONTEXT.
 
 Use these error tags when applicable:
@@ -273,7 +275,7 @@ Decision rules:
 - decision MUST be reject if instruction_clarity < 3.8 (the service may configure a stricter minimum).
 - decision MUST be reject if usefulness_as_sft_sample < 3.5.
 - decision MUST be reject if explanatory_depth < 3.4.
-- A score of 5 should be rare; ordinary correct grounded pairs are usually 3-4.
+- A score of 5 should be rare; a useful, complete, ordinary grounded pair can score 4 in usefulness regardless of genre or difficulty.
 - Strong stylistic diversity cannot compensate for weak source fidelity or incomplete reasoning.
 - If a metric is not applicable, return null.
 - Return only valid JSON.
@@ -510,7 +512,7 @@ def build_user_prompt(
                 "instruction": persian.get("question", ""),
                 "response": persian.get("response", ""),
             },
-            "generation_metadata": metadata.get("generation_metadata", {}),
+            "generation_metadata": hide_difficulty(metadata.get("generation_metadata", {})),
             "PLANNED_EVIDENCE": _planned_evidence(metadata.get("generation_metadata", {})),
             "ANSWER_PLAN": ((metadata.get("generation_metadata", {}) or {}).get("semantic_target", {}) or {}).get("answer_plan", []),
             "ANSWER_DEPTH_POLICY": (metadata.get("generation_metadata", {}) or {}).get("answer_depth_policy", ""),
@@ -530,6 +532,16 @@ def build_user_prompt(
         }
     payload_block = json.dumps(content, ensure_ascii=False, indent=2)
     base_prompt = TRANSLATION_EVAL_PROMPT if mode == MODE_TRANSLATION else INSTRUCTION_EVAL_PROMPT
+    if mode == MODE_INSTRUCTION:
+        base_prompt += "\n\n" + GENRE_GUIDANCE
+    if mode == MODE_INSTRUCTION and difficulty_enabled():
+        base_prompt += "\n\n" + RUBRIC + """
+Add the difficulty object to the existing top-level JSON schema; keep all quality
+scores/decision unchanged. Independently rate the FINAL candidate question against
+its source and answer (and source-passage input contract). Do not use any planning
+estimate. If unsupported, ambiguous, or cannot rate confidently, return difficulty:null.
+Do not reward a wrong answer or make a poor question seem difficult.
+"""
     return f"{base_prompt}\n\nNow evaluate this sample:\n\n{payload_block}"
 
 
@@ -606,24 +618,11 @@ def evidence_audit(
 # =============================================================================
 # DETERMINISTIC GENERAL-SFT VALUE GUARDS
 # =============================================================================
-_HARD_METADATA_TARGET_RE = re.compile(
-    r"(?:ISBN|شابک|آدرس|نشانی|تلفن|شماره\s*تلفن|فکس|دورنگار|ایمیل|پست\s*الکترونیک|"
-    r"وب\s*سایت|سایت\s*ناشر|فروشگاه|مرکز\s*پخش|مرکز\s*توزیع|صندوق\s*پستی|"
-    r"قیمت|بها|شمارگان|تیراژ|چاپخانه|لیتوگرافی|صحافی|شماره\s*کتابشناسی|"
-    r"کتابشناسی\s*ملی|رده\s*بندی\s*(?:کنگره|دیوئی)|فیپا|کپی\s*رایت|copyright)",
-    re.IGNORECASE,
-)
 _TOC_TARGET_RE = re.compile(
     r"(?:فهرست\s*مطالب|در\s*فهرست|صفحه\s*چند|شماره\s*صفحه|در\s*کدام\s*صفحه|"
     r"عنوان\s*فصل|عنوان\s*بخش|toc|table\s+of\s+contents)",
     re.IGNORECASE,
 )
-_LITERARY_INTENT_RE = re.compile(
-    r"(?:منظور\s*شاعر|قصد\s*شاعر|نیت\s*شاعر|منظور\s*نویسنده|قصد\s*نویسنده|"
-    r"نماد\s*قطعی|حتما.{0,8}نماد|روانشناسی\s*شخصیت)",
-    re.IGNORECASE,
-)
-
 _CONTEXT_DEPENDENT_RE = re.compile(
     r"(?:بر\s*اساس\s*(?:متن|مطالب)|طبق\s*(?:متن|مطالب)|در\s*این\s*(?:بخش|متن)|"
     r"مطالب\s*(?:فوق|بالا)|از\s*نظر\s*(?:نویسنده|نگارنده)|به\s*نظر\s*(?:نویسنده|نگارنده)|"
@@ -648,7 +647,6 @@ def deterministic_instruction_reject(
     generation_metadata = generation_metadata or {}
     profile = generation_metadata.get("content_profile", {}) or {}
     content_type = str(profile.get("content_type", ""))
-    risk_flags = {str(x) for x in (profile.get("risk_flags", []) or [])}
     q = question or ""
     a = response or ""
 
@@ -677,7 +675,7 @@ def deterministic_instruction_reject(
                 "summary": "Rejected extraction response because it adds an analogy/example absent from the source.",
             }
 
-    if _HARD_METADATA_TARGET_RE.search(q):
+    if PUBLICATION_QUESTION_RE.search(q):
         return {
             "tag": "low_value_metadata_question",
             "summary": "Rejected by deterministic general-SFT value guard: publication/contact metadata target.",
@@ -692,19 +690,8 @@ def deterministic_instruction_reject(
             "tag": "toc_or_navigation_trivia" if "toc" in content_type else "low_value_metadata_question",
             "summary": f"Rejected because source profile is {content_type}.",
         }
-    if {"contact_or_commercial_metadata", "low_value_frontmatter"} & risk_flags and _HARD_METADATA_TARGET_RE.search(source_context or "") and len(q.split()) <= 18:
-        # Conservative extra guard for short questions generated from mixed
-        # front matter; substantive questions from the same mixed chunk remain
-        # eligible for normal LLM evaluation.
-        return {
-            "tag": "low_value_metadata_question",
-            "summary": "Rejected short question dominated by mixed front-matter metadata.",
-        }
-    if content_type == "poetry_or_verse" and _LITERARY_INTENT_RE.search(q):
-        return {
-            "tag": "unsupported_literary_interpretation",
-            "summary": "Rejected unsupported author-intent/literary-interpretation framing.",
-        }
+    # Mixed metadata and literary interpretation are contextual judgments.
+    # Do not reject otherwise grounded pairs merely for containing these words.
     return None
 
 
@@ -828,7 +815,7 @@ async def _evaluate(req: EvaluateRequest) -> Dict[str, Any]:
                 prompt=user_prompt,
                 system_prompt=SYSTEM_PROMPT,
                 temperature=0.0,
-                max_tokens=1000,
+                max_tokens=1300 if req.mode == MODE_INSTRUCTION and difficulty_enabled() else 1000,
                 extra_payload={"chat_template_kwargs": {"enable_thinking": False}},
             )
             timings["llm_call_sum_sec"] = round(
@@ -852,6 +839,12 @@ async def _evaluate(req: EvaluateRequest) -> Dict[str, Any]:
                 normalized["decision"],
                 normalized["error_tags"],
             )
+            difficulty = None
+            if req.mode == MODE_INSTRUCTION and difficulty_enabled() and decision == "accept":
+                difficulty = parse_rating(parsed.get("difficulty"), "final_evaluator")
+                if difficulty is None and os.getenv("SFT_DIFFICULTY_REQUIRE_RATING", "0") == "1":
+                    decision = "reject"
+                    normalized["error_tags"].append("difficulty_unrated")
             timings["scoring_decision_sum_sec"] = round(
                 timings["scoring_decision_sum_sec"] + (time.perf_counter() - step_start), 6
             )
@@ -866,6 +859,7 @@ async def _evaluate(req: EvaluateRequest) -> Dict[str, Any]:
                 "selection_quality_score": selection_quality_score(scores, w_score) if req.mode == MODE_INSTRUCTION else w_score,
                 "evidence_audit": audit,
                 "final_decision": decision,
+                **({"difficulty": difficulty} if req.mode == MODE_INSTRUCTION and difficulty_enabled() else {}),
                 "mode": req.mode,
                 "telemetry": {
                     "timings": timings,

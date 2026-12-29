@@ -12,6 +12,7 @@ import pytest
         ("ocr-worker", "ocr_worker", "OCR", 2),
         ("chunker-worker", "chunker_worker", "CHUNKER", 2),
         ("sft-worker", "sft_worker", "SFT", 6),
+        ("sft-worker", "sft_worker", "SFT", 100),
     ],
 )
 def test_processes_have_separate_durable_state(

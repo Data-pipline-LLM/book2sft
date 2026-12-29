@@ -1,6 +1,7 @@
 """Run the supplied instruction pipeline in process; only model calls leave the worker."""
 
 import asyncio
+import inspect
 import os
 import sys
 from pathlib import Path
@@ -31,9 +32,10 @@ async def generate(payload: dict) -> dict:
         if url.endswith("/generate"):
             from services.generate_instruction import app as generation
 
-            return await asyncio.to_thread(
-                generation.generate, generation.GenerateRequest.model_validate(data)
-            )
+            request = generation.GenerateRequest.model_validate(data)
+            if inspect.iscoroutinefunction(generation.generate):
+                return await generation.generate(request)
+            return await asyncio.to_thread(generation.generate, request)
         if url.endswith("/translate"):
             from services.translation import app as translation
 

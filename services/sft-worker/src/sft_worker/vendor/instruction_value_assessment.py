@@ -8,7 +8,10 @@
 # =============================================================================
 
 import json
+import math
+import os
 import re
+from genre_policy import BIBLIO_LINE_RE, CONTACT_LINE_RE, GENRE_GUIDANCE
 import time
 from typing import Any, Dict, List, Optional, Tuple
 from tqdm import tqdm
@@ -42,18 +45,8 @@ def count_meaningful_sentences(text: str) -> int:
 class HeuristicFilter:
     """Layer 1: cheap structural/value filtering before any LLM call."""
 
-    BIBLIO_RE = re.compile(
-        r"(?:نویسنده|مترجم|ویراستار|ناشر|چاپ\s*(?:اول|دوم|سوم|چهارم|پنجم)?|"
-        r"شمارگان|طراح\s*جلد|کتابشناسی|شابک|ISBN|فیپا|رده\s*بندی|"
-        r"شماره\s*کتابشناسی|publisher|author|editor|edition|isbn)",
-        re.IGNORECASE,
-    )
-    CONTACT_RE = re.compile(
-        r"(?:آدرس|نشانی|تلفن|دورنگار|فکس|ایمیل|پست\s*الکترونیک|وب\s*سایت|"
-        r"www\.|https?://|@|فروشگاه|مرکز\s*پخش|مرکز\s*توزیع|صندوق\s*پستی|"
-        r"قیمت|بها|ریال|تومان|چاپخانه|لیتوگرافی|صحافی|all rights reserved|copyright)",
-        re.IGNORECASE,
-    )
+    BIBLIO_RE = BIBLIO_LINE_RE
+    CONTACT_RE = CONTACT_LINE_RE
     TOC_RE = re.compile(r"(?:فهرست\s*مطالب|table\s+of\s+contents|contents)", re.IGNORECASE)
     TOC_LINE_RE = re.compile(r"^.{2,90}\s+[۰-۹0-9]{1,4}\s*$")
 
@@ -224,18 +217,23 @@ class LLMContentAssessor:
     def _elapsed(start_time: float) -> float:
         return round(time.perf_counter() - start_time, 6)
 
-    def build_prompt(self, text: str) -> str:
+    def build_prompt(self, text: str, supporting_context: str = "") -> str:
         system = (
             "You are a strict multilingual content analyst deciding whether a source chunk is worth "
             "spending instruction-generation budget on for a general-purpose SFT corpus. Treat Persian "
             "fairly. Do not reward a chunk merely because it contains many verifiable metadata fields."
         )
-        user = f"""Evaluate the following source chunk on 5 criteria. Score each from 1 to 5.
+        support = ("\nSUPPORTING CONTEXT (only to resolve anchor dependencies; do not score neighbor-only material):\n"
+                   + supporting_context) if supporting_context else ""
+        user = f"""Evaluate the following ANCHOR chunk on 5 criteria. Score each from 1 to 5.
+Judge educational opportunities supported by the anchor, not the average value of unrelated surrounding material.
+A complete, independently teachable concept in mixed text deserves consideration; do not reward filler.
 
 SOURCE:
 ---
-{text[:3000]}
+{text}
 ---
+{support}
 
 CALIBRATION:
 - 5 = exceptional training value; reserve it for genuinely rich, reusable content.
@@ -246,7 +244,7 @@ CALIBRATION:
 Do not default to 5.
 
 Criteria:
-1. information_density: meaningful content density, excluding addresses, phone numbers, ISBN/catalog fields, prices, copyright notices, publisher contacts, and page-number lists.
+1. information_density: meaningful content density, excluding incidental publication metadata, publisher contacts and navigation-only lists; retain substantive prices, facts and contact information when they are part of the subject.
 2. conceptual_richness: concepts, relations, events, arguments, explanations, or structured knowledge worth learning.
 3. explanatory_potential: whether the source supports useful explanations without importing outside knowledge.
 4. factual_groundedness: whether claims/events/relations in the source are explicit enough to ground answers. Literary text can be grounded even when it is not factual reportage.
@@ -254,7 +252,7 @@ Criteria:
 
 Task suggestions must be source-supported. Do not suggest comparison without an explicit comparison target, how_to without an EXECUTABLE procedure, application without a concrete source-supported USE CASE, or analysis when it would require free interpretation.
 An ordered philosophical proof is NOT a practical how_to. A list of possible uses is NOT itself an application task. A question about basic facts is NOT analysis. For arguments/proofs preserve complete premise -> objection/reply -> conclusion structure. Suggest summarization only when there are several substantive source points to compress.
-For poetry/literature, favor bounded QA/extraction/explanation and avoid unsupported claims about author intent.
+{GENRE_GUIDANCE}
 For religious texts, preserve attribution and do not import doctrine absent from the source.
 
 Output valid JSON only:
@@ -287,7 +285,7 @@ Output valid JSON only:
         except json.JSONDecodeError:
             return None
 
-    def assess(self, chunk: DocumentChunk):
+    def assess(self, chunk: DocumentChunk, supporting_context: str = ""):
         total_start = time.perf_counter()
         self.last_timings = {}
         self.last_metrics = {
@@ -304,7 +302,7 @@ Output valid JSON only:
             return result
 
         step_start = time.perf_counter()
-        prompt = self.build_prompt(chunk.content)
+        prompt = self.build_prompt(chunk.content, supporting_context)
         self.last_timings["prompt_build_sec"] = self._elapsed(step_start)
         self.last_metrics["prompt_chars"] = len(prompt)
 
@@ -324,15 +322,22 @@ Output valid JSON only:
 
         step_start = time.perf_counter()
         scores_data = parsed.get("scores", {})
-        scores = Layer2Scores(
-            information_density=float(scores_data.get("information_density", 0)),
-            conceptual_richness=float(scores_data.get("conceptual_richness", 0)),
-            explanatory_potential=float(scores_data.get("explanatory_potential", 0)),
-            factual_groundedness=float(scores_data.get("factual_groundedness", 0)),
-            task_suitability=float(scores_data.get("task_suitability", 0)),
-        )
+        keys = ("information_density", "conceptual_richness", "explanatory_potential",
+                "factual_groundedness", "task_suitability")
+        try:
+            if not isinstance(scores_data, dict) or any(isinstance(scores_data.get(k), bool) for k in keys):
+                raise ValueError("invalid score object")
+            values = {k: float(scores_data[k]) for k in keys}
+            if not all(math.isfinite(v) and 1 <= v <= 5 for v in values.values()):
+                raise ValueError("score out of range")
+        except (KeyError, TypeError, ValueError, OverflowError):
+            self.last_metrics["parse_success"] = False
+            self.last_metrics["score_schema_invalid"] = True
+            self.last_timings["total_sec"] = self._elapsed(total_start)
+            return None
+        scores = Layer2Scores(**values)
         allowed = {"qa", "explanation", "summarization", "comparison", "extraction", "how_to", "analysis", "application"}
-        suggested = [str(x).strip().lower().replace("-", "_") for x in parsed.get("suggested_tasks", [])]
+        suggested = [str(x).strip().lower().replace("-", "_") for x in (parsed.get("suggested_tasks") if isinstance(parsed.get("suggested_tasks"), list) else [])]
         suggested = [x for x in suggested if x in allowed]
         self.last_timings["result_build_sec"] = self._elapsed(step_start)
         self.last_timings["total_sec"] = self._elapsed(total_start)
@@ -366,7 +371,7 @@ class InstructionValueAssessor:
     def _elapsed(start_time: float) -> float:
         return round(time.perf_counter() - start_time, 6)
 
-    def assess(self, chunk: DocumentChunk) -> AssessmentResult:
+    def assess(self, chunk: DocumentChunk, supporting_context: str = "") -> AssessmentResult:
         total_start = time.perf_counter()
         self.last_timings = {}
         self.last_metrics = {
@@ -397,7 +402,7 @@ class InstructionValueAssessor:
             )
 
         step_start = time.perf_counter()
-        llm_result = self.llm.assess(chunk)
+        llm_result = self.llm.assess(chunk, supporting_context)
         self.last_timings["llm_assessment_sec"] = self._elapsed(step_start)
         self.last_timings["llm_detail"] = dict(self.llm.last_timings)
         self.last_metrics["llm"] = dict(self.llm.last_metrics)
@@ -437,6 +442,14 @@ class InstructionValueAssessor:
             decision, confidence = Decision.CAUTION, "medium"
         else:
             decision, confidence = Decision.REJECT, "high"
+        # A low average is not proof that a substantive anchor has no useful fact.
+        # Keep the original decision auditable; only the structural filter is a hard
+        # gate in advisory mode. Planner evidence and both quality gates are unchanged.
+        self.last_metrics["original_llm_decision"] = decision.value
+        if (decision == Decision.REJECT and source_value_class in {"substantive", "mixed_low_value"}
+                and os.getenv("SFT_ASSESSMENT_ADVISORY", "1") != "0"):
+            decision, confidence = Decision.CAUTION, "low"
+            self.last_metrics["advisory_override"] = True
         self.last_timings["decision_sec"] = self._elapsed(step_start)
         self.last_timings["total_sec"] = self._elapsed(total_start)
         self.last_metrics["final_decision"] = decision.value

@@ -97,6 +97,7 @@
     $('kpiChunksSub').textContent=`موفق ${num(parts.completed||0)} · ناموفق ${num(parts.failed||0)}`;
     const eta=data.eta||{};
     $('kpiEta').textContent=secs(eta.eta_seconds);
+    $('kpiEtaSub').textContent=eta.pending_known_chunks==null?'برآورد فقط برای چانک‌های شناخته‌شده':`Chunk در انتظار: ${num(eta.pending_known_chunks)} · ETA: ${eta.eta_seconds==null?'—':secs(eta.eta_seconds)} ثانیه · بازه تقریبی: ${eta.lower_seconds==null?'—':num(eta.lower_seconds)} تا ${eta.upper_seconds==null?'—':num(eta.upper_seconds)} · ${eta.uncertainty||'Unavailable'} · کتاب با تعداد Chunk نامعلوم: ${num(eta.books_with_unknown_chunk_count)}`;
     doughnut(states);
   }
   async function loadAnalytics(){
@@ -119,6 +120,8 @@
     cancelled:'لغو شده',archived:'آرشیو'};
   const stageKeys = ['queued','ocr','chunker','sft','review','publish','between_stages','paused','completed','failed'];
   let liveBusy = false;
+  let liveClientLimit = 10;
+  let lastLiveLLM = null;
   const asNum = value => value == null ? null : Number(value);
   function showLivePipeline(data){
     const counters = {...(data.stages||{}), queued:data.queued, between_stages:data.between_stages,
@@ -135,34 +138,62 @@
       const localProgress=j.stage_progress==null||!Number.isFinite(local)?'':` · مرحله ${num(Math.min(100,Math.max(0,local)))}٪`;
       const sft=j.sft_chunks_total==null?'—':`${num(j.sft_chunks_completed||0)}/${num(j.sft_chunks_total)} · فعال ${num(j.sft_chunks_active||0)}`;
       const updated=j.stage_last_update || j.updated;
+      const elapsed=j.stage_elapsed_sec==null?'—':secs(j.stage_elapsed_sec);
+      const retry=j.stage_retries?`Retry ${num(j.stage_retries)}`:'';
+      const beat=j.activity_age_sec==null?'':`ضربان ${secs(j.activity_age_sec)} پیش`;
       return `<tr data-live-open="${escapeHTML(j.id)}" tabindex="0" role="button" aria-label="جزئیات ${escapeHTML(j.title)}">
         <td><strong>${escapeHTML(j.title)}</strong><small>${j.ocr_skipped?'OCR JSON · بدون اجرای OCR':'PDF · OCR لازم'}</small></td>
         <td><span class="status-tag status-${escapeHTML(j.status)}">${escapeHTML(labels[j.status]||j.status)}</span></td>
         <td><strong>${escapeHTML(stageLabel+state)}</strong><small>${escapeHTML(j.substage||'')}${j.message?' · '+escapeHTML(j.message):''}</small></td>
         <td>${progress}<small>${localProgress}</small></td>
+        <td>${escapeHTML(elapsed)}<small>${escapeHTML([retry,beat].filter(Boolean).join(' · '))}</small></td>
         <td>${escapeHTML(sft)}</td><td>${num(j.sft_chunk_attempts)}</td>
         <td><small>${when(updated)}</small></td></tr>`;
-    }).join('')||'<tr><td colspan="7">کتابی ثبت نشده است.</td></tr>';
+    }).join('')||'<tr><td colspan="8">کتابی ثبت نشده است.</td></tr>';
     $('liveBooksNote').textContent = `${num(rows.length)} کتاب اخیر از ${num(data.total_jobs)} Job ثبت‌شده. `+
-      'تعداد تلاش Chunk برابر با درخواست LLM نیست؛ شمارنده Call به تفکیک کتاب هنوز در دسترس نیست.';
+      'زمان مرحله و Retry از Stage فعال گرفته می‌شود؛ تلاش Chunk معادل تعداد Call واقعی مدل نیست.';
+  }
+  function renderLiveLLMClients(d){
+    if(!d || !d.available){
+      lastLiveLLM=null;
+      $('liveLLMClients').innerHTML='';
+      return;
+    }
+    lastLiveLLM=d;
+    const entries=Object.entries(d.clients||{})
+      .filter(([, v]) => Number(v && v.active)>0)
+      .sort((a,b)=> (Number(b[1]&&b[1].active)||0) - (Number(a[1]&&a[1].active)||0) || a[0].localeCompare(b[0]));
+    if(!entries.length){
+      liveClientLimit=10;
+      $('liveLLMClients').innerHTML='<small class="muted">هیچ Client درخواست فعالی ندارد.</small>';
+      return;
+    }
+    const shown=entries.slice(0,liveClientLimit);
+    const remaining=entries.length-shown.length;
+    const cards = shown.map(([name,v]) =>
+      `<div><strong>${escapeHTML(name)}</strong><span>فعال ${num(v.active)} · صف ${num(v.queued)} · موفق ${num(v.completed)} · خطا ${num(v.failed)} · Retry ${num(v.retried||0)}</span></div>`
+    ).join('');
+    let html = `<h3>تقسیم درخواست‌ها بین Clientها <small class="client-count">(${num(entries.length)} فعال)</small></h3>`;
+    html += `<div class="live-client-grid">${cards}</div>`;
+    if (remaining>0) {
+      html += `<button type="button" class="ghost-btn live-clients-more" data-live-clients-more>نمایش ${num(Math.min(10,remaining))} دیگر</button>`;
+    }
+    $('liveLLMClients').innerHTML=html;
   }
   function showLiveLLM(d){
     $('liveLLMUpdated').textContent=d.available?'آخرین داده: '+when(d.at):'ارتباط با LLM Caller قطع است';
     if(!d.available){
       $('liveLLMNumbers').innerHTML=placeholder('داده LLM Caller فعلاً در دسترس نیست؛ صفر فرض نمی‌شود.');
-      $('liveLLMMeterFill').style.width='0%'; $('liveLLMClients').innerHTML=''; return;
+      $('liveLLMMeterFill').style.width='0%'; $('liveLLMClients').innerHTML=''; lastLiveLLM=null; return;
     }
     const capacity=Math.max(0,Number(d.capacity)||0), active=Math.max(0,Number(d.active)||0);
-    const cards=[['درخواست فعال',`${num(active)} / ${num(capacity)}`],['صف LLM',num(d.queued)],
-      ['Slot آزاد',num(d.slots_available)],['موفق از شروع Caller',num(d.total_completed)],
-      ['ناموفق',num(d.total_failed)],['رد شده',num(d.total_rejected)]];
+    const cards=[['درخواست فعال',`${num(active)} / ${num(capacity)}`],['سقف پنجره',num(d.max_concurrency)],
+      ['صف LLM',num(d.queued)],['Slot آزاد',num(d.slots_available)],
+      ['موفق از شروع Caller',num(d.total_completed)],['ناموفق',num(d.total_failed)],
+      ['Retry',num(d.total_retries)],['ظرفیت هدف',d.target_reached?'رسیده':'نرسیده']];
     $('liveLLMNumbers').innerHTML=cards.map(([k,v])=>`<div><span>${escapeHTML(k)}</span><strong>${escapeHTML(v)}</strong></div>`).join('');
     $('liveLLMMeterFill').style.width=(capacity?Math.min(100,100*active/capacity):0)+'%';
-    const clients=Object.entries(d.clients||{});
-    $('liveLLMClients').innerHTML=clients.length
-      ? `<h3>تقسیم درخواست‌ها بین Clientها</h3><div class="live-client-grid">${clients.map(([name,v])=>
-          `<div><strong>${escapeHTML(name)}</strong><span>فعال ${num(v.active)} · صف ${num(v.queued)} · موفق ${num(v.completed)}</span></div>`).join('')}</div>`
-      : '<small class="muted">آمار تفکیکی Workerها در Caller موجود نیست.</small>';
+    renderLiveLLMClients(d);
   }
   async function loadLive(){
     if(liveBusy)return;
@@ -175,12 +206,39 @@
       else showLiveLLM({available:false});
     }finally{liveBusy=false;}
   }
+  const rabbitKindLabels={work:'کاری',control:'کنترل',llm:'LLM',retry:'Retry',dlq:'DLQ'};
+  function showRabbitQueues(rabbit){
+    const summary=$('rabbitSummary'), holder=$('rabbitQueues');
+    if(!rabbit||!rabbit.available){
+      summary.innerHTML='';
+      holder.innerHTML=placeholder('ارتباط با RabbitMQ در دسترس نیست؛ صفر فرض نمی‌شود.');
+      $('rabbitUpdated').textContent='در دسترس نیست'; return;
+    }
+    $('rabbitUpdated').textContent='آخرین داده: '+when(rabbit.at);
+    const queues=rabbit.queues||[];
+    const main=queues.filter(q=>['work','control','llm'].includes(q.kind));
+    const retry=queues.filter(q=>q.kind==='retry');
+    const dlq=queues.filter(q=>q.kind==='dlq');
+    const sum=(rows,key)=>rows.reduce((a,q)=>a+(Number(q[key])||0),0);
+    summary.innerHTML=[['پیام آماده در صف‌های اصلی',num(sum(main,'ready'))],['مصرف‌کننده‌های متصل',num(sum(main,'consumers'))],
+      ['Retry در انتظار',num(sum(retry,'ready'))],['DLQ',num(sum(dlq,'ready'))]]
+      .map(([k,v])=>`<div><span>${escapeHTML(k)}</span><strong>${escapeHTML(v)}</strong></div>`).join('');
+    const tile=q=>{
+      const ready=asNum(q.ready), consumers=asNum(q.consumers);
+      const state=ready==null?'unknown':(q.kind==='dlq'&&ready>0?'danger':(q.kind==='retry'&&ready>0?'warn':(consumers>0?'ok':'idle')));
+      return `<div class="rabbit-queue rabbit-${state}"><div><span>${escapeHTML(q.name)}</span><small>${escapeHTML(q.worker||'')} · ${escapeHTML(rabbitKindLabels[q.kind]||q.kind)}</small></div>
+        <div class="rabbit-queue-numbers"><strong>${ready==null?'—':num(ready)}</strong><small>ready · ${consumers==null?'—':num(consumers)} consumer</small></div></div>`;
+    };
+    holder.innerHTML=`<h3>صف‌های اصلی</h3><div class="rabbit-queue-grid">${main.map(tile).join('')}</div>
+      <h3>صف‌های Retry و Dead-Letter</h3><div class="rabbit-queue-grid rabbit-queue-secondary">${retry.concat(dlq).map(tile).join('')}</div>`;
+  }
   async function loadHealth(){
     const data=await api('/v1/ops/services');
     const checks=data.services||[];
-    $('serviceHealth').innerHTML=checks.map(r=>`<div class="service-health"><span class="indicator ${r.health==='healthy'?'ok':'down'}"></span><div><strong>${escapeHTML(r.name)}</strong><small>${escapeHTML(r.health)} · ${r.probe_latency_sec==null?'latency —':secs(r.probe_latency_sec)}</small></div></div>`).join('')||placeholder('اطلاعات سرویس در دسترس نیست.');
+    $('serviceHealth').innerHTML=checks.map(r=>`<div class="service-health"><span class="indicator ${r.health==='healthy'?'ok':'down'}"></span><div><strong>${escapeHTML(r.name)}</strong><small>${escapeHTML(r.health)} · ${r.probe_latency_sec==null?'latency —':secs(r.probe_latency_sec)}${r.queue?` · ${escapeHTML(r.queue)}`:''}${r.consumers!=null?` · consumer ${num(r.consumers)}`:''}${r.messages!=null?` · ready ${num(r.messages)}`:''}</small></div></div>`).join('')||placeholder('اطلاعات سرویس در دسترس نیست.');
     $('workerHealth').innerHTML=`<div class="health-summary">کتاب‌های در حال اجرا: ${num(data.active_book_slots||0)} · صف‌های Worker: ${num((data.workers||[]).length)}</div>`
-      +(data.workers||[]).slice(0,12).map(w=>`<div class="service-health"><span class="indicator ${w.health==='healthy'?'ok':'down'}"></span><div><strong>${escapeHTML(w.kind)} · ${escapeHTML(w.id)}</strong><small>${escapeHTML(w.health)} · capacity ${num(w.capacity)} · ${when(w.heartbeat)}</small></div></div>`).join('');
+      +(data.workers||[]).slice(0,12).map(w=>`<div class="service-health"><span class="indicator ${w.health==='healthy'?'ok':'down'}"></span><div><strong>${escapeHTML(w.kind)} · ${escapeHTML(w.id)}</strong><small>${escapeHTML(w.health)} · capacity ${num(w.capacity)}${w.ready!=null?` · ready ${num(w.ready)}`:''} · ${when(w.heartbeat)}</small></div></div>`).join('');
+    showRabbitQueues(data.rabbitmq);
     traceTemplate = data.trace_url_template || '';
     const trace=data.telemetry||{};
     $('observabilityStatus').textContent=`Tracing: ${trace.enabled?'فعال':'غیرفعال'}${trace.error?' · '+trace.error:''} · Langfuse برای مشاهده Trace نیاز به راه‌اندازی و تنظیم مستقل دارد.`;
@@ -422,6 +480,7 @@
   setInterval(()=>{if(alive()&&$('monitorAuto').checked&&!selectedJob)refresh();},15000);
   setInterval(()=>{if(alive()&&$('monitorAuto').checked)loadLive().catch(e=>note('Live: '+e.message,true));},5000);
   $('liveBookRows').addEventListener('click',e=>{const r=e.target.closest('[data-live-open]');if(r)openJob(r.dataset.liveOpen);});
+  $('liveLLMClients').addEventListener('click',e=>{if(!e.target.closest('[data-live-clients-more]'))return;liveClientLimit += 10;if(lastLiveLLM)renderLiveLLMClients(lastLiveLLM);});
   $('liveBookRows').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('[data-live-open]');if(r)openJob(r.dataset.liveOpen);}});
   // Lightweight progress polling while inspecting a running job. Do not reload
   // 50 chunks/attempts/events/artifacts on each tick.

@@ -26,12 +26,13 @@ services:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      start_period: 5m
       interval: 10s
-      timeout: 5s
+      timeout: 30s
       retries: 10
 
   minio:
-    image: minio/minio:latest
+    image: pgsty/silo:RELEASE.2026-12-26T00-00-00Z
     ports:
       - "127.0.0.1:${MINIO_PORT:-9000}:9000"
     command: server /data --console-address :9001
@@ -41,7 +42,7 @@ services:
     volumes:
       - minio_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "silo", "healthcheck", "ready"]
       interval: 10s
       timeout: 5s
       retries: 10

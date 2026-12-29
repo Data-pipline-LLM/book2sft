@@ -30,7 +30,7 @@ def install(app, store, objects, principal, worker_available):
     asset_root = (
         Path(configured_frontend)
         if configured_frontend
-        else Path(__file__).resolve().parents[4] / "frontend"
+        else Path(__file__).resolve().parents[3] / "frontend" / "src"
     )
 
     @app.get("/", response_class=HTMLResponse)
@@ -263,17 +263,22 @@ def install(app, store, objects, principal, worker_available):
                 response = await client.get(url + "/internal/metrics")
                 response.raise_for_status()
             raw = response.json()
+            capacity = int(raw.get("capacity") or 0)
+            active = int(raw.get("active") or 0)
             return {
                 "available": True,
                 "at": store.clock(),
-                "capacity": raw.get("capacity"),
-                "active": raw.get("active"),
+                "capacity": capacity,
+                "max_concurrency": raw.get("max_concurrency"),
+                "target_reached": bool(raw.get("target_reached")),
+                "active": active,
                 "queued": raw.get("queued"),
                 "queue_limit": raw.get("queue_limit"),
-                "slots_available": max(0, raw["capacity"] - raw["active"]),
+                "slots_available": max(0, capacity - active),
                 "total_completed": raw.get("total_completed"),
                 "total_failed": raw.get("total_failed"),
-                "total_rejected": raw.get("total_rejected"),
+                "total_retries": raw.get("total_retries") or 0,
+                "total_rejected": raw.get("total_rejected") or 0,
                 "clients": raw.get("clients") or {},
                 "counter_scope": "since_caller_start",
                 "per_book_available": False,
@@ -316,6 +321,7 @@ def install(app, store, objects, principal, worker_available):
                     result["metrics"] = {
                         "active": int(metrics_payload.get("active") or 0),
                         "capacity": int(metrics_payload.get("capacity") or 0),
+                        "max_concurrency": metrics_payload.get("max_concurrency"),
                         "queued": int(metrics_payload.get("queued") or 0),
                         "slots_available": max(
                             0,
@@ -323,6 +329,13 @@ def install(app, store, objects, principal, worker_available):
                             - int(metrics_payload.get("active") or 0),
                         ),
                         "target_reached": bool(metrics_payload.get("target_reached")),
+                        "total_completed": int(
+                            metrics_payload.get("total_completed") or 0
+                        ),
+                        "total_failed": int(metrics_payload.get("total_failed") or 0),
+                        "total_retries": int(
+                            metrics_payload.get("total_retries") or 0
+                        ),
                         "clients": metrics_payload.get("clients") or {},
                     }
                 return result
@@ -338,7 +351,7 @@ def install(app, store, objects, principal, worker_available):
         checks = await asyncio.gather(*(check(name, url) for name, url in urls.items()))
         import aio_pika
 
-        queues = {
+        main_queues = {
             "ocr-worker": "q.ocr",
             "chunker-worker": "q.chunker",
             "sft-worker": "q.sft",
@@ -346,32 +359,79 @@ def install(app, store, objects, principal, worker_available):
             "publish": "q.publish",
             "tracker": "q.events",
         }
+        queue_specs = [
+            ("q.ocr", "work", "ocr-worker"),
+            ("q.chunker", "work", "chunker-worker"),
+            ("q.sft", "work", "sft-worker"),
+            ("q.review", "work", "review"),
+            ("q.publish", "work", "publish"),
+            ("q.events", "work", "tracker"),
+            ("q.commands", "control", "tracker"),
+            ("q.llm.requests", "llm", "llm-caller"),
+            ("q.llm.retry", "retry", "llm-caller"),
+        ]
+        for base in ("q.ocr", "q.chunker", "q.sft", "q.review", "q.publish", "q.events", "q.commands"):
+            queue_specs.append((base + ".retry", "retry", base.removeprefix("q.")))
+            queue_specs.append((base + ".dlq", "dlq", base.removeprefix("q.")))
+        rabbit_queues = []
+        rabbit_available = False
         try:
             connection = await asyncio.wait_for(
                 aio_pika.connect(os.environ["RABBITMQ_URL"]), 3
             )
+            rabbit_available = True
             try:
-                channel = await connection.channel()
-                for name, queue_name in queues.items():
-                    queue = await channel.declare_queue(queue_name, passive=True)
-                    count = queue.declaration_result.consumer_count
-                    checks.append(
+                for queue_name, kind, worker in queue_specs:
+                    ready = None
+                    consumers = None
+                    health = "unknown"
+                    try:
+                        channel = await connection.channel()
+                        try:
+                            queue = await channel.declare_queue(
+                                queue_name, passive=True
+                            )
+                            declaration = queue.declaration_result
+                            consumers = int(declaration.consumer_count or 0)
+                            ready = int(getattr(declaration, "message_count", 0) or 0)
+                            health = "healthy" if consumers else "unhealthy"
+                        finally:
+                            await channel.close()
+                    except aio_pika.exceptions.AMQPException:
+                        pass
+                    rabbit_queues.append(
                         {
-                            "name": name,
-                            "health": "healthy" if count else "unhealthy",
-                            "consumers": count,
-                            "at": store.clock(),
+                            "name": queue_name,
+                            "kind": kind,
+                            "worker": worker,
+                            "ready": ready,
+                            "consumers": consumers,
+                            "health": health,
                         }
                     )
-                    fleet["workers"].append(
-                        {
-                            "id": queue_name,
-                            "kind": name,
-                            "health": "healthy" if count else "unhealthy",
-                            "capacity": count,
-                            "heartbeat": store.clock(),
-                        }
-                    )
+                    for label, name in main_queues.items():
+                        if name != queue_name:
+                            continue
+                        checks.append(
+                            {
+                                "name": label,
+                                "queue": queue_name,
+                                "health": health,
+                                "consumers": consumers,
+                                "messages": ready,
+                                "at": store.clock(),
+                            }
+                        )
+                        fleet["workers"].append(
+                            {
+                                "id": queue_name,
+                                "kind": label,
+                                "health": health,
+                                "capacity": consumers or 0,
+                                "ready": ready,
+                                "heartbeat": store.clock(),
+                            }
+                        )
             finally:
                 await connection.close()
         except (
@@ -385,10 +445,16 @@ def install(app, store, objects, principal, worker_available):
                     "name": name,
                     "health": "unknown",
                     "consumers": None,
+                    "messages": None,
                     "at": store.clock(),
                 }
-                for name in queues
+                for name in main_queues
             )
+        fleet["rabbitmq"] = {
+            "available": rabbit_available,
+            "queues": rabbit_queues,
+            "at": store.clock(),
+        }
         fleet["services"] = checks
         fleet["telemetry"] = __import__("ops_api.telemetry", fromlist=["status"]).status
         url_template = os.getenv("LANGFUSE_TRACE_URL_TEMPLATE", "")

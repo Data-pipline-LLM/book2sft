@@ -1,5 +1,6 @@
 # English comments only.
 import os
+from difficulty_policy import enabled as difficulty_enabled, final_label, distribution
 import time
 import asyncio
 import logging
@@ -7,6 +8,7 @@ import random
 import re
 import json
 from difflib import SequenceMatcher
+from functools import lru_cache
 from typing import Any, Dict, List, Literal, Optional
 
 import httpx
@@ -633,8 +635,8 @@ def _context_sufficiency_policy(req: RunRequest) -> Dict[str, Any]:
 def _assemble_instruction_context(req: RunRequest) -> Dict[str, Any]:
     """Build a bounded source context while keeping the anchor chunk explicit.
 
-    The value assessor still judges req.text alone. Neighbor text is exposed only
-    after the chunk has passed the value gate. The generator receives both the
+    The value assessor can use bounded neighbors to resolve anchor dependencies.
+    Structural filtering still runs on the anchor alone. The generator receives both the
     anchor and supporting context and is instructed to plan targets anchored in
     the anchor chunk. This recovers split arguments/enumerations without changing
     the chunker output or allowing a weak chunk to piggyback on a good neighbor.
@@ -780,16 +782,19 @@ def _pair_target_text(item: Dict[str, Any]) -> str:
     return " ".join([str(target.get("summary") or "")] + [str(x) for x in evidence])
 
 
-def _instruction_semantic_similarity(a: Dict[str, Any], b: Dict[str, Any]) -> float:
+def _instruction_semantic_similarity(
+    a: Dict[str, Any], b: Dict[str, Any], *,
+    tokens=_instruction_tokens, ngrams=_char_ngrams, normalize=_normalize_instruction_text,
+) -> float:
     qa, qb = _pair_question(a), _pair_question(b)
     aa, ab = _pair_answer(a), _pair_answer(b)
-    q_token = _set_jaccard(_instruction_tokens(qa), _instruction_tokens(qb))
-    q_char = _set_jaccard(_char_ngrams(qa), _char_ngrams(qb))
+    q_token = _set_jaccard(tokens(qa), tokens(qb))
+    q_char = _set_jaccard(ngrams(qa), ngrams(qb))
     # SequenceMatcher helps when Persian paraphrases differ mainly in function
     # words or word order; token/char overlap keeps it from over-triggering.
-    q_seq = SequenceMatcher(None, _normalize_instruction_text(qa), _normalize_instruction_text(qb)).ratio()
+    q_seq = SequenceMatcher(None, normalize(qa), normalize(qb)).ratio()
     q_sim = max(q_token, 0.45 * q_token + 0.35 * q_char + 0.20 * q_seq)
-    a_sim = _set_jaccard(_instruction_tokens(aa), _instruction_tokens(ab))
+    a_sim = _set_jaccard(tokens(aa), tokens(ab))
     base = 0.76 * q_sim + 0.24 * a_sim
 
     # Generator-side target planning gives the selector a stronger semantic key
@@ -804,8 +809,8 @@ def _instruction_semantic_similarity(a: Dict[str, Any], b: Dict[str, Any]) -> fl
         base = max(base, 0.94)
     else:
         target_sim = _set_jaccard(
-            _instruction_tokens(_pair_target_text(a)),
-            _instruction_tokens(_pair_target_text(b)),
+            tokens(_pair_target_text(a)),
+            tokens(_pair_target_text(b)),
         )
         # A generic target summary ("امکان", "کار تیمی") is NOT proof
         # that two different cognitive operations are duplicates.  Only
@@ -815,8 +820,8 @@ def _instruction_semantic_similarity(a: Dict[str, Any], b: Dict[str, Any]) -> fl
         skill_a = _instruction_diversity_signature(a)["task"]
         skill_b = _instruction_diversity_signature(b)["task"]
         target_terms = min(
-            len(_instruction_tokens(_pair_target_text(a))),
-            len(_instruction_tokens(_pair_target_text(b))),
+            len(tokens(_pair_target_text(a))),
+            len(tokens(_pair_target_text(b))),
         )
         if skill_a == skill_b and target_terms >= 3 and q_sim >= 0.35 and target_sim >= 0.72:
             base = max(base, 0.86 * target_sim + 0.10)
@@ -849,6 +854,7 @@ def _select_instruction_dataset_pairs(
     )
     selected: List[Dict[str, Any]] = []
     seen_tasks, seen_formats = set(), set()
+    seen_difficulty_bands = set()
 
     HARD_DUPLICATE = 0.84
     NEAR_DUPLICATE = 0.68
@@ -882,7 +888,9 @@ def _select_instruction_dataset_pairs(
             # Scores are on a 0-5 scale. Semantic novelty is strong enough to
             # break saturated 5.0 ties, but not strong enough to rescue a lower
             # quality sample over a materially better one.
-            score = quality + 0.34 * semantic_novelty + task_bonus + format_bonus - near_dup_penalty
+            rating = final_label(item) if difficulty_enabled() else None
+            difficulty_bonus = 0.015 if rating and rating["band"] not in seen_difficulty_bands else 0.0
+            score = quality + 0.34 * semantic_novelty + task_bonus + format_bonus + difficulty_bonus - near_dup_penalty
 
             if score > best_score:
                 best = item
@@ -898,6 +906,9 @@ def _select_instruction_dataset_pairs(
         best["selected_for_dataset"] = True
         best["selection_reason"] = "quality_semantic_mmr"
         selected.append(best)
+        rating = final_label(best) if difficulty_enabled() else None
+        if rating:
+            seen_difficulty_bands.add(rating["band"])
         sig = _instruction_diversity_signature(best)
         seen_tasks.add(sig["task"])
         seen_formats.add(sig["format"])
@@ -937,13 +948,16 @@ def _pair_source_chunk_id(item: Dict[str, Any]) -> str:
     ).strip()
 
 
-def _pair_concept_similarity(a: Dict[str, Any], b: Dict[str, Any]) -> float:
+def _pair_concept_similarity(
+    a: Dict[str, Any], b: Dict[str, Any], *,
+    tokens=_instruction_tokens, ngrams=_char_ngrams, normalize=_normalize_instruction_text,
+) -> float:
     """Broader-than-duplicate similarity used only for concept-family budgets."""
     sa = _pair_target_summary(a) or _pair_question(a)
     sb = _pair_target_summary(b) or _pair_question(b)
-    token = _set_jaccard(_instruction_tokens(sa), _instruction_tokens(sb))
-    char = _set_jaccard(_char_ngrams(sa), _char_ngrams(sb))
-    seq = SequenceMatcher(None, _normalize_instruction_text(sa), _normalize_instruction_text(sb)).ratio()
+    token = _set_jaccard(tokens(sa), tokens(sb))
+    char = _set_jaccard(ngrams(sa), ngrams(sb))
+    seq = SequenceMatcher(None, normalize(sa), normalize(sb)).ratio()
     return round(max(token, 0.55 * token + 0.25 * char + 0.20 * seq), 4)
 
 
@@ -1010,22 +1024,15 @@ def _select_instruction_book_pairs(
     seen_chunks: set = set()
     seen_question_registers: set = set()
     seen_answer_registers: set = set()
+    seen_difficulty_bands: set = set()
 
-    # Memoize pure similarity calculations for this book only; selection logic unchanged.
-    semantic_cache: Dict[tuple[int, int], float] = {}
-    concept_cache: Dict[tuple[int, int], float] = {}
-
-    def semantic(a: Dict[str, Any], b: Dict[str, Any]) -> float:
-        key = (id(a), id(b))
-        if key not in semantic_cache:
-            semantic_cache[key] = _instruction_semantic_similarity(a, b)
-        return semantic_cache[key]
-
-    def concept(a: Dict[str, Any], b: Dict[str, Any]) -> float:
-        key = (id(a), id(b))
-        if key not in concept_cache:
-            concept_cache[key] = _pair_concept_similarity(a, b)
-        return concept_cache[key]
+    tasks = {id(item): _instruction_diversity_signature(item)["task"] for item in remaining}
+    # Each candidate sees one new selected pair per round. Keep its maxima and
+    # same-skill concept count instead of rescanning all previously selected pairs.
+    similarities = dict.fromkeys(tasks, (0.0, 0.0, 0))
+    tokens = lru_cache(maxsize=None)(_instruction_tokens)
+    ngrams = lru_cache(maxsize=None)(_char_ngrams)
+    normalize = lru_cache(maxsize=None)(_normalize_instruction_text)
 
     HARD_DUPLICATE = 0.84
     NEAR_DUPLICATE = 0.68
@@ -1038,24 +1045,7 @@ def _select_instruction_book_pairs(
         best_concept_count = 0
 
         for item in remaining:
-            max_dup = max((semantic(item, p) for p in selected), default=0.0)
-            if max_dup >= HARD_DUPLICATE:
-                item["selection_reason"] = "book_semantic_duplicate"
-                item["selected_for_dataset"] = False
-                item["book_semantic_similarity"] = round(max_dup, 4)
-                continue
-
-            # Cap repeated treatment of the SAME concept AND cognitive skill.
-            # Distinct source-supported skills (e.g. argument reconstruction
-            # vs faithful rewriting) should not evict each other merely
-            # because both concern the same concept.
-            item_skill = _instruction_diversity_signature(item)["task"]
-            concept_matches = [
-                p for p in selected
-                if _instruction_diversity_signature(p)["task"] == item_skill
-                and concept(item, p) >= CONCEPT_FAMILY
-            ]
-            concept_count = len(concept_matches)
+            max_dup, max_concept_sim, concept_count = similarities[id(item)]
             if concept_count >= max_per_concept:
                 item["selection_reason"] = "book_concept_budget"
                 item["selected_for_dataset"] = False
@@ -1064,9 +1054,8 @@ def _select_instruction_book_pairs(
 
             quality = _pair_quality_rank_score(item)
             novelty = 1.0 - max_dup
-            max_concept_sim = max((concept(item, p) for p in selected), default=0.0)
             concept_novelty = 1.0 - max_concept_sim
-            task = _instruction_diversity_signature(item)["task"]
+            task = tasks[id(item)]
             source_chunk = _pair_source_chunk_id(item)
             task_bonus = 0.06 if task and task not in seen_tasks else 0.0
             chunk_bonus = 0.035 if source_chunk and source_chunk not in seen_chunks else 0.0
@@ -1080,6 +1069,8 @@ def _select_instruction_book_pairs(
                 (0.012 if q_register != "not_recorded" and q_register not in seen_question_registers else 0.0)
                 + (0.012 if a_register != "not_recorded" and a_register not in seen_answer_registers else 0.0)
             )
+            rating = final_label(item) if difficulty_enabled() else None
+            difficulty_bonus = 0.015 if rating and rating["band"] not in seen_difficulty_bands else 0.0
             near_penalty = 0.22 if max_dup >= NEAR_DUPLICATE else 0.0
             concept_pressure = 0.08 * concept_count
 
@@ -1090,6 +1081,7 @@ def _select_instruction_book_pairs(
                 + task_bonus
                 + chunk_bonus
                 + register_bonus
+                + difficulty_bonus
                 - near_penalty
                 - concept_pressure
             )
@@ -1110,9 +1102,13 @@ def _select_instruction_book_pairs(
         best["book_semantic_similarity"] = round(best_sim, 4)
         best["book_concept_family_count_before"] = best_concept_count
         selected.append(best)
-        sig = _instruction_diversity_signature(best)
-        if sig["task"]:
-            seen_tasks.add(sig["task"])
+        rating = final_label(best) if difficulty_enabled() else None
+        if rating:
+            seen_difficulty_bands.add(rating["band"])
+
+        best_task = tasks[id(best)]
+        if best_task:
+            seen_tasks.add(best_task)
         source_chunk = _pair_source_chunk_id(best)
         if source_chunk:
             seen_chunks.add(source_chunk)
@@ -1123,13 +1119,21 @@ def _select_instruction_book_pairs(
 
         still: List[Dict[str, Any]] = []
         for item in remaining:
-            sim = semantic(item, best)
+            sim = _instruction_semantic_similarity(item, best, tokens=tokens, ngrams=ngrams, normalize=normalize)
             if sim >= HARD_DUPLICATE:
                 item["selected_for_dataset"] = False
                 item["selection_reason"] = "book_semantic_duplicate"
                 item["book_semantic_similarity"] = round(sim, 4)
             else:
                 still.append(item)
+                if len(selected) < budget:
+                    key = id(item)
+                    max_dup, max_concept_sim, concept_count = similarities[key]
+                    concept_sim = _pair_concept_similarity(item, best, tokens=tokens, ngrams=ngrams, normalize=normalize)
+                    # Distinct skills may cover the same concept independently.
+                    if tasks[key] == best_task and concept_sim >= CONCEPT_FAMILY:
+                        concept_count += 1
+                    similarities[key] = max(max_dup, sim), max(max_concept_sim, concept_sim), concept_count
         remaining = still
 
     selected_ids = {str(x.get("id", "")) for x in selected}
@@ -1140,6 +1144,85 @@ def _select_instruction_book_pairs(
             item.setdefault("selection_reason", "book_pair_budget")
 
     return selected
+
+
+async def _run_instruction_candidates_rolling(client, candidate_pairs, req):
+    """Bounded rolling evaluation, with results in original order."""
+    limit = max(1, int(req.pair_concurrency))
+    timeout_sec = float(os.getenv("SFT_PAIR_TIMEOUT_SEC", "600"))
+    results = [None] * len(candidate_pairs)
+    pending = {}
+    source = iter(enumerate(candidate_pairs))
+
+    async def evaluate(index, pair):
+        try:
+            return await asyncio.wait_for(
+                _process_one_pair(client, pair, index, req),
+                timeout=timeout_sec,
+            )
+        except asyncio.TimeoutError:
+            logger.warning(
+                "SFT pair timeout index=%s timeout_sec=%s",
+                index, timeout_sec,
+            )
+            return {
+                "id": f"timeout_{index}",
+                "original_idx": index,
+                "error": "pair_timeout",
+                "final_decision": "reject",
+            }
+
+    def refill():
+        while len(pending) < limit:
+            try:
+                index, pair = next(source)
+            except StopIteration:
+                break
+
+            task = asyncio.create_task(evaluate(index, pair))
+            pending[task] = index
+
+    refill()
+
+    try:
+        while pending:
+            done, _ = await asyncio.wait(
+                pending,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+
+            for task in done:
+                index = pending.pop(task)
+
+                try:
+                    results[index] = task.result()
+                except Exception as exc:
+                    logger.error(
+                        "SFT pair failed index=%s type=%s error=%r",
+                        index,
+                        type(exc).__name__,
+                        exc,
+                    )
+                    results[index] = {
+                        "id": f"error_{index}",
+                        "original_idx": index,
+                        "error": str(exc),
+                        "final_decision": "reject",
+                    }
+
+            refill()
+
+    finally:
+        for task in pending:
+            task.cancel()
+
+        if pending:
+            await asyncio.gather(
+                *pending,
+                return_exceptions=True,
+            )
+
+    return [item for item in results if item is not None]
 
 
 async def run_instruction_branch(
@@ -1158,6 +1241,13 @@ async def run_instruction_branch(
         "metadata": req.metadata,
     }
 
+    # Assemble context before assessment; never replace the anchor content.
+    step_start = time.perf_counter()
+    context_assembly = _assemble_instruction_context(req)
+    timings["context_assembly_sec"] = elapsed_sec(step_start)
+    if (context_assembly["used_previous"] or context_assembly["used_next"]) and os.getenv("SFT_CONTEXT_AWARE_ASSESSMENT", "1") != "0":
+        chunk_payload["supporting_context"] = context_assembly["generation_context"]
+
     # 1. Assess
     step_start = time.perf_counter()
     assessment_result = await post_json(
@@ -1174,6 +1264,7 @@ async def run_instruction_branch(
             "mode": "instruction",
             "final_decision": "reject",
             "instruction_value_assessment": assessment_result,
+            "chunk_outcome": "heuristic_reject" if not assessment.get("layer1_passed") else "assessment_reject",
             "timings": timings,
             "telemetry": {
                 "instruction_value_assessment": assessment_result.get("telemetry", {}),
@@ -1184,10 +1275,6 @@ async def run_instruction_branch(
                 },
             },
         }
-
-    step_start = time.perf_counter()
-    context_assembly = _assemble_instruction_context(req)
-    timings["context_assembly_sec"] = elapsed_sec(step_start)
 
     # 2. Generate source-language pairs using the anchor plus bounded supporting
     # neighbor context. The generator is responsible for keeping semantic targets
@@ -1218,55 +1305,37 @@ async def run_instruction_branch(
     timings["generate_instruction_service"] = generation_result.get("telemetry", {}).get("timings", {})
 
     all_pairs = generation_result.get("pairs", [])
+    generator_metrics = generation_result.get("telemetry", {}).get("metrics", {})
+    planner_reason = generator_metrics.get("unified_planner_reason")
+    recovery_reason = generator_metrics.get("unified_planner_recovery_reason")
+    # An exhausted backend error or malformed planner response is not a content
+    # rejection. Preserve the diagnostics in the raw result for failed chunks.
+    planner_failure = next((r for r in (planner_reason, recovery_reason)
+                            if r in {"model_error", "invalid_planner_json", "no_model"}), None)
+    if not all_pairs and (planner_failure or generator_metrics.get("target_generation_errors")):
+        timings["total_sec"] = elapsed_sec(total_start)
+        return {
+            "mode": "instruction", "final_decision": "reject", "error": True,
+            "chunk_outcome": "planner_" + planner_failure if planner_failure else "target_generation_error",
+            "instruction_value_assessment": assessment_result, "generation": generation_result,
+            "timings": timings, "telemetry": {
+                "instruction_value_assessment": assessment_result.get("telemetry", {}),
+                "instruction_generation": generation_result.get("telemetry", {}),
+            },
+        }
 
     # IMPORTANT: max_pairs is a FINAL DATASET budget, not an instruction to keep
     # the first N generations. Evaluate the candidate pool first; select the best
     # diverse accepted samples only after quality scoring.
     candidate_pairs = all_pairs
 
-    # 3. Translate (if needed) + ALWAYS evaluate each candidate — CHUNKED
+    # 3. Translate and evaluate with a rolling work window.
     concurrency = req.pair_concurrency
-    final_pairs: List[Dict[str, Any]] = []
     candidate_processing_start = time.perf_counter()
-    
-    for chunk_start in range(0, len(candidate_pairs), concurrency):
-        chunk_end = min(chunk_start + concurrency, len(candidate_pairs))
-        chunk = candidate_pairs[chunk_start:chunk_end]
-        
-        logger.info(f"Processing instruction candidates {chunk_start}-{chunk_end-1} of {len(candidate_pairs)}")
-        
-        chunk_tasks = []
-        for offset, pair in enumerate(chunk):
-            global_idx = chunk_start + offset
-            chunk_tasks.append(_process_one_pair(client, pair, global_idx, req))
-        
-        # A slow candidate must not discard successful candidates in the same batch.
-        # Each candidate gets its own deadline and a structured rejection on timeout.
-        async def bounded_pair(coro, idx):
-            try:
-                return await asyncio.wait_for(coro, timeout=float(os.getenv("SFT_PAIR_TIMEOUT_SEC", "600")))
-            except asyncio.TimeoutError:
-                logger.warning("SFT pair timeout index=%s batch=%s-%s", idx, chunk_start, chunk_end - 1)
-                return {"id": f"timeout_{idx}", "original_idx": idx,
-                        "error": "pair_timeout", "final_decision": "reject"}
+    final_pairs = await _run_instruction_candidates_rolling(
+        client, candidate_pairs, req
+    )
 
-        chunk_results = await asyncio.gather(
-            *(bounded_pair(task, chunk_start + i) for i, task in enumerate(chunk_tasks)),
-            return_exceptions=True,
-        )
-        
-        for i, res in enumerate(chunk_results):
-            if isinstance(res, Exception):
-                logger.error(f"Pair {chunk_start + i} failed: {res}")
-                final_pairs.append({
-                    "id": f"error_{chunk_start + i}",
-                    "original_idx": chunk_start + i,
-                    "error": str(res),
-                    "final_decision": "reject",
-                })
-            else:
-                final_pairs.append(res)
-    
     timings["candidate_processing_wall_sec"] = elapsed_sec(candidate_processing_start)
     timings["pair_translate_sum_sec"] = round(sum(float(p.get("timings", {}).get("translate_pair_sec", 0.0) or 0.0) for p in final_pairs), 3)
     timings["pair_evaluate_sum_sec"] = round(sum(float(p.get("timings", {}).get("evaluate_pair_sec", 0.0) or 0.0) for p in final_pairs), 3)
@@ -1315,6 +1384,10 @@ async def run_instruction_branch(
     return {
         "mode": "instruction",
         "final_decision": "accept" if keep_count > 0 else "reject",
+        "chunk_outcome": ("accepted" if keep_count else
+                          "final_evaluation_or_selection_reject" if all_pairs else
+                          "planner_no_targets" if not generator_metrics.get("semantic_targets_planned") else
+                          "generation_or_internal_quality_reject"),
         "instruction_value_assessment": assessment_result,
         "context_assembly": context_assembly,
         "generation": generation_result,
@@ -1387,6 +1460,18 @@ def _summarize_instruction_selection(
         'reason_counts': selection_reasons,
         'by_task': selection_by_task,
     }
+
+
+def _difficulty_output(eval_res: Dict[str, Any], pair: Dict[str, Any]) -> Dict[str, Any]:
+    if not difficulty_enabled():
+        return {}
+    rating = final_label({"difficulty": eval_res.get("difficulty")})
+    planned = (pair.get("metadata") or {}).get("difficulty_plan") or {}
+    planned_score = planned.get("score") if isinstance(planned, dict) else None
+    if rating and type(planned_score) is int and 1 <= planned_score <= 10:
+        rating["planned_score"] = planned_score
+        rating["score_delta"] = rating["score"] - planned_score
+    return {"difficulty": rating}
 
 
 async def _process_one_pair(
@@ -1473,6 +1558,7 @@ async def _process_one_pair(
             "evidence_audit": eval_res.get("evidence_audit", {}),
             "final_decision": eval_res.get("final_decision", "reject"),
             "source_pair": pair,
+            **_difficulty_output(eval_res, pair),
             "service_telemetry": {
                 "translation": {
                     "skipped": True,
@@ -1551,6 +1637,7 @@ async def _process_one_pair(
         "evidence_audit": eval_res.get("evidence_audit", {}),
         "final_decision": eval_res.get("final_decision", "reject"),
         "source_pair": pair,
+        **_difficulty_output(eval_res, pair),
         "service_telemetry": {
             "translation": trans_res.get("telemetry", {}),
             "evaluation": eval_res.get("telemetry", {}),
@@ -2385,6 +2472,8 @@ async def select_instruction_book(req: InstructionBookSelectionRequest, request:
         "selected_task_counts": dict(task_selected),
         "selected_question_register_counts": dict(selected_question_registers),
         "selected_answer_register_counts": dict(selected_answer_registers),
+        "candidate_difficulty_counts": distribution(req.pairs),
+        "selected_difficulty_counts": distribution(selected),
         "selected_count": len(selected),
         "max_pairs": req.max_pairs,
         "max_per_concept": req.max_per_concept,

@@ -77,6 +77,51 @@ class Endpoints(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(response.json()["available"])
         self.assertEqual(seen, ["http://llm-caller:8082/internal/metrics"])
 
+    async def test_live_llm_passes_client_metrics_without_cross_book_claims(self):
+        clients = {
+            "sft:worker-a": {
+                "active": 2,
+                "queued": 1,
+                "completed": 7,
+                "failed": 1,
+                "retried": 2,
+            },
+            "chunker:worker-b": {"active": 0, "queued": 0, "completed": 3, "failed": 0},
+        }
+        payload = {
+            "capacity": 4,
+            "max_concurrency": 8,
+            "active": 2,
+            "queued": 1,
+            "target_reached": False,
+            "total_completed": 10,
+            "total_failed": 1,
+            "total_retries": 2,
+            "clients": clients,
+        }
+
+        def metrics(_request):
+            return httpx.Response(200, json=payload)
+
+        client = httpx.AsyncClient
+
+        def caller_client(**kwargs):
+            return client(transport=httpx.MockTransport(metrics), **kwargs)
+
+        with patch.dict(os.environ, {}, clear=False), patch.object(
+            web_routes.httpx, "AsyncClient", caller_client
+        ):
+            os.environ.pop("LLM_CALLER_BASE_URL", None)
+            response = await self.client.get("/v1/ops/live-llm")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["available"])
+        self.assertEqual(body["clients"], clients)
+        self.assertEqual(body["active"], 2)
+        self.assertEqual(body["slots_available"], 2)
+        self.assertEqual(body["total_retries"], 2)
+        self.assertFalse(body["per_book_available"])
+
     async def test_frontend_override_in_shallow_container_path(self):
         frontend = Path(self.temp.name) / "frontend"
         frontend.mkdir()

@@ -4,7 +4,7 @@ The OCR worker calls the external OCR HTTP service. Chunker and SFT run their
 supplied processing code in their own queue workers. Tracker remains the claim
 and result authority.
 
-- OCR: `POST /ocr/pdf` with Bearer authentication follows `ocr_md.md`. The
+- OCR: `POST /ocr/pdf` with Bearer authentication follows `OCR_SERVICE.md`. The
   adapter converts `pages[].cells[]` into the Chunker input shape
   `pages[].blocks[]`. `OCR_PROXY_URL` is optional for local tests; production
   sends requests directly.

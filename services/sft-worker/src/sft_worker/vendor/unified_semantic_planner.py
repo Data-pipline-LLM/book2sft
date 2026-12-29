@@ -1,4 +1,4 @@
-"""One source-grounded LLM planning call per chunk; no domain-keyword task roulette.
+"""Source-grounded planning with one optional bounded coverage pass.
 
 Source/neighbor assembly is deliberately owned by the unmodified orchestrator.
 The same concurrency-limited model wrapper used by generation handles this call.
@@ -12,6 +12,8 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from models import TaskType
+from genre_policy import GENRE_GUIDANCE
+from difficulty_policy import enabled as difficulty_enabled, planning_guidance, parse_rating
 from quality_policy import standalone_problem, missing_visual_reference
 from adaptive_response import AdaptiveResponsePlanner
 from generate_instruction import SemanticTarget, _normalize_semantic_text
@@ -187,7 +189,7 @@ class UnifiedSemanticPlanner:
     @classmethod
     def build_prompt(cls, anchor_text: str, generation_context: str, max_targets: int,
                      language: str, section: str = '', allowed_tasks: Optional[list] = None,
-                     repair_guidance: str = '') -> str:
+                     repair_guidance: str = '', excluded_targets: Optional[list] = None) -> str:
         allowed = [t.value for t in cls.active_tasks() if not allowed_tasks or t.value in allowed_tasks]
         contracts = '\n'.join(f'- {name}: {TASK_CONTRACTS[name]}' for name in allowed)
         userlike_questions = (
@@ -237,10 +239,15 @@ These are style demonstrations, not facts licensed for any new answer.
             # first call made concrete but fixable formatting/source-quote errors.
             # This is a NEW bounded model call only on repairable failures.
             return f'''ONE planning call decides the semantic target and real cognitive skill.
-This is ONE bounded evidence-repair attempt for a prior structurally invalid plan.
+This is ONE bounded independent rescan or evidence-repair attempt.
+Look for a complete teachable fact, definition, distinction or relationship in the ANCHOR,
+including its end. Prefer direct grounded QA when the source genuinely supports it.
+Do not repeat or relabel an unsupported prior reasoning task.
 Do NOT invent a question or fill a quota: output {{"targets":[]}} if unsupported.
 Return at most 2 targets, COMPACT VALID JSON ONLY; do not write answers.
 Allowed skills: {', '.join(allowed)}.
+{planning_guidance()}
+{GENRE_GUIDANCE}
 Rejected plan defects (fix these, not facts): {repair_guidance[:900]}
 
 COPY evidence excerpts VERBATIM from the text below. At least ONE quotation
@@ -255,9 +262,9 @@ Question should sound like a natural user request, not an exam or a repeated ope
 Optional metadata such as response_style, topic and task_distinction can be omitted.
 
 ANCHOR:
-<<<ANCHOR>>>{anchor_text[:3600]}<<<END ANCHOR>>>
+<<<ANCHOR>>>{anchor_text}<<<END ANCHOR>>>
 SOURCE (permitted neighbors):
-<<<SOURCE>>>{generation_context[:5500]}<<<END SOURCE>>>
+<<<SOURCE>>>{generation_context}<<<END SOURCE>>>
 
 Output shape (only needed keys; do not pad fields):
 {{"targets":[{{"task":"grounded_qa", "summary":"short supported teaching point",
@@ -268,11 +275,20 @@ Output shape (only needed keys; do not pad fields):
 Do not copy this example's task when another skill is better supported.
 '''
         return f'''You are a rigorous curriculum designer for high-quality Persian post-training
-on deep books (philosophy, theology, literary, humanities AND any other book content).
+from books of every genre and discipline, without genre preference.
 ONE planning call decides the semantic target, primary cognitive skill, question intent,
 response style/depth and complete evidence ordered plan for EACH selected target.
-Return COMPACT VALID JSON ONLY, with at most {max_targets} targets; fewer is BETTER
-than paraphrased near-duplicate or unsupported tasks. Do NOT write an answer yet.
+Return COMPACT VALID JSON ONLY, with at most {max_targets} targets.
+{planning_guidance()}
+{GENRE_GUIDANCE}
+Scan the whole anchor, including its end, for distinct independently teachable
+facts, definitions, actions, events, narrative relations, language phenomena, distinctions or arguments. Prefer a few complete,
+evidence-backed targets over long plans. Direct grounded QA is valuable; do not
+force a complex skill. A rich anchor may support several targets; a poor anchor may support zero.
+Never paraphrase a covered target or invent unsupported tasks to fill slots.
+Do NOT write an answer yet.
+ALREADY PLANNED (exclude these intents and answer scopes):
+{json.dumps(excluded_targets or [], ensure_ascii=False)}
 
 The task families have DISTINCT SUPERVISOR-VISIBLE BEHAVIORS, not just different labels:
 {contracts}
@@ -280,11 +296,11 @@ The task families have DISTINCT SUPERVISOR-VISIBLE BEHAVIORS, not just different
 SOURCE SECTION (metadata only): {section[:160] or 'unspecified'}
 ANCHOR CHUNK (every target must be materially grounded here):
 <<<ANCHOR>>>
-{anchor_text[:4200]}
+{anchor_text}
 <<<END ANCHOR>>>
 FULL PERMITTED SOURCE CONTEXT (neighbor context ONLY completes anchor dependencies):
 <<<SOURCE>>>
-{generation_context[:6800]}
+{generation_context}
 <<<END SOURCE>>>
 
 QUALITY CONTRACT:
@@ -292,9 +308,9 @@ QUALITY CONTRACT:
 1. First examine the suitability of ALL allowed skills, then propose up to {max_targets} genuinely DISTINCT educational targets, not several
    shallow versions of the same question. There is NO quota. Do not allocate
    unsupported tasks; do NOT fill extra target slots merely to
-   diversify labels. When independently supported transformations, comparisons,
-   verification, argument, or reasoning exist, consider these BEFORE spending
-   several slots on near-identical QA/extraction. Skill diversity must come
+   diversify labels. Give independently supported direct QA, extraction, narrative and language tasks,
+   transformations, comparisons, verification and arguments equal consideration.
+   Avoid near-identical variants of any task. Skill diversity must come
    from genuinely different cognitive operations, not style or labels. Grounded QA is
    appropriate for real explanations, but is not a catch-all escape from a
    well-supported comparison, argument, rewrite or nontrivial transformation.
@@ -369,7 +385,7 @@ Return COMPACT JSON: put "targets" array FIRST (at most {max_targets} items).
 Do not output opportunity_scan. Only return meaningful, supported targets.
 Required fields per target: "task", "summary", "question_blueprint",
 "evidence" (short EXACT contiguous source quotes, with at least one in ANCHOR),
-"answer_plan" (evidence-linked role objects). Optional (defaulted by code):
+"answer_plan" (evidence-linked role objects){', and difficulty (rubric object)' if difficulty_enabled() else ''}. Optional (defaulted by code):
 "target_id", "topic", "task_distinction", "dependency_type", "completeness",
 "response_style" (question_register, answer_register; other keys optional).
 For claim_verification ALSO require "test_claim" and "expected_verdict".
@@ -392,18 +408,26 @@ Never reuse example quotes or invent evidence.
     def plan(self, model: Any, *, anchor_text: str, generation_context: str,
              max_targets: int, output_language: str, max_tokens: int,
              source_section: str = '', allowed_tasks: Optional[list] = None,
-             _recovery_attempt: bool = False, _repair_guidance: str = ''
+             _recovery_attempt: bool = False, _repair_guidance: str = '',
+             _coverage_attempt: bool = False, _excluded_targets: Optional[list] = None,
+             recover_empty: bool = False
              ) -> Tuple[List[Tuple[SemanticTarget, TaskType]], dict]:
         start = time.perf_counter()
         if not model:
             return [], {'accepted': False, 'reason': 'no_model'}
+        # Keep each model response small even when the book permits many pairs.
+        total_limit = max_targets
+        per_call_limit = max(1, min(4, int(os.getenv('SFT_PLANNER_TARGETS_PER_CALL', '4'))))
+        max_targets = min(total_limit, per_call_limit)
+        max_tokens = min(max_tokens, max(512, int(os.getenv('SFT_PLANNER_TOKENS_PER_CALL', '5000'))))
         prompt = self.build_prompt(anchor_text, generation_context, max_targets,
                                    output_language, source_section, allowed_tasks,
-                                   repair_guidance=_repair_guidance)
+                                   repair_guidance=_repair_guidance, excluded_targets=_excluded_targets)
         try:
             raw = model.generate(prompt, temperature=0.12, max_tokens=max_tokens)
         except Exception as e:
-            return [], {'accepted': False, 'reason': 'model_error', 'error': type(e).__name__}
+            return [], {'accepted': False, 'reason': 'model_error', 'error': type(e).__name__,
+                        'llm_calls': 1, 'timing_sec': round(time.perf_counter()-start, 4)}
         payload = _extract_json(raw)
         if not payload or not isinstance(payload.get('targets'), list):
             diagnostics = {'accepted': False, 'reason': 'invalid_planner_json',
@@ -413,7 +437,7 @@ Never reuse example quotes or invent evidence.
             return self._retry_if_repairable(
                 model, diagnostics, anchor_text, generation_context, max_targets,
                 output_language, max_tokens, source_section, allowed_tasks,
-                already_retrying=_recovery_attempt,
+                already_retrying=(_recovery_attempt or _coverage_attempt),
             )
         assignments: List[Tuple[SemanticTarget, TaskType]] = []
         errors: List[dict] = []
@@ -582,6 +606,7 @@ Never reuse example quotes or invent evidence.
                 anchor_supported=True, answer_plan=steps,
                 question_blueprint=question_blueprint,
                 task_distinction=distinction, response_plan=plan,
+                difficulty_plan=parse_rating(row.get("difficulty"), "planner") if difficulty_enabled() else None,
             )
             assignments.append((target, valid_tasks[task_name]))
         rejection_counts = {reason: sum(1 for item in errors if item.get('reason') == reason)
@@ -591,10 +616,60 @@ Never reuse example quotes or invent evidence.
                        'rejections': errors[:15], 'rejection_counts': rejection_counts,
                        'partial_json_recovery': bool(payload.get('_partial_json_recovery')),
                        'timing_sec': round(time.perf_counter()-start, 4),
-                       'max_tokens': max_tokens, 'llm_calls': 1,
+                       'max_tokens': max_tokens, 'targets_per_call': max_targets,
+                       'total_target_limit': total_limit, 'llm_calls': 1,
                        'unified_one_llm_call': True,
                        'opportunity_scan': payload.get('opportunity_scan', [])[:12] if isinstance(payload.get('opportunity_scan'), list) else []}
-        if assignments or not payload['targets']:
+        # One bounded independent coverage pass; every new row runs through the
+        # same evidence and task validation. Never force a nonempty plan.
+        if assignments and len(assignments) < total_limit and not (_recovery_attempt or _coverage_attempt) and os.getenv('SFT_COVERAGE_PASS', '1') != '0':
+            excluded = [{'question': t.question_blueprint, 'summary': t.summary,
+                         'task': task.value, 'evidence': t.evidence,
+                         'difficulty_band': (t.difficulty_plan or {}).get('band', 'unrated')} for t, task in assignments]
+            extra, extra_diag = self.plan(
+                model, anchor_text=anchor_text, generation_context=generation_context,
+                max_targets=min(per_call_limit, total_limit-len(assignments)), output_language=output_language,
+                max_tokens=max_tokens, source_section=source_section, allowed_tasks=allowed_tasks,
+                _coverage_attempt=True, _excluded_targets=excluded,
+            )
+            initial_count = len(assignments)
+            questions = {_normalize_semantic_text(t.question_blueprint) for t, _ in assignments}
+            evidence_keys = {(task.value, tuple(sorted(_normalize_semantic_text(e) for e in t.evidence)))
+                             for t, task in assignments}
+            for target, task in extra:
+                question = _normalize_semantic_text(target.question_blueprint)
+                key = (task.value, tuple(sorted(_normalize_semantic_text(e) for e in target.evidence)))
+                if question in questions or key in evidence_keys:
+                    continue
+                target.target_id = f'coverage_{len(assignments):02d}'
+                while target.target_id in {t.target_id for t, _ in assignments}:
+                    target.target_id += '_new'
+                assignments.append((target, task))
+                questions.add(question)
+                evidence_keys.add(key)
+            diagnostics.update(coverage_pass_attempted=True,
+                               coverage_targets_added=len(assignments)-initial_count,
+                               coverage_pass=extra_diag, accepted_targets=len(assignments),
+                               planned_rows=diagnostics['planned_rows']+extra_diag.get('planned_rows', 0),
+                               llm_calls=1+extra_diag.get('llm_calls', 1), unified_one_llm_call=False,
+                               timing_sec=round(time.perf_counter()-start, 4))
+            for reason, count in extra_diag.get('rejection_counts', {}).items():
+                diagnostics['rejection_counts'][reason] = diagnostics['rejection_counts'].get(reason, 0) + count
+        from collections import Counter
+        diagnostics["planned_difficulty_counts"] = dict(Counter(
+            str(t.difficulty_plan["score"]) if t.difficulty_plan else "unrated" for t, _ in assignments))
+        if assignments or _coverage_attempt or _recovery_attempt:
+            return assignments, diagnostics
+        # For a structurally usable anchor, an empty plan deserves one compact
+        # independent scan. The model may still return zero; all evidence and
+        # task checks below remain mandatory. Never relabel a failed complex task.
+        if recover_empty and not payload['targets']:
+            return self._retry_if_repairable(
+                model, diagnostics, anchor_text, generation_context, max_targets,
+                output_language, max_tokens, source_section, allowed_tasks,
+                already_retrying=False,
+            )
+        if not payload['targets']:
             return assignments, diagnostics
         # Retry only when the model attempted concrete targets but made a
         # repairable formatting/evidence-quotation mistake. Do not force a
@@ -617,7 +692,7 @@ Never reuse example quotes or invent evidence.
                      and not payload['targets'][item['index']].get('answer_plan'))
             for item in errors
         )
-        if repairable_rows:
+        if repairable_rows or recover_empty:
             return self._retry_if_repairable(
                 model, diagnostics, anchor_text, generation_context, max_targets,
                 output_language, max_tokens, source_section, allowed_tasks,
@@ -652,14 +727,15 @@ Never reuse example quotes or invent evidence.
             'initial_rejections': initial.get('rejections', [])[:8],
             'initial_raw_preview': initial.get('raw_preview', ''),
             'llm_calls': 1 + result.get('llm_calls', 1),
+            'planned_rows': initial.get('planned_rows', 0) + result.get('planned_rows', 0),
             'unified_one_llm_call': False,
         })
         if not recovered:
             result['recovery_reason'] = result.get('reason')
             result['reason'] = initial['reason']
             result['rejections'] = (initial.get('rejections', []) + result.get('rejections', []))[:20]
-            counts = dict(initial.get('rejection_counts', {}))
-            for key, value in result.get('rejection_counts', {}).items():
-                counts[key] = counts.get(key, 0) + value
-            result['rejection_counts'] = counts
+        counts = dict(initial.get('rejection_counts', {}))
+        for key, value in result.get('rejection_counts', {}).items():
+            counts[key] = counts.get(key, 0) + value
+        result['rejection_counts'] = counts
         return recovered, result

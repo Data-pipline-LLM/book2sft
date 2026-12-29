@@ -302,7 +302,8 @@ SOURCE:\n{source[:18000]}'''
             return None, report
         old_response = pair.response
         pair.response = revised['response'].strip()
-        valid, reason = validator.validate_with_reason(pair, source, expected_language)
+        # Same instruction, revised answer: run every content guard, not self-dedup.
+        valid, reason = validator.validate_with_reason(pair, source, expected_language, check_duplicate=False)
         second = _judge(model, pair.instruction, pair.response, source, required_steps, task,
                         require_task_audit=bool(pair.metadata.get("unified_task_plan")),
                        task_plan=pair.metadata.get("unified_task_plan")) if valid else None
