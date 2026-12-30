@@ -7,8 +7,11 @@ http://127.0.0.1:18080
 ```
 
 `FRONTEND_PORT` changes the host port (default `18080`). Inside the Compose
-network the API listens on `ops-api:8088`. The API also exposes FastAPI's
-interactive OpenAPI pages at `/docs` when accessed directly.
+network the API listens on `ops-api:8088`. The API itself exposes OpenAPI at
+`/openapi.json` and interactive docs at `/docs`; these are not proxied by the
+frontend (requests to `http://127.0.0.1:18080/docs` return the console HTML).
+Access them directly on `ops-api:8088`, for example with
+`docker compose exec ops-api ...` or a temporary published port.
 
 All `/v1/` requests need authentication unless `OPS_TRUSTED_LOCAL_MODE=true` is
 enabled for a private local test stack. The browser console is at `/` and
@@ -43,9 +46,16 @@ Use the token on every authenticated call:
 curl -sS "$API/v1/auth/me" -H "Authorization: Bearer $TOKEN"
 ```
 
-Tokens are valid for one hour. Passwords must be 12 to 1024 characters.
-Login is limited to 10 attempts per source IP per minute. Bootstrap the first
-admin from a private terminal after migrations:
+Tokens are valid for one hour. Bootstrap passwords must be 12 to 1024
+characters. Login is limited to 10 attempts per source IP per minute; failed
+logins return `403`. Revoke the current token with:
+
+```bash
+curl -sS -X POST "$API/v1/auth/logout" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Bootstrap the first admin from a private terminal after migrations:
 
 ```bash
 docker compose --env-file deploy/env/infra.env \
@@ -177,7 +187,7 @@ curl -sS -X POST "$API/v1/ops/jobs/$JOB_ID/pause" \
   -d '{}'
 ```
 
-Supported actions:
+Supported actions on `POST /v1/ops/jobs/{job_id}/{action}`:
 
 | Action | Role | Behavior |
 | --- | --- | --- |
@@ -188,7 +198,16 @@ Supported actions:
 | `retry_chunk` | operator | Requeues one failed chunk; body `{"chunk_id":"..."}` |
 | `archive` | operator | Marks a terminal job archived |
 | `disable_recovery` | admin | Clears `resumable` on a terminal job |
-| `delete` | admin | Soft-deletes terminal metadata after recovery is disabled |
+
+Deleting is a separate `DELETE` endpoint, not a `{action}` value. It requires
+the `admin` role, a terminal job, and recovery already disabled with
+`disable_recovery`:
+
+```bash
+curl -sS -X DELETE "$API/v1/ops/jobs/$JOB_ID" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: delete-$JOB_ID-1"
+```
 
 Commands return `202 Accepted` once durably accepted, not when execution has
 finished. Poll the job or inspect the command:
@@ -198,9 +217,10 @@ curl -sS "$API/v1/ops/commands/$COMMAND_ID" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-`archive`, `disable_recovery`, and `delete` complete immediately. Other
-commands are delivered through the outbox/RabbitMQ pipeline. Cancel sees a
-higher revision/epoch so late worker results are fenced.
+`archive`, `disable_recovery`, and `delete` complete immediately when the job
+state allows them. Other commands are delivered through the outbox/RabbitMQ
+pipeline. Cancel sees a higher revision/epoch so late worker results are
+fenced.
 
 Bulk commands are available with a required `Idempotency-Key`:
 
@@ -218,18 +238,23 @@ independently.
 
 ## Job details, chunks, attempts, and errors
 
-These endpoints use cursor pagination (`cursor`, `limit` 1–200, default 100) and
-return `{"items": [...], "next_cursor": null | "..."}`:
+These collection endpoints use cursor pagination (`cursor`, `limit` 1–200,
+default 100) and return `{"items": [...], "next_cursor": null | "..."}`:
 
-- `GET /v1/ops/jobs/{job_id}/stages` — stage rows and progress (viewer can read
-  the progress-filtered view; checkpoints require operator/admin)
 - `GET /v1/ops/jobs/{job_id}/chunks` — chunk states and references (operator)
 - `GET /v1/ops/jobs/{job_id}/attempts` — attempt history (operator)
 - `GET /v1/ops/jobs/{job_id}/events` — bounded state change events (viewer)
 - `GET /v1/ops/jobs/{job_id}/artifacts` — artifact manifests (operator)
 - `GET /v1/ops/jobs/{job_id}/errors` — failed attempts (operator)
-- `GET /v1/ops/jobs/{job_id}/chunks/{chunk_id}` — chunk plus up to 100 attempt
-  records and optional trace URL (operator)
+
+Two job-detail endpoints are unpaginated:
+
+- `GET /v1/ops/jobs/{job_id}/stages` — returns `{"items":[...]}` stage rows and
+  progress. Viewers receive progress/message without checkpoints; checkpoints
+  require operator/admin.
+- `GET /v1/ops/jobs/{job_id}/chunks/{chunk_id}` — operator endpoint returning
+  the chunk row plus an `attempts` array of up to 100 records and optional
+  `trace_url`.
 
 ## Artifacts and downloads
 
@@ -237,8 +262,10 @@ return `{"items": [...], "next_cursor": null | "..."}`:
   The response includes `Content-Disposition`, `Content-Length`, and
   `X-Content-SHA256`. Returns `410` if expired or unavailable.
 - `GET /v1/ops/artifacts/{artifact_id}/link` — return a short-lived direct
-  storage URL (`{"url":"...","expires_in":60}`). Returns `503` if direct storage
-  links are not configured.
+  storage URL (`{"url":"...","expires_in":60}`). Returns `422` with
+  `public object-store endpoint is not configured` when
+  `OPS_S3_PUBLIC_ENDPOINT` is unset, and `503` if the object-store backend does
+  not support direct links.
 
 Both require an operator-or-admin bearer token.
 
@@ -250,7 +277,7 @@ All monitoring endpoints require only `viewer`:
 | --- | --- |
 | `GET /v1/ops/overview` | Aggregate counts, chunk states, attempt totals, and ETA estimate |
 | `GET /v1/ops/analytics` | Time-series rollups, rejection reasons, and duration histogram |
-| `GET /v1/ops/live-pipeline` | Recent live book/job pipeline snapshot (`limit` default 50) |
+| `GET /v1/ops/live-pipeline` | Recent live book/job pipeline snapshot (`limit` 1–100, default 50) |
 | `GET /v1/ops/live-llm` | LLM caller capacity, queue, counters, and per-client metrics; `available:false` when unreachable |
 | `GET /v1/ops/services` | Fleet, HTTP health probes, RabbitMQ queue depths/consumers, and telemetry |
 
@@ -288,20 +315,23 @@ durable run intents and controls. Use `dry_run: true` first.
   returns the prior result; reusing it with a different request returns `409`.
 - Uploads use `Idempotency-Key` when supplied, otherwise generate one internally;
   supply a key for safe client retries.
-- All mutating command bodies are limited to 8192 bytes; the JSON body for
-  `POST /v1/ops/jobs` is validated by its model limits above.
+- `POST /v1/ops/jobs/{job_id}/{action}` command bodies are limited to 8192
+  bytes; the JSON body for `POST /v1/ops/jobs` is validated by its model limits
+  above.
 - Error responses are JSON with a `code` and/or `detail`:
   - `401` missing, invalid, or expired bearer token
-  - `403` insufficient role
-  - `404` missing job/artifact/command or unknown action
+  - `403` insufficient role, invalid login credentials, or login rate/capacity
+    limit
+  - `404` missing job/artifact/command/chunk/cleanup run or unknown action
   - `409` idempotency conflict or invalid state transition
   - `410` expired/unavailable artifact
-  - `413` command body too large
+  - `413` job action command body too large
   - `415` unsupported upload file type
-  - `422` validation error, invalid upload/cursor/query, or unsupported action
+  - `422` validation error, invalid upload/cursor/query, unsupported action, or
+    unconfigured public object-store endpoint for artifact links
   - `429` SSE live connection capacity reached
   - `503` workflow executor unavailable, readiness failure, or direct storage
-    link unavailable
+    download unavailable on a backend without link support
 - A `202` means durable acceptance, not completed execution. Check the job or
   command endpoint for the final state.
 - `OPS_TRUSTED_LOCAL_MODE=true` bypasses token checks and grants admin to every
