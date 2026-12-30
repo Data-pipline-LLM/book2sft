@@ -1,0 +1,74 @@
+@startuml Book2SFT_Code_Map
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam linetype ortho
+class "web_routes.install" as routes {
+  +compatibility_upload()
+  +legacy_status()
+  +live()
+  +legacy_download()
+}
+class "ingestion" as ingestion {
+  +inspect_file()
+  +submit()
+}
+class "Store" as store {
+  +create()
+  +command()
+  +acknowledge()
+  +begin_chunk()
+  +finish_chunk()
+}
+class "Outbox" as outbox {
+  +tick()
+}
+class "TemporalTransport" as transport {
+  +deliver()
+}
+class "BookWorkflow" as workflow {
+  +run()
+  +wake()
+}
+class "workflow_logic" as logic {
+  +drive_book()
+}
+class "BookActivities" as activities {
+  +sync()
+  +stage()
+  +finish()
+}
+class "Runtime" as runtime {
+  +claim_stage()
+  +checkpoint()
+  +acquire()
+  +release()
+}
+class "PipelineAdapter" as adapter {
+  +execute()
+  +put()
+  +read()
+}
+class "JobManager" as legacy {
+  +run_chunker()
+  +run_sft()
+  +run_review_pdf()
+  +complete()
+}
+routes --> ingestion
+routes --> store
+ingestion --> store
+outbox --> store
+outbox --> transport
+transport --> workflow
+workflow --> logic
+logic --> activities
+activities --> runtime
+activities --> adapter
+adapter --> legacy
+adapter --> store
+adapter --> runtime
+legend bottom
+C4 level 4-style code map for the operations execution path. It is a dependency map, not an exhaustive UML class model.
+endlegend
+@enduml

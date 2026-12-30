@@ -1,0 +1,852 @@
+ Image local/book2sft-web-edge:dev Building
+ Image local/book2sft-publish:dev Building
+ Image local/book2sft-sft-worker:dev Building
+ Image local/book2sft-llm-gateway:dev Building
+ Image local/book2sft-chunker-worker:dev Building
+ Image local/book2sft-review:dev Building
+ Image local/book2sft-frontend:dev Building
+ Image local/book2sft-ocr-worker:dev Building
+ Image local/book2sft-tracker:dev Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 4.35kB done
+#1 DONE 0.0s
+
+#2 [sft-worker internal] load build definition from Dockerfile
+#2 transferring dockerfile: 615B done
+#2 DONE 0.0s
+
+#3 [review internal] load build definition from Dockerfile
+#3 transferring dockerfile: 741B done
+#3 DONE 0.0s
+
+#4 [migrate internal] load build definition from Dockerfile
+#4 transferring dockerfile: 849B done
+#4 DONE 0.0s
+
+#5 [chunker-worker internal] load build definition from Dockerfile
+#5 transferring dockerfile: 623B done
+#5 DONE 0.0s
+
+#6 [ocr-worker internal] load build definition from Dockerfile
+#6 transferring dockerfile: 615B done
+#6 DONE 0.0s
+
+#7 [frontend internal] load build definition from Dockerfile
+#7 transferring dockerfile: 209B done
+#7 DONE 0.0s
+
+#8 [publish internal] load build definition from Dockerfile
+#8 transferring dockerfile: 594B done
+#8 DONE 0.0s
+
+#9 [web-edge internal] load build definition from Dockerfile
+#9 transferring dockerfile: 557B done
+#9 DONE 0.0s
+
+#10 [llm-gateway internal] load build definition from Dockerfile
+#10 transferring dockerfile: 569B done
+#10 DONE 0.1s
+
+#11 [llm-gateway internal] load metadata for docker.io/library/python:3.11-slim
+#11 DONE 0.2s
+
+#12 [frontend internal] load metadata for docker.io/library/nginx:1.27-alpine
+#12 DONE 0.2s
+
+#13 [sft-worker internal] load .dockerignore
+#13 transferring context: 253B done
+#13 DONE 0.0s
+
+#14 [frontend internal] load build context
+#14 transferring context: 575B done
+#14 DONE 0.0s
+
+#15 [frontend base 1/1] FROM docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+#15 resolve docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10 0.0s done
+#15 DONE 0.0s
+
+#16 [frontend stage-1 1/2] COPY services/frontend/src/ /usr/share/nginx/html/
+#16 CACHED
+
+#17 [frontend stage-1 2/2] COPY services/frontend/nginx.conf /etc/nginx/conf.d/default.conf
+#17 CACHED
+
+#18 [chunker-worker build 1/2] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#18 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#18 CACHED
+
+#19 [llm-gateway internal] load build context
+#19 transferring context: 298B done
+#19 DONE 0.0s
+
+#20 [chunker-worker internal] load build context
+#20 transferring context: 30.79kB done
+#20 DONE 0.0s
+
+#21 [sft-worker internal] load build context
+#21 transferring context: 28.20kB done
+#21 DONE 0.0s
+
+#22 [migrate internal] load build context
+#22 transferring context: 160.38kB done
+#22 DONE 0.0s
+
+#23 [ocr-worker internal] load build context
+#23 transferring context: 30.95kB done
+#23 DONE 0.0s
+
+#24 [review internal] load build context
+#24 transferring context: 1.54MB 0.0s done
+#24 DONE 0.0s
+
+#25 [chunker-worker build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36
+#25 ...
+
+#26 [web-edge internal] load build context
+#26 transferring context: 7.47kB done
+#26 DONE 0.1s
+
+#27 [publish internal] load build context
+#27 transferring context: 28.39kB done
+#27 DONE 0.1s
+
+#28 [frontend] exporting to image
+#28 exporting layers done
+#28 exporting manifest sha256:73c39e511a04c9d9445cce66dcc52fdaa9ed52f1cfcf224d98912c83bfdde472 done
+#28 exporting config sha256:9b0572d06a441dcbf66ddfa62496a7ed3a10ea54513fd5bc6f6e57d718734cb4 done
+#28 exporting attestation manifest sha256:bae60ff23e9f8b6bca77d7e53d2812d17d623b9851137b1820ed8e93dfd978c9 0.0s done
+#28 exporting manifest list sha256:b5258febb07146fcea05d083d8d7cb465174f337adef12f3298eca0c3d14f3f1 done
+#28 naming to docker.io/local/book2sft-frontend:dev done
+#28 unpacking to docker.io/local/book2sft-frontend:dev 0.0s done
+#28 DONE 0.1s
+
+#29 [frontend] resolving provenance for metadata file
+#29 DONE 0.0s
+
+#30 [llm-gateway build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0 httpx==0.28.1
+#30 2.157 Collecting fastapi==0.124.0
+#30 2.665   Downloading fastapi-0.124.0-py3-none-any.whl.metadata (30 kB)
+#30 2.899 Collecting uvicorn==0.44.0
+#30 3.035   Downloading uvicorn-0.44.0-py3-none-any.whl.metadata (6.7 kB)
+#30 3.206 Collecting httpx==0.28.1
+#30 3.360   Downloading httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+#30 3.602 Collecting starlette<0.51.0,>=0.40.0 (from fastapi==0.124.0)
+#30 3.766   Downloading starlette-0.50.0-py3-none-any.whl.metadata (6.3 kB)
+#30 4.140 Collecting pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4 (from fastapi==0.124.0)
+#30 4.267   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+#30 4.597      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 144.0/144.0 kB 422.5 kB/s eta 0:00:00
+#30 4.760 Collecting typing-extensions>=4.8.0 (from fastapi==0.124.0)
+#30 4.911   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#30 5.071 Collecting annotated-doc>=0.0.2 (from fastapi==0.124.0)
+#30 5.201   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+#30 5.351 Collecting click>=7.0 (from uvicorn==0.44.0)
+#30 5.508   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+#30 5.689 Collecting h11>=0.8 (from uvicorn==0.44.0)
+#30 5.826   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#30 6.001 Collecting anyio (from httpx==0.28.1)
+#30 6.164   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#30 6.310 Collecting certifi (from httpx==0.28.1)
+#30 6.432   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+#30 ...
+
+#25 [chunker-worker build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36
+#25 1.932 Collecting httpx==0.28.1
+#25 2.429   Downloading httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+#25 2.810 Collecting aio-pika==9.6.2
+#25 2.946   Downloading aio_pika-9.6.2-py3-none-any.whl.metadata (15 kB)
+#25 3.811 Collecting boto3==1.43.36
+#25 3.993   Downloading boto3-1.43.36-py3-none-any.whl.metadata (6.6 kB)
+#25 4.178 Collecting anyio (from httpx==0.28.1)
+#25 4.318   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#25 4.492 Collecting certifi (from httpx==0.28.1)
+#25 4.630   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+#25 4.778 Collecting httpcore==1.* (from httpx==0.28.1)
+#25 4.912   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+#25 5.104 Collecting idna (from httpx==0.28.1)
+#25 5.243   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+#25 5.455 Collecting aiormq<7,>=6.8 (from aio-pika==9.6.2)
+#25 5.617   Downloading aiormq-6.9.4-py3-none-any.whl.metadata (19 kB)
+#25 6.139 Collecting yarl (from aio-pika==9.6.2)
+#25 6.285   Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (111 kB)
+#25 6.474      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 111.6/111.6 kB 545.4 kB/s eta 0:00:00
+#25 7.186 Collecting botocore<1.44.0,>=1.43.36 (from boto3==1.43.36)
+#25 7.307   Downloading botocore-1.43.127-py3-none-any.whl.metadata (5.6 kB)
+#25 7.462 Collecting jmespath<2.0.0,>=0.7.1 (from boto3==1.43.36)
+#25 7.584   Downloading jmespath-1.1.0-py3-none-any.whl.metadata (7.6 kB)
+#25 7.773 Collecting s3transfer<0.20.0,>=0.19.0 (from boto3==1.43.36)
+#25 7.909   Downloading s3transfer-0.19.4-py3-none-any.whl.metadata (1.7 kB)
+#25 8.046 Collecting h11>=0.16 (from httpcore==1.*->httpx==0.28.1)
+#25 8.209   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#25 8.372 Collecting pamqp==3.3.0 (from aiormq<7,>=6.8->aio-pika==9.6.2)
+#25 8.512   Downloading pamqp-3.3.0-py2.py3-none-any.whl.metadata (4.7 kB)
+#25 8.709 Collecting python-dateutil<3.0.0,>=2.1 (from botocore<1.44.0,>=1.43.36->boto3==1.43.36)
+#25 ...
+
+#30 [llm-gateway build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0 httpx==0.28.1
+#30 6.604 Collecting httpcore==1.* (from httpx==0.28.1)
+#30 6.746   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+#30 6.911 Collecting idna (from httpx==0.28.1)
+#30 7.086   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+#30 7.229 Collecting annotated-types>=0.6.0 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi==0.124.0)
+#30 7.348   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+#30 8.287 Collecting pydantic-core==2.50.5 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi==0.124.0)
+#30 8.439   Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+#30 8.580 Collecting typing-inspection>=0.4.4 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi==0.124.0)
+#30 8.704   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+#30 8.872 Downloading fastapi-0.124.0-py3-none-any.whl (112 kB)
+#30 9.028    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 112.5/112.5 kB 690.2 kB/s eta 0:00:00
+#30 9.151 Downloading uvicorn-0.44.0-py3-none-any.whl (69 kB)
+#30 9.240    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 69.4/69.4 kB 939.3 kB/s eta 0:00:00
+#30 9.383 Downloading httpx-0.28.1-py3-none-any.whl (73 kB)
+#30 9.489    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 73.5/73.5 kB 700.6 kB/s eta 0:00:00
+#30 9.633 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+#30 9.727    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 78.8/78.8 kB 845.5 kB/s eta 0:00:00
+#30 9.872 Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+#30 10.04 Downloading click-8.5.1-py3-none-any.whl (126 kB)
+#30 ...
+
+#31 [publish build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2
+#31 1.920 Collecting httpx==0.28.1
+#31 2.426   Downloading httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+#31 2.787 Collecting aio-pika==9.6.2
+#31 2.910   Downloading aio_pika-9.6.2-py3-none-any.whl.metadata (15 kB)
+#31 3.102 Collecting anyio (from httpx==0.28.1)
+#31 3.235   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#31 3.431 Collecting certifi (from httpx==0.28.1)
+#31 3.556   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+#31 3.743 Collecting httpcore==1.* (from httpx==0.28.1)
+#31 3.905   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+#31 4.144 Collecting idna (from httpx==0.28.1)
+#31 4.264   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+#31 4.491 Collecting aiormq<7,>=6.8 (from aio-pika==9.6.2)
+#31 4.629   Downloading aiormq-6.9.4-py3-none-any.whl.metadata (19 kB)
+#31 5.375 Collecting yarl (from aio-pika==9.6.2)
+#31 5.505   Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (111 kB)
+#31 5.707      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 111.6/111.6 kB 560.1 kB/s eta 0:00:00
+#31 5.879 Collecting h11>=0.16 (from httpcore==1.*->httpx==0.28.1)
+#31 6.042   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#31 6.200 Collecting pamqp==3.3.0 (from aiormq<7,>=6.8->aio-pika==9.6.2)
+#31 6.386   Downloading pamqp-3.3.0-py2.py3-none-any.whl.metadata (4.7 kB)
+#31 6.581 Collecting typing_extensions>=4.16.0 (from anyio->httpx==0.28.1)
+#31 6.749   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#31 7.331 Collecting multidict>=4.0 (from yarl->aio-pika==9.6.2)
+#31 7.465   Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (6.1 kB)
+#31 7.719 Collecting propcache>=0.2.1 (from yarl->aio-pika==9.6.2)
+#31 7.867   Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (25 kB)
+#31 8.027 Downloading httpx-0.28.1-py3-none-any.whl (73 kB)
+#31 8.110    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 73.5/73.5 kB 853.7 kB/s eta 0:00:00
+#31 8.266 Downloading aio_pika-9.6.2-py3-none-any.whl (56 kB)
+#31 8.332    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 56.3/56.3 kB 916.8 kB/s eta 0:00:00
+#31 8.473 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+#31 8.539    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 78.8/78.8 kB 1.7 MB/s eta 0:00:00
+#31 8.686 Downloading aiormq-6.9.4-py3-none-any.whl (32 kB)
+#31 8.829 Downloading pamqp-3.3.0-py2.py3-none-any.whl (33 kB)
+#31 8.987 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#31 9.094    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.5/134.5 kB 1.3 MB/s eta 0:00:00
+#31 9.264 Downloading idna-3.22-py3-none-any.whl (70 kB)
+#31 9.318    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 1.5 MB/s eta 0:00:00
+#31 9.451 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+#31 9.551    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 127.9/127.9 kB 1.3 MB/s eta 0:00:00
+#31 9.727 Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (117 kB)
+#31 9.814    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 117.7/117.7 kB 1.3 MB/s eta 0:00:00
+#31 9.954 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#31 10.11 Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (542 kB)
+#31 ...
+
+#32 [review build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36 PyMuPDF==1.26.7
+#32 1.894 Collecting httpx==0.28.1
+#32 2.419   Downloading httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+#32 2.710 Collecting aio-pika==9.6.2
+#32 2.864   Downloading aio_pika-9.6.2-py3-none-any.whl.metadata (15 kB)
+#32 3.681 Collecting boto3==1.43.36
+#32 3.831   Downloading boto3-1.43.36-py3-none-any.whl.metadata (6.6 kB)
+#32 4.136 Collecting PyMuPDF==1.26.7
+#32 4.262   Downloading pymupdf-1.26.7-cp310-abi3-manylinux_2_28_x86_64.whl.metadata (3.4 kB)
+#32 4.434 Collecting anyio (from httpx==0.28.1)
+#32 4.588   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#32 4.761 Collecting certifi (from httpx==0.28.1)
+#32 4.902   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+#32 5.079 Collecting httpcore==1.* (from httpx==0.28.1)
+#32 5.243   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+#32 5.436 Collecting idna (from httpx==0.28.1)
+#32 5.613   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+#32 5.759 Collecting aiormq<7,>=6.8 (from aio-pika==9.6.2)
+#32 5.918   Downloading aiormq-6.9.4-py3-none-any.whl.metadata (19 kB)
+#32 6.385 Collecting yarl (from aio-pika==9.6.2)
+#32 6.537   Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (111 kB)
+#32 6.729      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 111.6/111.6 kB 588.8 kB/s eta 0:00:00
+#32 7.409 Collecting botocore<1.44.0,>=1.43.36 (from boto3==1.43.36)
+#32 7.547   Downloading botocore-1.43.127-py3-none-any.whl.metadata (5.6 kB)
+#32 7.668 Collecting jmespath<2.0.0,>=0.7.1 (from boto3==1.43.36)
+#32 7.826   Downloading jmespath-1.1.0-py3-none-any.whl.metadata (7.6 kB)
+#32 7.988 Collecting s3transfer<0.20.0,>=0.19.0 (from boto3==1.43.36)
+#32 8.172   Downloading s3transfer-0.19.4-py3-none-any.whl.metadata (1.7 kB)
+#32 8.339 Collecting h11>=0.16 (from httpcore==1.*->httpx==0.28.1)
+#32 8.461   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#32 8.580 Collecting pamqp==3.3.0 (from aiormq<7,>=6.8->aio-pika==9.6.2)
+#32 8.697   Downloading pamqp-3.3.0-py2.py3-none-any.whl.metadata (4.7 kB)
+#32 8.825 Collecting python-dateutil<3.0.0,>=2.1 (from botocore<1.44.0,>=1.43.36->boto3==1.43.36)
+#32 8.987   Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl.metadata (8.4 kB)
+#32 9.159 Collecting urllib3!=2.2.0,<3,>=1.25.4 (from botocore<1.44.0,>=1.43.36->boto3==1.43.36)
+#32 9.297   Downloading urllib3-2.8.1-py3-none-any.whl.metadata (6.9 kB)
+#32 9.518 Collecting typing_extensions>=4.16.0 (from anyio->httpx==0.28.1)
+#32 9.642   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#32 10.18 Collecting multidict>=4.0 (from yarl->aio-pika==9.6.2)
+#32 10.30   Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (6.1 kB)
+#32 ...
+
+#33 [migrate build 2/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     aio-pika==9.6.2 asyncpg==0.31.0
+#33 2.082 Collecting aio-pika==9.6.2
+#33 2.554   Downloading aio_pika-9.6.2-py3-none-any.whl.metadata (15 kB)
+#33 2.823 Collecting asyncpg==0.31.0
+#33 2.968   Downloading asyncpg-0.31.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (4.4 kB)
+#33 3.144 Collecting aiormq<7,>=6.8 (from aio-pika==9.6.2)
+#33 3.275   Downloading aiormq-6.9.4-py3-none-any.whl.metadata (19 kB)
+#33 3.944 Collecting yarl (from aio-pika==9.6.2)
+#33 4.117   Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (111 kB)
+#33 4.323      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 111.6/111.6 kB 545.6 kB/s eta 0:00:00
+#33 4.476 Collecting pamqp==3.3.0 (from aiormq<7,>=6.8->aio-pika==9.6.2)
+#33 4.603   Downloading pamqp-3.3.0-py2.py3-none-any.whl.metadata (4.7 kB)
+#33 4.769 Collecting idna>=2.0 (from yarl->aio-pika==9.6.2)
+#33 4.912   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+#33 5.311 Collecting multidict>=4.0 (from yarl->aio-pika==9.6.2)
+#33 5.434   Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (6.1 kB)
+#33 5.680 Collecting propcache>=0.2.1 (from yarl->aio-pika==9.6.2)
+#33 5.825   Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (25 kB)
+#33 5.993 Downloading aio_pika-9.6.2-py3-none-any.whl (56 kB)
+#33 6.046    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 56.3/56.3 kB 1.1 MB/s eta 0:00:00
+#33 6.187 Downloading asyncpg-0.31.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (3.0 MB)
+#33 8.770    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.0/3.0 MB 1.2 MB/s eta 0:00:00
+#33 8.905 Downloading aiormq-6.9.4-py3-none-any.whl (32 kB)
+#33 9.066 Downloading pamqp-3.3.0-py2.py3-none-any.whl (33 kB)
+#33 9.199 Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (117 kB)
+#33 9.245    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 117.7/117.7 kB 2.9 MB/s eta 0:00:00
+#33 9.382 Downloading idna-3.22-py3-none-any.whl (70 kB)
+#33 9.418    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 2.1 MB/s eta 0:00:00
+#33 9.550 Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (542 kB)
+#33 9.830    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 542.2/542.2 kB 1.9 MB/s eta 0:00:00
+#33 10.04 Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (235 kB)
+#33 10.12    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.4/235.4 kB 2.8 MB/s eta 0:00:00
+#33 10.17 Installing collected packages: propcache, pamqp, multidict, idna, asyncpg, yarl, aiormq, aio-pika
+#33 10.39 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+#33 10.39 Successfully installed aio-pika-9.6.2 aiormq-6.9.4 asyncpg-0.31.0 idna-3.22 multidict-7.3.0 pamqp-3.3.0 propcache-0.5.4 yarl-1.25.1
+#33 ...
+
+#32 [review build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36 PyMuPDF==1.26.7
+#32 10.52 Collecting propcache>=0.2.1 (from yarl->aio-pika==9.6.2)
+#32 10.65   Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (25 kB)
+#32 10.82 Collecting six>=1.5 (from python-dateutil<3.0.0,>=2.1->botocore<1.44.0,>=1.43.36->boto3==1.43.36)
+#32 10.98   Downloading six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+#32 11.11 Downloading httpx-0.28.1-py3-none-any.whl (73 kB)
+#32 11.14    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 73.5/73.5 kB 4.2 MB/s eta 0:00:00
+#32 11.26 Downloading aio_pika-9.6.2-py3-none-any.whl (56 kB)
+#32 11.28    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 56.3/56.3 kB 3.6 MB/s eta 0:00:00
+#32 ...
+
+#33 [migrate build 2/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     aio-pika==9.6.2 asyncpg==0.31.0
+#33 11.06
+#33 11.06 [notice] A new release of pip is available: 24.0 -> 26.3.1
+#33 11.06 [notice] To update, run: pip install --upgrade pip
+#33 DONE 11.3s
+
+#32 [review build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36 PyMuPDF==1.26.7
+#32 11.42 Downloading boto3-1.43.36-py3-none-any.whl (140 kB)
+#32 11.47    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 2.7 MB/s eta 0:00:00
+#32 11.60 Downloading pymupdf-1.26.7-cp310-abi3-manylinux_2_28_x86_64.whl (24.1 MB)
+#32 ...
+
+#31 [publish build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2
+#31 10.65    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 542.2/542.2 kB 999.1 kB/s eta 0:00:00
+#31 10.79 Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (235 kB)
+#31 11.00    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.4/235.4 kB 1.1 MB/s eta 0:00:00
+#31 11.15 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#31 11.17    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 2.2 MB/s eta 0:00:00
+#31 11.23 Installing collected packages: typing_extensions, propcache, pamqp, multidict, idna, h11, certifi, yarl, httpcore, anyio, httpx, aiormq, aio-pika
+#31 11.57 Successfully installed aio-pika-9.6.2 aiormq-6.9.4 anyio-4.16.0 certifi-2026.11.20 h11-0.16.0 httpcore-1.0.9 httpx-0.28.1 idna-3.22 multidict-7.3.0 pamqp-3.3.0 propcache-0.5.4 typing_extensions-4.16.0 yarl-1.25.1
+#31 11.57 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+#31 12.38
+#31 12.38 [notice] A new release of pip is available: 24.0 -> 26.3.1
+#31 12.38 [notice] To update, run: pip install --upgrade pip
+#31 DONE 12.6s
+
+#34 [publish stage-1 2/6] COPY --from=build /install /usr/local
+#34 DONE 0.0s
+
+#35 [publish stage-1 3/6] WORKDIR /app
+#35 DONE 0.0s
+
+#36 [publish stage-1 4/6] COPY services/publish/src/ /app/
+#36 DONE 0.0s
+
+#37 [publish stage-1 5/6] COPY packages/ /app/packages/
+#37 DONE 0.0s
+
+#25 [chunker-worker build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36
+#25 8.829   Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl.metadata (8.4 kB)
+#25 9.084 Collecting urllib3!=2.2.0,<3,>=1.25.4 (from botocore<1.44.0,>=1.43.36->boto3==1.43.36)
+#25 9.207   Downloading urllib3-2.8.1-py3-none-any.whl.metadata (6.9 kB)
+#25 9.539 Collecting typing_extensions>=4.16.0 (from anyio->httpx==0.28.1)
+#25 9.726   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#25 10.27 Collecting multidict>=4.0 (from yarl->aio-pika==9.6.2)
+#25 10.41   Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (6.1 kB)
+#25 10.69 Collecting propcache>=0.2.1 (from yarl->aio-pika==9.6.2)
+#25 10.83   Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (25 kB)
+#25 11.01 Collecting six>=1.5 (from python-dateutil<3.0.0,>=2.1->botocore<1.44.0,>=1.43.36->boto3==1.43.36)
+#25 11.15   Downloading six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+#25 11.30 Downloading httpx-0.28.1-py3-none-any.whl (73 kB)
+#25 11.35    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 73.5/73.5 kB 3.4 MB/s eta 0:00:00
+#25 11.47 Downloading aio_pika-9.6.2-py3-none-any.whl (56 kB)
+#25 11.49    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 56.3/56.3 kB 3.2 MB/s eta 0:00:00
+#25 11.67 Downloading boto3-1.43.36-py3-none-any.whl (140 kB)
+#25 11.72    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 2.9 MB/s eta 0:00:00
+#25 11.90 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+#25 11.90    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 78.8/78.8 kB 27.0 MB/s eta 0:00:00
+#25 12.09 Downloading aiormq-6.9.4-py3-none-any.whl (32 kB)
+#25 12.44 Downloading pamqp-3.3.0-py2.py3-none-any.whl (33 kB)
+#25 12.59 Downloading botocore-1.43.127-py3-none-any.whl (16.3 MB)
+#25 ...
+
+#38 [publish stage-1 6/6] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#38 DONE 0.2s
+
+#39 [publish] exporting to image
+#39 exporting layers
+#39 exporting layers 0.3s done
+#39 exporting manifest sha256:34cd1fd0b887f1caab9289cff7d0e9e9b488097ac2c4ad8b820e4b285cdc6833 done
+#39 exporting config sha256:b8bd84038dc2bc69f732683d490a7bf010ee26057dcc364019ad6edd33464a57 done
+#39 exporting attestation manifest sha256:deb3fd26d3f9505e8fe11eba55d73995ec15af375f30c70e76ad413ece7add21 0.0s done
+#39 exporting manifest list sha256:1af54f89e2a89eca4533a87c6d7401eefddf3142288de306d3b6133e43e54586 done
+#39 naming to docker.io/local/book2sft-publish:dev done
+#39 unpacking to docker.io/local/book2sft-publish:dev 0.1s done
+#39 DONE 0.5s
+
+#40 [publish] resolving provenance for metadata file
+#40 DONE 0.0s
+
+#30 [llm-gateway build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0 httpx==0.28.1
+#30 10.22    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 126.2/126.2 kB 676.2 kB/s eta 0:00:00
+#30 10.35 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#30 10.55 Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+#30 11.20    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 494.9/494.9 kB 755.8 kB/s eta 0:00:00
+#30 11.35 Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+#30 15.92    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 493.6 kB/s eta 0:00:00
+#30 16.08 Downloading starlette-0.50.0-py3-none-any.whl (74 kB)
+#30 ...
+
+#32 [review build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36 PyMuPDF==1.26.7
+#32 14.40    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 24.1/24.1 MB 10.1 MB/s eta 0:00:00
+#32 14.58 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+#32 14.58    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 78.8/78.8 kB 90.0 MB/s eta 0:00:00
+#32 14.71 Downloading aiormq-6.9.4-py3-none-any.whl (32 kB)
+#32 14.89 Downloading pamqp-3.3.0-py2.py3-none-any.whl (33 kB)
+#32 15.03 Downloading botocore-1.43.127-py3-none-any.whl (16.3 MB)
+#32 16.68    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.3/16.3 MB 9.3 MB/s eta 0:00:00
+#32 16.82 Downloading jmespath-1.1.0-py3-none-any.whl (20 kB)
+#32 16.94 Downloading s3transfer-0.19.4-py3-none-any.whl (97 kB)
+#32 16.95    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 97.2/97.2 kB 9.2 MB/s eta 0:00:00
+#32 17.11 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#32 17.13    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.5/134.5 kB 9.0 MB/s eta 0:00:00
+#32 17.26 Downloading idna-3.22-py3-none-any.whl (70 kB)
+#32 17.29    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 1.8 MB/s eta 0:00:00
+#32 17.43 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+#32 17.44    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 127.9/127.9 kB 31.2 MB/s eta 0:00:00
+#32 17.61 Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (117 kB)
+#32 17.61    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 117.7/117.7 kB 34.1 MB/s eta 0:00:00
+#32 17.74 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#32 17.87 Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (542 kB)
+#32 17.93    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 542.2/542.2 kB 9.9 MB/s eta 0:00:00
+#32 18.06 Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (235 kB)
+#32 18.10    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.4/235.4 kB 6.0 MB/s eta 0:00:00
+#32 18.23 Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl (229 kB)
+#32 18.28    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 229.9/229.9 kB 4.3 MB/s eta 0:00:00
+#32 18.47 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#32 18.47    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 314.8 MB/s eta 0:00:00
+#32 18.65 Downloading urllib3-2.8.1-py3-none-any.whl (137 kB)
+#32 18.66    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 137.4/137.4 kB 69.9 MB/s eta 0:00:00
+#32 18.78 Downloading six-1.17.0-py2.py3-none-any.whl (11 kB)
+#32 18.89 Installing collected packages: urllib3, typing_extensions, six, PyMuPDF, propcache, pamqp, multidict, jmespath, idna, h11, certifi, yarl, python-dateutil, httpcore, anyio, httpx, botocore, aiormq, s3transfer, aio-pika, boto3
+#32 20.22 Successfully installed PyMuPDF-1.26.7 aio-pika-9.6.2 aiormq-6.9.4 anyio-4.16.0 boto3-1.43.36 botocore-1.43.127 certifi-2026.11.20 h11-0.16.0 httpcore-1.0.9 httpx-0.28.1 idna-3.22 jmespath-1.1.0 multidict-7.3.0 pamqp-3.3.0 propcache-0.5.4 python-dateutil-2.9.0.post0 s3transfer-0.19.4 six-1.17.0 typing_extensions-4.16.0 urllib3-2.8.1 yarl-1.25.1
+#32 20.22 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+#32 ...
+
+#30 [web-edge build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0 httpx==0.28.1
+#30 16.38    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 74.0/74.0 kB 265.0 kB/s eta 0:00:00
+#30 16.58 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#30 17.14    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.5/134.5 kB 311.2 kB/s eta 0:00:00
+#30 17.29 Downloading idna-3.22-py3-none-any.whl (70 kB)
+#30 17.54    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 264.3 kB/s eta 0:00:00
+#30 17.72 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#30 17.88    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 273.7 kB/s eta 0:00:00
+#30 18.10 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+#30 18.71    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 127.9/127.9 kB 200.0 kB/s eta 0:00:00
+#30 18.89 Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+#30 19.13 Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+#30 19.27 Installing collected packages: typing-extensions, idna, h11, click, certifi, annotated-types, annotated-doc, uvicorn, typing-inspection, pydantic-core, httpcore, anyio, starlette, pydantic, httpx, fastapi
+#30 19.92 Successfully installed annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 certifi-2026.11.20 click-8.5.1 fastapi-0.124.0 h11-0.16.0 httpcore-1.0.9 httpx-0.28.1 idna-3.22 pydantic-2.14.4 pydantic-core-2.50.5 starlette-0.50.0 typing-extensions-4.16.0 typing-inspection-0.4.5 uvicorn-0.44.0
+#30 19.92 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+#30 20.58
+#30 20.58 [notice] A new release of pip is available: 24.0 -> 26.3.1
+#30 20.58 [notice] To update, run: pip install --upgrade pip
+#30 DONE 20.9s
+
+#32 [review build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36 PyMuPDF==1.26.7
+#32 20.94
+#32 20.94 [notice] A new release of pip is available: 24.0 -> 26.3.1
+#32 20.94 [notice] To update, run: pip install --upgrade pip
+#32 ...
+
+#41 [web-edge stage-1 2/5] COPY --from=build /install /usr/local
+#41 DONE 0.1s
+
+#42 [llm-gateway stage-1 3/5] WORKDIR /app
+#42 DONE 0.0s
+
+#43 [llm-gateway stage-1 4/5] COPY services/llm-gateway/src/ /app/
+#43 DONE 0.1s
+
+#44 [web-edge stage-1 4/5] COPY services/web-edge/src/ /app/
+#44 DONE 0.1s
+
+#45 [web-edge stage-1 5/5] RUN useradd --uid 10001 --create-home edge
+#45 DONE 0.2s
+
+#46 [llm-gateway stage-1 5/5] RUN useradd --uid 10001 --create-home gateway
+#46 DONE 0.2s
+
+#32 [review build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36 PyMuPDF==1.26.7
+#32 DONE 21.4s
+
+#47 [llm-gateway] exporting to image
+#47 exporting layers
+#47 ...
+
+#48 [migrate build 3/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0
+#48 1.363 Collecting fastapi==0.124.0
+#48 1.914   Downloading fastapi-0.124.0-py3-none-any.whl.metadata (30 kB)
+#48 2.196 Collecting uvicorn==0.44.0
+#48 2.381   Downloading uvicorn-0.44.0-py3-none-any.whl.metadata (6.7 kB)
+#48 2.662 Collecting starlette<0.51.0,>=0.40.0 (from fastapi==0.124.0)
+#48 2.861   Downloading starlette-0.50.0-py3-none-any.whl.metadata (6.3 kB)
+#48 3.468 Collecting pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4 (from fastapi==0.124.0)
+#48 3.598   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+#48 3.953      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 144.0/144.0 kB 389.6 kB/s eta 0:00:00
+#48 4.175 Collecting typing-extensions>=4.8.0 (from fastapi==0.124.0)
+#48 4.317   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#48 4.507 Collecting annotated-doc>=0.0.2 (from fastapi==0.124.0)
+#48 4.671   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+#48 4.871 Collecting click>=7.0 (from uvicorn==0.44.0)
+#48 5.024   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+#48 5.236 Collecting h11>=0.8 (from uvicorn==0.44.0)
+#48 5.389   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#48 5.522 Collecting annotated-types>=0.6.0 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi==0.124.0)
+#48 5.695   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+#48 8.468 Collecting pydantic-core==2.50.5 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi==0.124.0)
+#48 8.592   Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+#48 8.771 Collecting typing-inspection>=0.4.4 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi==0.124.0)
+#48 8.908   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+#48 9.098 Collecting anyio<5,>=3.6.2 (from starlette<0.51.0,>=0.40.0->fastapi==0.124.0)
+#48 9.230   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#48 9.423 Collecting idna>=2.8 (from anyio<5,>=3.6.2->starlette<0.51.0,>=0.40.0->fastapi==0.124.0)
+#48 9.593   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+#48 9.757 Downloading fastapi-0.124.0-py3-none-any.whl (112 kB)
+#48 9.823    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 112.5/112.5 kB 1.7 MB/s eta 0:00:00
+#48 9.950 Downloading uvicorn-0.44.0-py3-none-any.whl (69 kB)
+#48 9.971    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 69.4/69.4 kB 3.8 MB/s eta 0:00:00
+#48 10.18 Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+#48 ...
+
+#49 [review stage-1 2/8] COPY --from=build /install /usr/local
+#49 DONE 0.2s
+
+#48 [migrate build 3/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0
+#48 10.31 Downloading click-8.5.1-py3-none-any.whl (126 kB)
+#48 10.37    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 126.2/126.2 kB 2.7 MB/s eta 0:00:00
+#48 ...
+
+#50 [review stage-1 3/8] WORKDIR /app
+#50 DONE 0.0s
+
+#51 [review stage-1 4/8] COPY services/review/src/ /app/
+#51 DONE 0.0s
+
+#52 [review stage-1 5/8] COPY services/review/fonts/ /usr/share/fonts/truetype/dejavu/
+#52 DONE 0.0s
+
+#48 [migrate build 3/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0
+#48 10.51 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#48 ...
+
+#53 [review stage-1 6/8] COPY packages/ /app/packages/
+#53 DONE 0.0s
+
+#54 [review stage-1 7/8] COPY tools/sft_jsonl_to_review_pdf_audit.py /app/tools/
+#54 DONE 0.0s
+
+#48 [migrate build 3/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0
+#48 10.68 Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+#48 ...
+
+#55 [review stage-1 8/8] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#55 DONE 0.2s
+
+#47 [llm-gateway] exporting to image
+#47 exporting layers 0.7s done
+#47 exporting manifest sha256:062e5ab05b9eeb804984da4859e83ab2e7e25a979c69e323a4ac270e77ade73a 0.0s done
+#47 exporting config sha256:48da3577479f47d6c6e9347e644b8bce1c5c67da97ba8a71494008ac38f9c5f0 0.0s done
+#47 exporting attestation manifest sha256:4a74b2192fa3b295eb2df62b120c0dac6009a62345ccf0c96b4aec76d79f2ea7 0.0s done
+#47 exporting manifest list sha256:a32f512136c3f3394f5e8a0cd8f438e2fa1f047a83f94155f2c4b84043a87922 0.0s done
+#47 naming to docker.io/local/book2sft-llm-gateway:dev done
+#47 unpacking to docker.io/local/book2sft-llm-gateway:dev 0.2s done
+#47 DONE 1.0s
+
+#56 [web-edge] exporting to image
+#56 exporting layers 0.6s done
+#56 exporting manifest sha256:419c05fe86ba3c03dff65ea6bd345af41c167ee929572e18857d67ed5538e89b 0.0s done
+#56 exporting config sha256:69042ef8776b00b842a17b6b66a597ab4617bd074ee800cbdeeb9fe59822e6ec 0.0s done
+#56 exporting attestation manifest sha256:fea5991d77752dc3f5ef2d83b50f0bfad199d64fa9c8e7be4fa3b9bba60c1d5f 0.0s done
+#56 exporting manifest list sha256:635ff713c235034366e416efdbb4878bbbbabe055378f4e72f919c48f240315e 0.0s done
+#56 naming to docker.io/local/book2sft-web-edge:dev done
+#56 unpacking to docker.io/local/book2sft-web-edge:dev 0.2s done
+#56 DONE 0.9s
+
+#57 [web-edge] resolving provenance for metadata file
+#57 DONE 0.0s
+
+#58 [llm-gateway] resolving provenance for metadata file
+#58 DONE 0.0s
+
+#48 [migrate build 3/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0
+#48 10.87    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 494.9/494.9 kB 2.5 MB/s eta 0:00:00
+#48 11.00 Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+#48 11.73    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 3.1 MB/s eta 0:00:00
+#48 11.88 Downloading starlette-0.50.0-py3-none-any.whl (74 kB)
+#48 11.90    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 74.0/74.0 kB 334.7 MB/s eta 0:00:00
+#48 12.03 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#48 12.04    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 5.6 MB/s eta 0:00:00
+#48 12.16 Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+#48 12.33 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#48 12.34    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.5/134.5 kB 10.3 MB/s eta 0:00:00
+#48 12.49 Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+#48 12.63 Downloading idna-3.22-py3-none-any.whl (70 kB)
+#48 12.65    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 4.3 MB/s eta 0:00:00
+#48 12.76 Installing collected packages: typing-extensions, idna, h11, click, annotated-types, annotated-doc, uvicorn, typing-inspection, pydantic-core, anyio, starlette, pydantic, fastapi
+#48 13.31 Successfully installed annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 click-8.5.1 fastapi-0.124.0 h11-0.16.0 idna-3.22 pydantic-2.14.4 pydantic-core-2.50.5 starlette-0.50.0 typing-extensions-4.16.0 typing-inspection-0.4.5 uvicorn-0.44.0
+#48 13.31 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+#48 13.96
+#48 13.96 [notice] A new release of pip is available: 24.0 -> 26.3.1
+#48 13.96 [notice] To update, run: pip install --upgrade pip
+#48 DONE 14.3s
+
+#59 [review] exporting to image
+#59 exporting layers 2.9s done
+#59 exporting manifest sha256:38cea27f42ebe30181137267c60d56eb46799883fefb0d2a635fdcaa6db0a62e 0.0s done
+#59 exporting config sha256:62128a542d8312883d2c8cb8353d9a3cb87161734d3bd72674d47e7e4797041c done
+#59 exporting attestation manifest sha256:c5c4740a71bf09e593478bcbdc4d473e50ee3159641580d0c5eede8e2b03dd67 0.0s done
+#59 exporting manifest list sha256:ca2b336b4c337f8c49f3135efef5416695a963dfc9abfbd3ee3616d0d62deb81 done
+#59 naming to docker.io/local/book2sft-review:dev done
+#59 unpacking to docker.io/local/book2sft-review:dev
+#59 unpacking to docker.io/local/book2sft-review:dev 0.7s done
+#59 DONE 3.7s
+
+#60 [review] resolving provenance for metadata file
+#60 DONE 0.0s
+
+#61 [migrate build 4/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install boto3==1.43.36
+#61 1.842 Collecting boto3==1.43.36
+#61 2.306   Downloading boto3-1.43.36-py3-none-any.whl.metadata (6.6 kB)
+#61 3.203 Collecting botocore<1.44.0,>=1.43.36 (from boto3==1.43.36)
+#61 3.358   Downloading botocore-1.43.127-py3-none-any.whl.metadata (5.6 kB)
+#61 3.505 Collecting jmespath<2.0.0,>=0.7.1 (from boto3==1.43.36)
+#61 3.661   Downloading jmespath-1.1.0-py3-none-any.whl.metadata (7.6 kB)
+#61 3.849 Collecting s3transfer<0.20.0,>=0.19.0 (from boto3==1.43.36)
+#61 3.977   Downloading s3transfer-0.19.4-py3-none-any.whl.metadata (1.7 kB)
+#61 4.158 Collecting python-dateutil<3.0.0,>=2.1 (from botocore<1.44.0,>=1.43.36->boto3==1.43.36)
+#61 4.294   Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl.metadata (8.4 kB)
+#61 4.484 Collecting urllib3!=2.2.0,<3,>=1.25.4 (from botocore<1.44.0,>=1.43.36->boto3==1.43.36)
+#61 4.613   Downloading urllib3-2.8.1-py3-none-any.whl.metadata (6.9 kB)
+#61 4.863 Collecting six>=1.5 (from python-dateutil<3.0.0,>=2.1->botocore<1.44.0,>=1.43.36->boto3==1.43.36)
+#61 5.060   Downloading six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+#61 5.218 Downloading boto3-1.43.36-py3-none-any.whl (140 kB)
+#61 5.556    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 423.6 kB/s eta 0:00:00
+#61 5.705 Downloading botocore-1.43.127-py3-none-any.whl (16.3 MB)
+#61 ...
+
+#25 [chunker-worker build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36
+#25 31.35    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.3/16.3 MB 2.3 MB/s eta 0:00:00
+#25 31.51 Downloading jmespath-1.1.0-py3-none-any.whl (20 kB)
+#25 31.66 Downloading s3transfer-0.19.4-py3-none-any.whl (97 kB)
+#25 31.66    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 97.2/97.2 kB 42.4 MB/s eta 0:00:00
+#25 31.83 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#25 31.85    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.5/134.5 kB 15.1 MB/s eta 0:00:00
+#25 31.99 Downloading idna-3.22-py3-none-any.whl (70 kB)
+#25 32.00    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 5.5 MB/s eta 0:00:00
+#25 32.13 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+#25 32.15    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 127.9/127.9 kB 4.9 MB/s eta 0:00:00
+#25 32.31 Downloading yarl-1.25.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (117 kB)
+#25 32.36    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 117.7/117.7 kB 2.3 MB/s eta 0:00:00
+#25 32.53 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#25 32.67 Downloading multidict-7.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (542 kB)
+#25 32.77    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 542.2/542.2 kB 5.5 MB/s eta 0:00:00
+#25 32.92 Downloading propcache-0.5.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (235 kB)
+#25 32.96    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.4/235.4 kB 5.7 MB/s eta 0:00:00
+#25 33.11 Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl (229 kB)
+#25 33.16    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 229.9/229.9 kB 4.9 MB/s eta 0:00:00
+#25 33.32 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#25 33.33    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 236.6 MB/s eta 0:00:00
+#25 33.48 Downloading urllib3-2.8.1-py3-none-any.whl (137 kB)
+#25 33.51    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 137.4/137.4 kB 3.9 MB/s eta 0:00:00
+#25 33.67 Downloading six-1.17.0-py2.py3-none-any.whl (11 kB)
+#25 33.76 Installing collected packages: urllib3, typing_extensions, six, propcache, pamqp, multidict, jmespath, idna, h11, certifi, yarl, python-dateutil, httpcore, anyio, httpx, botocore, aiormq, s3transfer, aio-pika, boto3
+#25 34.50 Successfully installed aio-pika-9.6.2 aiormq-6.9.4 anyio-4.16.0 boto3-1.43.36 botocore-1.43.127 certifi-2026.11.20 h11-0.16.0 httpcore-1.0.9 httpx-0.28.1 idna-3.22 jmespath-1.1.0 multidict-7.3.0 pamqp-3.3.0 propcache-0.5.4 python-dateutil-2.9.0.post0 s3transfer-0.19.4 six-1.17.0 typing_extensions-4.16.0 urllib3-2.8.1 yarl-1.25.1
+#25 34.50 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+#25 35.26
+#25 35.26 [notice] A new release of pip is available: 24.0 -> 26.3.1
+#25 35.26 [notice] To update, run: pip install --upgrade pip
+#25 DONE 35.6s
+
+#61 [migrate build 4/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install boto3==1.43.36
+#61 9.826    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.3/16.3 MB 5.2 MB/s eta 0:00:00
+#61 9.942 Downloading jmespath-1.1.0-py3-none-any.whl (20 kB)
+#61 10.11 Downloading s3transfer-0.19.4-py3-none-any.whl (97 kB)
+#61 10.11    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 97.2/97.2 kB 193.8 MB/s eta 0:00:00
+#61 10.26 Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl (229 kB)
+#61 10.30    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 229.9/229.9 kB 7.6 MB/s eta 0:00:00
+#61 ...
+
+#62 [sft-worker stage-1 2/6] COPY --from=build /install /usr/local
+#62 DONE 0.2s
+
+#63 [sft-worker stage-1 3/6] WORKDIR /app
+#63 DONE 0.0s
+
+#64 [chunker-worker stage-1 4/6] COPY services/chunker-worker/src/ /app/
+#64 DONE 0.0s
+
+#65 [ocr-worker stage-1 4/6] COPY services/ocr-worker/src/ /app/
+#65 DONE 0.0s
+
+#66 [sft-worker stage-1 4/6] COPY services/sft-worker/src/ /app/
+#66 DONE 0.0s
+
+#67 [chunker-worker stage-1 5/6] COPY packages/ /app/packages/
+#67 DONE 0.1s
+
+#61 [migrate build 4/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install boto3==1.43.36
+#61 10.47 Downloading urllib3-2.8.1-py3-none-any.whl (137 kB)
+#61 10.48    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 137.4/137.4 kB 13.3 MB/s eta 0:00:00
+#61 ...
+
+#68 [ocr-worker stage-1 5/6] COPY packages/ /app/packages/
+#68 DONE 0.1s
+
+#69 [sft-worker stage-1 5/6] COPY packages/ /app/packages/
+#69 DONE 0.1s
+
+#61 [migrate build 4/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install boto3==1.43.36
+#61 10.62 Downloading six-1.17.0-py2.py3-none-any.whl (11 kB)
+#61 10.72 Installing collected packages: urllib3, six, jmespath, python-dateutil, botocore, s3transfer, boto3
+#61 ...
+
+#70 [sft-worker stage-1 6/6] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#70 DONE 0.2s
+
+#71 [chunker-worker stage-1 6/6] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#71 DONE 0.2s
+
+#72 [ocr-worker stage-1 6/6] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#72 DONE 0.2s
+
+#73 [ocr-worker] exporting to image
+#73 exporting layers
+#73 exporting layers 1.0s done
+#73 exporting manifest sha256:d25ceaa00a08e383b8ced0a162b8d0f164af04cad28722d69619d34909a7c25b 0.0s done
+#73 exporting config sha256:43a7f875ce6c424b26c0622c20d8d12d08e023d5124dddf97a3c9ffcdaf263c5 0.0s done
+#73 exporting attestation manifest sha256:366f54d03f6c51faebe835e917c8cd7720799be9bdbd60259aeca1666e2cc1d7 0.0s done
+#73 exporting manifest list sha256:d1a7bbe396fdf44fe612a7b7ff4338ade537418ef33558dcdc38e5927c430b87 0.0s done
+#73 naming to docker.io/local/book2sft-ocr-worker:dev
+#73 naming to docker.io/local/book2sft-ocr-worker:dev done
+#73 unpacking to docker.io/local/book2sft-ocr-worker:dev
+#73 ...
+
+#61 [migrate build 4/4] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install boto3==1.43.36
+#61 11.23 Successfully installed boto3-1.43.36 botocore-1.43.127 jmespath-1.1.0 python-dateutil-2.9.0.post0 s3transfer-0.19.4 six-1.17.0 urllib3-2.8.1
+#61 11.23 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+#61 11.96
+#61 11.96 [notice] A new release of pip is available: 24.0 -> 26.3.1
+#61 11.96 [notice] To update, run: pip install --upgrade pip
+#61 DONE 12.2s
+
+#74 [chunker-worker] exporting to image
+#74 exporting layers 1.0s done
+#74 exporting manifest sha256:c1eb7778cebd9612093a9ecfea07ab6bcf420cc045946c3a00d2468acba12946 0.0s done
+#74 exporting config sha256:f2bd54804932687a0ca79668a9f974e29b0ff02584c12b036e2f3a62b74956c1 0.0s done
+#74 exporting attestation manifest sha256:7f6fa5d0770597604d175ce7d30db65d513a19f8d90303d1d9d5b35c759dc25c 0.0s done
+#74 exporting manifest list sha256:5c9fc55a293b04433209f732d329cd556a19a439bd5c2f0ce17837a1a19304fe 0.0s done
+#74 naming to docker.io/local/book2sft-chunker-worker:dev done
+#74 unpacking to docker.io/local/book2sft-chunker-worker:dev
+#74 unpacking to docker.io/local/book2sft-chunker-worker:dev 0.5s done
+#74 DONE 1.6s
+
+#75 [sft-worker] exporting to image
+#75 exporting layers 1.0s done
+#75 exporting manifest sha256:de7d2d0aba4e9a766fbd3dbb5f9aae9a686afd3cda7e556db31ab70495aa91c3 done
+#75 exporting config sha256:6a0b9e37d1079ec3dd85d7dda8612d83a4ae53024100de749a963a2e6e694f59 0.0s done
+#75 exporting attestation manifest sha256:de6a659ab9684a320f4954b028dde77f486bdaf88073f7223637ce00072c372c 0.0s done
+#75 exporting manifest list sha256:e8b71ade7a550bb767ccf8cfed74909e76f3ccc19591f6ea5ff0b99218c9bce7 0.0s done
+#75 naming to docker.io/local/book2sft-sft-worker:dev done
+#75 unpacking to docker.io/local/book2sft-sft-worker:dev 0.5s done
+#75 DONE 1.6s
+
+#73 [ocr-worker] exporting to image
+#73 unpacking to docker.io/local/book2sft-ocr-worker:dev 0.5s done
+#73 DONE 1.6s
+
+#76 [sft-worker] resolving provenance for metadata file
+#76 DONE 0.0s
+
+#77 [ocr-worker] resolving provenance for metadata file
+#77 DONE 0.0s
+
+#78 [chunker-worker] resolving provenance for metadata file
+#78 DONE 0.0s
+
+#79 [migrate stage-1 2/7] COPY --from=build /install /usr/local
+#79 DONE 0.2s
+
+#80 [migrate stage-1 3/7] WORKDIR /app
+#80 DONE 0.1s
+
+#81 [migrate stage-1 4/7] COPY services/tracker/src/ /app/
+#81 DONE 0.0s
+
+#82 [migrate stage-1 5/7] COPY packages/ /app/packages/
+#82 DONE 0.0s
+
+#83 [migrate stage-1 6/7] COPY services/tracker/migrations/ /app/migrations/
+#83 DONE 0.0s
+
+#84 [migrate stage-1 7/7] RUN useradd --uid 10001 --create-home tracker
+#84 DONE 0.2s
+
+#85 [migrate] exporting to image
+#85 exporting layers 1.9s done
+#85 exporting manifest sha256:0ad5637cd0c8b45bb200c8f9c4a60cbd62a7e194cc2f930788c25fce91873d88 done
+#85 exporting config sha256:d4eb939e7b277e12337a7361301fcac8e564c98f349e63d08529fc5132cedc03 done
+#85 exporting attestation manifest sha256:0f1b102f87356be4320aaf4e21237828c4ed8073bbf5f315780d7276bccb4b07 0.0s done
+#85 exporting manifest list sha256:c61711e35234bc26c50ee8d08cfdfc16b617d73a253e1704e6895c02944931c9 done
+#85 naming to docker.io/local/book2sft-tracker:dev done
+#85 unpacking to docker.io/local/book2sft-tracker:dev
+#85 unpacking to docker.io/local/book2sft-tracker:dev 0.6s done
+#85 DONE 2.5s
+
+#86 [migrate] resolving provenance for metadata file
+#86 DONE 0.0s
+ Image local/book2sft-llm-gateway:dev Built
+ Image local/book2sft-review:dev Built
+ Image local/book2sft-sft-worker:dev Built
+ Image local/book2sft-web-edge:dev Built
+ Image local/book2sft-frontend:dev Built
+ Image local/book2sft-chunker-worker:dev Built
+ Image local/book2sft-tracker:dev Built
+ Image local/book2sft-publish:dev Built
+ Image local/book2sft-ocr-worker:dev Built

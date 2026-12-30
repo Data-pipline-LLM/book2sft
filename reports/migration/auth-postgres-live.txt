@@ -1,0 +1,2 @@
+Disposable PostgreSQL first-admin bootstrap, Bearer login, role, logout: passed
+Temporary test-admin account removed; zero users remain in the disposable database.

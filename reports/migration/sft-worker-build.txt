@@ -1,0 +1,48 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 615B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 253B done
+#3 DONE 0.0s
+
+#4 [build 1/2] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 28.20kB done
+#5 DONE 0.0s
+
+#6 [stage-1 2/6] COPY --from=build /install /usr/local
+#6 CACHED
+
+#7 [build 2/2] RUN pip install --no-cache-dir --timeout 120 --retries 10     --index-url https://pypi.org/simple --prefix=/install     httpx==0.28.1 aio-pika==9.6.2 boto3==1.43.36
+#7 CACHED
+
+#8 [stage-1 3/6] WORKDIR /app
+#8 CACHED
+
+#9 [stage-1 4/6] COPY services/sft-worker/src/ /app/
+#9 DONE 0.0s
+
+#10 [stage-1 5/6] COPY packages/ /app/packages/
+#10 DONE 0.0s
+
+#11 [stage-1 6/6] RUN useradd --uid 10001 --create-home worker && mkdir /data && chown worker:worker /data
+#11 DONE 0.1s
+
+#12 exporting to image
+#12 exporting layers 0.1s done
+#12 exporting manifest sha256:62176552d478c46f96ee7dac93b225819472bf118c7c33442c4c51bf46e416a8 done
+#12 exporting config sha256:37419d3cdfbd9fedd34662fc111b3d3ace1d1cf16a3d9c13daeed0d627292d3b done
+#12 exporting attestation manifest sha256:b6c05b5b6347c8ec947217dac5b9cd05f2997f5741bb092ba9e61328efa318ed 0.0s done
+#12 exporting manifest list sha256:54816c483e58b4f1f3dbb0603b5ced5e1757301acbe2ee89cefa4bcaf93cfea9 done
+#12 naming to docker.io/library/book2sft-sft-worker:migration-test done
+#12 unpacking to docker.io/library/book2sft-sft-worker:migration-test 0.0s done
+#12 DONE 0.2s

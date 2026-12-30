@@ -1,0 +1,2 @@
+PostgreSQL outbox -> confirmed RabbitMQ event -> receipt: passed
+Failed publication leaves outbox pending: passed

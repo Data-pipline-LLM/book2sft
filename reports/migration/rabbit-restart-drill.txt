@@ -1,0 +1,1 @@
+Disposable quorum message persisted across RabbitMQ restart: passed

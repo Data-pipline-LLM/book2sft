@@ -1,0 +1,113 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 536B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 253B done
+#3 DONE 0.0s
+
+#4 [build 1/2] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 CACHED
+
+#5 [internal] load build context
+#5 transferring context: 298B done
+#5 DONE 0.0s
+
+#6 [build 2/2] RUN pip install --no-cache-dir --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0 httpx==0.28.1
+#6 22.44 Collecting fastapi==0.124.0
+#6 23.08   Downloading fastapi-0.124.0-py3-none-any.whl.metadata (30 kB)
+#6 23.66 Collecting uvicorn==0.44.0
+#6 23.81   Downloading uvicorn-0.44.0-py3-none-any.whl.metadata (6.7 kB)
+#6 24.15 Collecting httpx==0.28.1
+#6 24.29   Downloading httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+#6 24.80 Collecting starlette<0.51.0,>=0.40.0 (from fastapi==0.124.0)
+#6 24.96   Downloading starlette-0.50.0-py3-none-any.whl.metadata (6.3 kB)
+#6 26.64 Collecting pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4 (from fastapi==0.124.0)
+#6 26.83   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+#6 27.14      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 144.0/144.0 kB 436.2 kB/s eta 0:00:00
+#6 27.44 Collecting typing-extensions>=4.8.0 (from fastapi==0.124.0)
+#6 27.73   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#6 28.11 Collecting annotated-doc>=0.0.2 (from fastapi==0.124.0)
+#6 28.53   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+#6 28.83 Collecting click>=7.0 (from uvicorn==0.44.0)
+#6 29.12   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+#6 29.31 Collecting h11>=0.8 (from uvicorn==0.44.0)
+#6 29.45   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#6 30.04 Collecting anyio (from httpx==0.28.1)
+#6 30.19   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#6 30.49 Collecting certifi (from httpx==0.28.1)
+#6 30.64   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+#6 30.94 Collecting httpcore==1.* (from httpx==0.28.1)
+#6 31.08   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+#6 31.29 Collecting idna (from httpx==0.28.1)
+#6 31.43   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+#6 31.62 Collecting annotated-types>=0.6.0 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi==0.124.0)
+#6 31.76   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+#6 34.65 Collecting pydantic-core==2.50.5 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi==0.124.0)
+#6 34.85   Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+#6 35.06 Collecting typing-inspection>=0.4.4 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi==0.124.0)
+#6 35.20   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+#6 35.37 Downloading fastapi-0.124.0-py3-none-any.whl (112 kB)
+#6 35.46    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 112.5/112.5 kB 1.2 MB/s eta 0:00:00
+#6 35.60 Downloading uvicorn-0.44.0-py3-none-any.whl (69 kB)
+#6 35.63    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 69.4/69.4 kB 2.7 MB/s eta 0:00:00
+#6 35.77 Downloading httpx-0.28.1-py3-none-any.whl (73 kB)
+#6 35.79    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 73.5/73.5 kB 3.4 MB/s eta 0:00:00
+#6 35.95 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+#6 35.99    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 78.8/78.8 kB 3.8 MB/s eta 0:00:00
+#6 36.14 Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+#6 36.27 Downloading click-8.5.1-py3-none-any.whl (126 kB)
+#6 36.32    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 126.2/126.2 kB 2.7 MB/s eta 0:00:00
+#6 36.48 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#6 36.64 Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+#6 36.94    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 494.9/494.9 kB 1.7 MB/s eta 0:00:00
+#6 37.09 Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+#6 38.35    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 1.8 MB/s eta 0:00:00
+#6 38.52 Downloading starlette-0.50.0-py3-none-any.whl (74 kB)
+#6 38.55    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 74.0/74.0 kB 2.9 MB/s eta 0:00:00
+#6 38.69 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#6 38.76    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.5/134.5 kB 1.8 MB/s eta 0:00:00
+#6 38.93 Downloading idna-3.22-py3-none-any.whl (70 kB)
+#6 38.95    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 3.2 MB/s eta 0:00:00
+#6 39.15 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#6 39.15    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 361.1 MB/s eta 0:00:00
+#6 39.31 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+#6 39.37    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 127.9/127.9 kB 2.0 MB/s eta 0:00:00
+#6 39.56 Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+#6 39.77 Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+#6 39.83 Installing collected packages: typing-extensions, idna, h11, click, certifi, annotated-types, annotated-doc, uvicorn, typing-inspection, pydantic-core, httpcore, anyio, starlette, pydantic, httpx, fastapi
+#6 40.37 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+#6 40.37 Successfully installed annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 certifi-2026.11.20 click-8.5.1 fastapi-0.124.0 h11-0.16.0 httpcore-1.0.9 httpx-0.28.1 idna-3.22 pydantic-2.14.4 pydantic-core-2.50.5 starlette-0.50.0 typing-extensions-4.16.0 typing-inspection-0.4.5 uvicorn-0.44.0
+#6 40.95 
+#6 40.95 [notice] A new release of pip is available: 24.0 -> 26.3.1
+#6 40.95 [notice] To update, run: pip install --upgrade pip
+#6 DONE 41.2s
+
+#7 [stage-1 2/5] COPY --from=build /install /usr/local
+#7 DONE 0.1s
+
+#8 [stage-1 3/5] WORKDIR /app
+#8 DONE 0.0s
+
+#9 [stage-1 4/5] COPY services/llm-gateway/src/ /app/
+#9 DONE 0.0s
+
+#10 [stage-1 5/5] RUN useradd --uid 10001 --create-home gateway
+#10 DONE 0.1s
+
+#11 exporting to image
+#11 exporting layers
+#11 exporting layers 0.5s done
+#11 exporting manifest sha256:75a37ca08b223615c163e0ebb01facfd7e1f4419233e4d8feb4568eaa2eb2649 0.0s done
+#11 exporting config sha256:777abf8ccf4d27f4cf922806531ca754b0d1c520cee7f9d0de48ca88a417d497 done
+#11 exporting attestation manifest sha256:b710d860a99d656a294faaa376b94be85568cd51934dcd662ff889fbda08d5de 0.0s done
+#11 exporting manifest list sha256:ef7afa0715d66c15fbf04c7b5c95e3208d26f130e3f96a993101f425df67c1ec done
+#11 naming to docker.io/library/book2sft-llm-gateway:migration-test done
+#11 unpacking to docker.io/library/book2sft-llm-gateway:migration-test 0.1s done
+#11 DONE 0.6s

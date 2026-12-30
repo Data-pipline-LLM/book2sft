@@ -10,8 +10,17 @@ data/jobs/*
 *.ops-backup.jsonl
 __pycache__/
 .env.staging
+.env.staging.*
+!.env.staging.example
 .env.production
+deploy/env/*.env
+!deploy/env/*.env.example
+external_codes/
 
 # Runtime snapshots are not source code
 data/monitoring/*.sqlite3*
 *.log
+
+# Private rollback archives from cleanup script
+/.cleanup-backups/
+.idea/

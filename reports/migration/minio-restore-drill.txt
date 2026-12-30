@@ -1,0 +1,1 @@
+Disposable MinIO object export, bucket recreation, restore, SHA-256 parity: passed

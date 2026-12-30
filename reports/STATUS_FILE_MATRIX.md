@@ -1,0 +1,716 @@
+# Git change matrix
+
+Baseline: `baseline-pre-refactor`; current HEAD: `3d862d8`.
+
+Grouping follows commit subject prefixes; shared or later documentation changes can appear under multiple phase labels. Paths are absolute repository paths. This lists changed tracked files, not every pre-existing file.
+
+## Phase label P0 — 10 commits
+
+- `a7c5cf5` [P0] Stop tracking local staging env snapshots
+  - `/home/seyed/code/book2sft/.env.staging.backup`
+  - `/home/seyed/code/book2sft/.env.staging.before-generator-fix`
+  - `/home/seyed/code/book2sft/.env.staging.before-performance-fix`
+  - `/home/seyed/code/book2sft/.gitignore`
+- `bb025b8` [P0] Capture ops golden behavior and verify safety guards
+  - `/home/seyed/code/book2sft/reports/phase0/black-check.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/black-golden.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/fence-mutation.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/fence-test.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/golden-capture.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/golden-verify.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/lease-recovery-tests.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/mutation-results.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/pytest-base.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/pytest-local.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/routes.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/schema.sql`
+  - `/home/seyed/code/book2sft/reports/phase0/unittest-base.txt`
+  - `/home/seyed/code/book2sft/tests/test_ops.py`
+  - `/home/seyed/code/book2sft/tools/golden/baseline.json`
+  - `/home/seyed/code/book2sft/tools/golden/capture.py`
+  - `/home/seyed/code/book2sft/tools/golden/env_names.txt`
+- `cf4175b` [P0] Record baseline evidence and open blockers
+  - `/home/seyed/code/book2sft/ASSUMPTIONS.md`
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/INVENTORY.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/SELF_REVIEW.md`
+- `4e2782d` [P0] Recheck baseline gate and document external contract blocker
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/reports/phase0/black-recheck.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/golden-recheck.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/pytest-recheck.txt`
+- `f59607c` [P0] Identify compatible external history and report test gate
+  - `/home/seyed/code/book2sft/ASSUMPTIONS.md`
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/PHASE_0_TEST_REPORT.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+- `5bbe716` [P0] Verify supplied external history in isolated checkout
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_0_TEST_REPORT.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/reports/phase0/golden-compatible-external.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/pytest-compatible-external.txt`
+- `f1f8e13` [P0] Pin local external test layout and rerun baseline
+  - `/home/seyed/code/book2sft/.dockerignore`
+  - `/home/seyed/code/book2sft/.gitignore`
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_0_TEST_REPORT.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/pytest.ini`
+  - `/home/seyed/code/book2sft/reports/phase0/golden-pinned-external.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/pytest-pinned-external.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/unittest-pinned-external.txt`
+  - `/home/seyed/code/book2sft/reports/phase0/workflow-pinned-external.txt`
+  - `/home/seyed/code/book2sft/tests/test_workflow.py`
+- `f55e235` [P0] Mark accepted local suite gate with evidence
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+- `0fb41b9` [P0] Record incremental migration evidence and open gates
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/reports/migration/compose-config.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+- `d9e12a0` [P0] Format existing Python and verify baseline behavior
+  - `/home/seyed/code/book2sft/backend/legacy_security.py`
+  - `/home/seyed/code/book2sft/backend/main.py`
+  - `/home/seyed/code/book2sft/backend/monitoring.py`
+  - `/home/seyed/code/book2sft/backend/monitoring_queries.py`
+  - `/home/seyed/code/book2sft/backend/ops/activities.py`
+  - `/home/seyed/code/book2sft/backend/ops/analytics.py`
+  - `/home/seyed/code/book2sft/backend/ops/api.py`
+  - `/home/seyed/code/book2sft/backend/ops/artifacts.py`
+  - `/home/seyed/code/book2sft/backend/ops/auth.py`
+  - `/home/seyed/code/book2sft/backend/ops/backup.py`
+  - `/home/seyed/code/book2sft/backend/ops/cleanup_worker.py`
+  - `/home/seyed/code/book2sft/backend/ops/cli.py`
+  - `/home/seyed/code/book2sft/backend/ops/db.py`
+  - `/home/seyed/code/book2sft/backend/ops/downloads.py`
+  - `/home/seyed/code/book2sft/backend/ops/ingestion.py`
+  - `/home/seyed/code/book2sft/backend/ops/live_pipeline.py`
+  - `/home/seyed/code/book2sft/backend/ops/llm_gateway.py`
+  - `/home/seyed/code/book2sft/backend/ops/main.py`
+  - `/home/seyed/code/book2sft/backend/ops/metadata_retention.py`
+  - `/home/seyed/code/book2sft/backend/ops/migration.py`
+  - `/home/seyed/code/book2sft/backend/ops/outbox.py`
+  - `/home/seyed/code/book2sft/backend/ops/pipeline_adapter.py`
+  - `/home/seyed/code/book2sft/backend/ops/queries.py`
+  - `/home/seyed/code/book2sft/backend/ops/retention.py`
+  - `/home/seyed/code/book2sft/backend/ops/runtime.py`
+  - `/home/seyed/code/book2sft/backend/ops/schema.py`
+  - `/home/seyed/code/book2sft/backend/ops/store.py`
+  - `/home/seyed/code/book2sft/backend/ops/telemetry.py`
+  - `/home/seyed/code/book2sft/backend/ops/temporal_workflow.py`
+  - `/home/seyed/code/book2sft/backend/ops/web_routes.py`
+  - `/home/seyed/code/book2sft/backend/ops/worker.py`
+  - `/home/seyed/code/book2sft/backend/ops/workflow_logic.py`
+  - `/home/seyed/code/book2sft/reports/migration/black-check.txt`
+  - `/home/seyed/code/book2sft/reports/migration/black-format.txt`
+  - `/home/seyed/code/book2sft/reports/migration/golden-after-black.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-after-black.txt`
+  - `/home/seyed/code/book2sft/tests/test_contracts.py`
+  - `/home/seyed/code/book2sft/tests/test_live_pipeline.py`
+  - `/home/seyed/code/book2sft/tests/test_ops.py`
+  - `/home/seyed/code/book2sft/tests/test_temporal_dispatch_contract.py`
+  - `/home/seyed/code/book2sft/tests/test_workflow.py`
+  - `/home/seyed/code/book2sft/tools/sft_jsonl_to_review_pdf_audit.py`
+  - `/home/seyed/code/book2sft/tools/task2/benchmark_monitoring.py`
+  - `/home/seyed/code/book2sft/tools/task2/compare_monitoring.py`
+
+## Phase label P1 — 9 commits
+
+- `d2653df` [P1] Add versioned message contract and external HTTP inventory
+  - `/home/seyed/code/book2sft/ASSUMPTIONS.md`
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/docs/EXTERNAL_CONTRACTS.md`
+  - `/home/seyed/code/book2sft/packages/contracts/__init__.py`
+  - `/home/seyed/code/book2sft/packages/contracts/envelope.py`
+  - `/home/seyed/code/book2sft/tests/test_contracts.py`
+- `6f23ac7` [P1] Add isolated OCR HTTP adapter and contract tests
+  - `/home/seyed/code/book2sft/services/ocr-worker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/__init__.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/http.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/tests/test_ocr_http.py`
+- `61cad0e` [P1] Add isolated Chunker HTTP adapter and contract tests
+  - `/home/seyed/code/book2sft/services/chunker-worker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/__init__.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/http.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/tests/test_chunker_http.py`
+- `f0794e9` [P1] Add isolated SFT HTTP adapter and contract tests
+  - `/home/seyed/code/book2sft/services/sft-worker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/__init__.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/http.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/tests/test_sft_http.py`
+- `c24a6df` [P1] Preserve status polling and SFT book selection contract
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/http.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/http.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/http.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/tests/test_sft_http.py`
+- `24b6f5e` [P1] Add independently built frontend service with SSE proxy
+  - `/home/seyed/code/book2sft/deploy/env/frontend.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/frontend-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/frontend-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/frontend-nginx.txt`
+  - `/home/seyed/code/book2sft/services/frontend/Dockerfile`
+  - `/home/seyed/code/book2sft/services/frontend/nginx.conf`
+  - `/home/seyed/code/book2sft/services/frontend/src/app.js`
+  - `/home/seyed/code/book2sft/services/frontend/src/index.html`
+  - `/home/seyed/code/book2sft/services/frontend/src/monitoring.js`
+  - `/home/seyed/code/book2sft/services/frontend/src/ops/app.js`
+  - `/home/seyed/code/book2sft/services/frontend/src/ops/index.html`
+  - `/home/seyed/code/book2sft/services/frontend/src/ops/style.css`
+  - `/home/seyed/code/book2sft/services/frontend/src/styles.css`
+- `c53c31f` [P1] Verify frontend API path proxy in containers
+  - `/home/seyed/code/book2sft/reports/migration/frontend-proxy.txt`
+- `8fe44b2` [P1] Split unchanged LLM Gateway into independent image
+  - `/home/seyed/code/book2sft/deploy/env/llm-gateway.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/llm-gateway-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/llm-gateway-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/llm-gateway-logs.txt`
+  - `/home/seyed/code/book2sft/reports/migration/llm-gateway-parity.txt`
+  - `/home/seyed/code/book2sft/services/llm-gateway/Dockerfile`
+  - `/home/seyed/code/book2sft/services/llm-gateway/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/llm-gateway/src/llm_gateway/__init__.py`
+  - `/home/seyed/code/book2sft/services/llm-gateway/src/llm_gateway/app.py`
+- `ea8d465` [P1] Add API compatibility Web Edge with streaming proxy
+  - `/home/seyed/code/book2sft/deploy/env/web-edge.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/web-edge-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/web-edge-live.txt`
+  - `/home/seyed/code/book2sft/services/web-edge/Dockerfile`
+  - `/home/seyed/code/book2sft/services/web-edge/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/web-edge/src/web_edge/__init__.py`
+  - `/home/seyed/code/book2sft/services/web-edge/src/web_edge/app.py`
+  - `/home/seyed/code/book2sft/services/web-edge/tests/test_proxy.py`
+
+## Phase label P2 — 5 commits
+
+- `9d4a777` [P2] Define isolated Postgres RabbitMQ and MinIO infra
+  - `/home/seyed/code/book2sft/.dockerignore`
+  - `/home/seyed/code/book2sft/.gitignore`
+  - `/home/seyed/code/book2sft/deploy/compose.infra.yml`
+  - `/home/seyed/code/book2sft/deploy/env/infra.env.example`
+- `2da5243` [P2] Verify isolated infra with live queue storage and database probes
+  - `/home/seyed/code/book2sft/deploy/compose.infra.yml`
+  - `/home/seyed/code/book2sft/deploy/env/infra.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/infra-ps.json`
+  - `/home/seyed/code/book2sft/reports/migration/minio-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/postgres-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/rabbit-live.txt`
+  - `/home/seyed/code/book2sft/tools/migration/rabbit_probe.py`
+- `288131d` [P2-P3] Boot operations API and Tracker from empty database
+  - `/home/seyed/code/book2sft/backend/ops/main.py`
+  - `/home/seyed/code/book2sft/deploy/compose.yml`
+  - `/home/seyed/code/book2sft/deploy/env/ops-api.env.example`
+  - `/home/seyed/code/book2sft/deploy/env/web-edge.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/embedded-stack-smoke.txt`
+  - `/home/seyed/code/book2sft/reports/migration/empty-db-migration.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/services/ops-api/Dockerfile`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/main.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/migrate.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_migrate.py`
+- `fdff996` [P2] Validate disposable broker and storage credentials offline
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/PHASE_STATUS_FA.md`
+  - `/home/seyed/code/book2sft/deploy/README.md`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-config-audit.txt`
+  - `/home/seyed/code/book2sft/reports/migration/recovered-stack-local.txt`
+  - `/home/seyed/code/book2sft/tests/test_live_llm_e2e.py`
+  - `/home/seyed/code/book2sft/tools/migration/live_llm_e2e.py`
+- `2106eed` [P2] Record local runtime image env audit
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/PHASE_STATUS_FA.md`
+  - `/home/seyed/code/book2sft/reports/migration/image-env-audit.txt`
+
+## Phase label P3 — 14 commits
+
+- `308d7bf` [P3] Add pure tracker epoch and fan-in decisions
+  - `/home/seyed/code/book2sft/services/tracker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/__init__.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/state.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_state.py`
+- `b2f38c1` [P3] Declare RabbitMQ quorum queues and confirmed publication
+  - `/home/seyed/code/book2sft/services/tracker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/rabbit.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_rabbit.py`
+- `d25a049` [P3] Add verified RabbitMQ retry topology and refresh phase evidence
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/packages/contracts/__init__.py`
+  - `/home/seyed/code/book2sft/packages/contracts/envelope.py`
+  - `/home/seyed/code/book2sft/reports/migration/black-new.txt`
+  - `/home/seyed/code/book2sft/reports/migration/golden-current.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/rabbit-live.txt`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/http.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/tests/test_chunker_http.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/http.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/tests/test_ocr_http.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/http.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/tests/test_sft_http.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/__init__.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/rabbit.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/state.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_rabbit.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_state.py`
+  - `/home/seyed/code/book2sft/tools/migration/rabbit_probe.py`
+- `416c370` [P3] Reject unroutable confirmed RabbitMQ publications
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/rabbit.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_rabbit.py`
+- `d53344d` [P3] Add durable Tracker outbox relay with live broker evidence
+  - `/home/seyed/code/book2sft/reports/migration/outbox-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/services/tracker/migrations/001_outbox.sql`
+  - `/home/seyed/code/book2sft/services/tracker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/outbox.py`
+  - `/home/seyed/code/book2sft/tools/migration/outbox_probe.py`
+- `93e29d9` [P3] Run Tracker relay and migration in independent container
+  - `/home/seyed/code/book2sft/deploy/env/tracker.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-migrate.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-process-live.txt`
+  - `/home/seyed/code/book2sft/services/tracker/Dockerfile`
+  - `/home/seyed/code/book2sft/services/tracker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/main.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/migrate.py`
+  - `/home/seyed/code/book2sft/tools/migration/tracker_process_probe.py`
+- `e403e5c` [P3] Build and start independent services with Compose
+  - `/home/seyed/code/book2sft/ASSUMPTIONS.md`
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/deploy/README.md`
+  - `/home/seyed/code/book2sft/deploy/compose.yml`
+  - `/home/seyed/code/book2sft/deploy/env/chunker-worker.env.example`
+  - `/home/seyed/code/book2sft/deploy/env/llm-gateway.env.example`
+  - `/home/seyed/code/book2sft/deploy/env/ocr-worker.env.example`
+  - `/home/seyed/code/book2sft/deploy/env/review.env.example`
+  - `/home/seyed/code/book2sft/deploy/env/sft-worker.env.example`
+  - `/home/seyed/code/book2sft/deploy/env/web-edge.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/compose-app-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/compose-app-up.txt`
+  - `/home/seyed/code/book2sft/reports/migration/compose-full-up.txt`
+  - `/home/seyed/code/book2sft/services/llm-gateway/Dockerfile`
+  - `/home/seyed/code/book2sft/services/web-edge/Dockerfile`
+- `288131d` [P2-P3] Boot operations API and Tracker from empty database
+  - `/home/seyed/code/book2sft/backend/ops/main.py`
+  - `/home/seyed/code/book2sft/deploy/compose.yml`
+  - `/home/seyed/code/book2sft/deploy/env/ops-api.env.example`
+  - `/home/seyed/code/book2sft/deploy/env/web-edge.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/embedded-stack-smoke.txt`
+  - `/home/seyed/code/book2sft/reports/migration/empty-db-migration.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/services/ops-api/Dockerfile`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/main.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/migrate.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_migrate.py`
+- `967218f` [P3] Embed PDF extraction and vision OCR in OCR worker
+  - `/home/seyed/code/book2sft/deploy/env/ocr-worker.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/ocr-build.txt`
+  - `/home/seyed/code/book2sft/services/ocr-worker/Dockerfile`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/http.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/local.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/worker.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/tests/test_ocr_http.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/tests/test_retry_confirm.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/tests/test_worker.py`
+- `a688541` [P3] Run supplied semantic Chunker inside queue worker
+  - `/home/seyed/code/book2sft/deploy/env/chunker-worker.env.example`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/http.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/local.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/source_v14.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/worker.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/tests/test_chunker_http.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/tests/test_chunker_worker.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/tests/test_embedded_chunker.py`
+- `a784492` [P3] Embed supplied instruction pipeline in SFT worker
+  - `/home/seyed/code/book2sft/deploy/env/sft-worker.env.example`
+  - `/home/seyed/code/book2sft/services/sft-worker/Dockerfile`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/http.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/local.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/adaptive_response.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/api_client.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/diversity_engine.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/dpo_language.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/dpo_profiles.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/generate_instruction.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/instruction_value_assessment.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/models.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/quality_policy.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/response_quality.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/semantic_task_critic.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/__init__.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/generate_instruction/__init__.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/generate_instruction/app.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/instruction_value_assessment/__init__.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/instruction_value_assessment/app.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/ops_control.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/ops_telemetry.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/orchestrator/__init__.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/orchestrator/app.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/translation/__init__.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/translation/app.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/translation_evaluation/__init__.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/services/translation_evaluation/app.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/task_contract.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/vendor/unified_semantic_planner.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/worker.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/tests/test_embedded_sft.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/tests/test_sft_http.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/tests/test_worker_queue.py`
+- `d082cd5` [P3] Run book selection inside Review worker
+  - `/home/seyed/code/book2sft/deploy/env/review.env.example`
+  - `/home/seyed/code/book2sft/services/review/Dockerfile`
+  - `/home/seyed/code/book2sft/services/review/src/review/core.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/selection.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/vendor/dpo_language.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/vendor/dpo_profiles.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/vendor/services/__init__.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/vendor/services/ops_control.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/vendor/services/ops_telemetry.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/vendor/services/orchestrator/__init__.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/vendor/services/orchestrator/app.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/worker.py`
+  - `/home/seyed/code/book2sft/services/review/tests/test_core.py`
+- `9dd210a` [P3] Record embedded processor and migration evidence
+  - `/home/seyed/code/book2sft/ASSUMPTIONS.md`
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/docs/EMBEDDED_PROCESSORS.md`
+  - `/home/seyed/code/book2sft/reports/migration/black-embedded.txt`
+  - `/home/seyed/code/book2sft/reports/migration/embedded-services-up.txt`
+  - `/home/seyed/code/book2sft/reports/migration/embedded-worker-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/golden-embedded.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-embedded.txt`
+- `2606c7f` [P3] Make Tracker migrations transactional and versioned
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/PHASE_STATUS_FA.md`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-tracker-ledger.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-ledger-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-ledger-live.txt`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/migrate.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_migrate.py`
+
+## Phase label P4 — 29 commits
+
+- `4ee3bc7` [P4] Persist one engine owner per job and fence Temporal delivery
+  - `/home/seyed/code/book2sft/backend/ops/db.py`
+  - `/home/seyed/code/book2sft/backend/ops/outbox.py`
+  - `/home/seyed/code/book2sft/backend/ops/schema.py`
+  - `/home/seyed/code/book2sft/backend/ops/store.py`
+  - `/home/seyed/code/book2sft/reports/migration/owner-migration-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/tests/test_workflow.py`
+- `25f6d4a` [P4] Enqueue Rabbit-owned commands atomically with job state
+  - `/home/seyed/code/book2sft/Dockerfile.operations`
+  - `/home/seyed/code/book2sft/backend/ops/schema.py`
+  - `/home/seyed/code/book2sft/backend/ops/store.py`
+  - `/home/seyed/code/book2sft/reports/migration/command-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/tests/test_workflow.py`
+  - `/home/seyed/code/book2sft/tools/migration/command_probe.py`
+- `4fc7610` [P4] Consume Rabbit create and cancel commands with epoch fence
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/reports/migration/cancel-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/command-schedule-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-command-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-command-logs.txt`
+  - `/home/seyed/code/book2sft/services/tracker/Dockerfile`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/commands.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/main.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/rabbit.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_rabbit.py`
+  - `/home/seyed/code/book2sft/tools/migration/cancel_probe.py`
+  - `/home/seyed/code/book2sft/tools/migration/command_schedule_probe.py`
+- `3124626` [P4] Add authenticated Tracker stage claims with lease fencing
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+- `c5ab425` [P4] Add authenticated Tracker stage claims with lease fencing
+  - `/home/seyed/code/book2sft/deploy/env/tracker.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/claim-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-api-live.txt`
+  - `/home/seyed/code/book2sft/services/tracker/Dockerfile`
+  - `/home/seyed/code/book2sft/services/tracker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/api.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/claims.py`
+  - `/home/seyed/code/book2sft/tools/migration/claim_probe.py`
+- `ced53b0` [P4] Run independent OCR queue worker with durable result outbox
+  - `/home/seyed/code/book2sft/deploy/env/ocr-worker.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/ocr-outbox-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/ocr-pipeline-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/ocr-worker-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/http.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/Dockerfile`
+  - `/home/seyed/code/book2sft/services/ocr-worker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/http.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/outbox.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/worker.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/tests/test_outbox.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/tests/test_worker.py`
+  - `/home/seyed/code/book2sft/tools/migration/fake_chunker.py`
+  - `/home/seyed/code/book2sft/tools/migration/ocr_pipeline_probe.py`
+- `c55efd2` [P4] Accept fenced OCR results and schedule Chunker
+  - `/home/seyed/code/book2sft/deploy/env/tracker.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/ocr-to-chunker-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/services/tracker/Dockerfile`
+  - `/home/seyed/code/book2sft/services/tracker/migrations/002_event_receipts.sql`
+  - `/home/seyed/code/book2sft/services/tracker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/events.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/main.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/migrate.py`
+  - `/home/seyed/code/book2sft/tools/migration/ocr_pipeline_probe.py`
+- `83fd8f7` [P4] Add independent Chunker queue worker
+  - `/home/seyed/code/book2sft/deploy/env/chunker-worker.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/chunker-worker-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/services/chunker-worker/Dockerfile`
+  - `/home/seyed/code/book2sft/services/chunker-worker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/outbox.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/worker.py`
+  - `/home/seyed/code/book2sft/services/chunker-worker/tests/test_chunker_worker.py`
+- `801a3ec` [P4] Accept Chunker results and fan out SFT chunks
+  - `/home/seyed/code/book2sft/reports/migration/chunker-to-sft-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/events.py`
+  - `/home/seyed/code/book2sft/services/tracker/tests/test_event_manifest.py`
+  - `/home/seyed/code/book2sft/tools/migration/chunker_pipeline_probe.py`
+  - `/home/seyed/code/book2sft/tools/migration/fake_chunker.py`
+- `06d2e1f` [P4] Claim parallel SFT chunks with fenced attempts
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/claims.py`
+  - `/home/seyed/code/book2sft/tools/migration/chunker_pipeline_probe.py`
+- `989573b` [P4] Run independent SFT worker and fan in chunk results
+  - `/home/seyed/code/book2sft/deploy/env/sft-worker.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/sft-to-review-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/sft-worker-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/services/sft-worker/Dockerfile`
+  - `/home/seyed/code/book2sft/services/sft-worker/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/outbox.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/worker.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/tests/test_worker_queue.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/events.py`
+  - `/home/seyed/code/book2sft/tools/migration/chunker_pipeline_probe.py`
+  - `/home/seyed/code/book2sft/tools/migration/fake_sft.py`
+- `73b8e93` [P4] Verify SFT fan-in across two chunks
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/sft-two-chunk-live.txt`
+  - `/home/seyed/code/book2sft/tools/migration/chunker_pipeline_probe.py`
+  - `/home/seyed/code/book2sft/tools/migration/fake_chunker.py`
+- `67c1310` [P4] Record verified pipeline slice and open gates
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+- `173ac7a` [P4] Run independent Review selection and PDF worker
+  - `/home/seyed/code/book2sft/deploy/env/review.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/review-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/review-to-publish-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/services/review/Dockerfile`
+  - `/home/seyed/code/book2sft/services/review/fonts/DejaVuSans-Bold.ttf`
+  - `/home/seyed/code/book2sft/services/review/fonts/DejaVuSans.ttf`
+  - `/home/seyed/code/book2sft/services/review/fonts/LICENSE`
+  - `/home/seyed/code/book2sft/services/review/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/review/src/review/__init__.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/core.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/outbox.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/worker.py`
+  - `/home/seyed/code/book2sft/services/review/tests/test_core.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/events.py`
+  - `/home/seyed/code/book2sft/tools/migration/chunker_pipeline_probe.py`
+  - `/home/seyed/code/book2sft/tools/migration/fake_sft.py`
+- `e54ce2a` [P4] Complete local Rabbit job with independent Publish worker
+  - `/home/seyed/code/book2sft/deploy/env/publish.env.example`
+  - `/home/seyed/code/book2sft/reports/migration/publish-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/publish-complete-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/services/publish/Dockerfile`
+  - `/home/seyed/code/book2sft/services/publish/pyproject.toml`
+  - `/home/seyed/code/book2sft/services/publish/src/publish/__init__.py`
+  - `/home/seyed/code/book2sft/services/publish/src/publish/core.py`
+  - `/home/seyed/code/book2sft/services/publish/src/publish/outbox.py`
+  - `/home/seyed/code/book2sft/services/publish/src/publish/worker.py`
+  - `/home/seyed/code/book2sft/services/publish/tests/test_publish_core.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/events.py`
+  - `/home/seyed/code/book2sft/tools/migration/chunker_pipeline_probe.py`
+- `877feec` [P4] Recover expired acknowledged stage and SFT claims
+  - `/home/seyed/code/book2sft/reports/migration/lease-sweeper-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/claims.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/main.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/sweeper.py`
+  - `/home/seyed/code/book2sft/tools/migration/lease_sweeper_probe.py`
+- `8ad3450` [P4] Verify full local PDF to Publish job
+  - `/home/seyed/code/book2sft/reports/migration/pdf-to-publish-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/tracker-build.txt`
+  - `/home/seyed/code/book2sft/tools/migration/chunker_pipeline_probe.py`
+- `d7a90bc` [P4] Retry stage failures and cap lease recovery at three attempts
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/reports/migration/stage-retry-live.txt`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/claims.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/events.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/sweeper.py`
+  - `/home/seyed/code/book2sft/tools/migration/stage_retry_probe.py`
+- `110070c` [P4] Complete ten synthetic PDF jobs on Compose
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/reports/migration/compose-probe-reconfigure.txt`
+  - `/home/seyed/code/book2sft/reports/migration/compose-retry-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/compose-retry-up.txt`
+  - `/home/seyed/code/book2sft/reports/migration/ten-pdf-jobs-live.txt`
+- `59dccc0` [P4] Retain work message when retry publish is unconfirmed
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/worker.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/worker.py`
+  - `/home/seyed/code/book2sft/services/ocr-worker/tests/test_retry_confirm.py`
+  - `/home/seyed/code/book2sft/services/publish/src/publish/worker.py`
+  - `/home/seyed/code/book2sft/services/review/src/review/worker.py`
+  - `/home/seyed/code/book2sft/services/sft-worker/src/sft_worker/worker.py`
+- `265a93b` [P4] Settle Rabbit pause and requeue pending work on resume
+  - `/home/seyed/code/book2sft/reports/migration/pause-resume-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-components.txt`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/claims.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/commands.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/events.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/main.py`
+  - `/home/seyed/code/book2sft/tools/migration/pause_resume_probe.py`
+- `849e79b` [P4] Requeue explicit Rabbit retries with a new epoch
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-full-retry.txt`
+  - `/home/seyed/code/book2sft/reports/migration/stage-retry-live.txt`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/commands.py`
+  - `/home/seyed/code/book2sft/tools/migration/stage_retry_probe.py`
+- `4bd1c4a` [P4] Reset retry budgets across explicit job epochs
+  - `/home/seyed/code/book2sft/reports/migration/pytest-full-retry.txt`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/commands.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/events.py`
+  - `/home/seyed/code/book2sft/services/tracker/src/tracker/sweeper.py`
+  - `/home/seyed/code/book2sft/tools/migration/stage_retry_probe.py`
+- `303b531` [P4] Probe Rabbit retry_chunk recovery on PostgreSQL
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/reports/migration/lease-sweeper-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-full-retry.txt`
+  - `/home/seyed/code/book2sft/tools/migration/lease_sweeper_probe.py`
+- `1361e62` [P4] Verify public PDF reaches embedded OCR on Rabbit
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/docs/EMBEDDED_PROCESSORS.md`
+  - `/home/seyed/code/book2sft/reports/migration/embedded-ocr-live.txt`
+- `88348fd` [P4] Track embedded OCR public-path evidence
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+- `691a5d6` [P4] Add offline config and real-model book acceptance runner
+  - `/home/seyed/code/book2sft/ASSUMPTIONS.md`
+  - `/home/seyed/code/book2sft/deploy/README.md`
+  - `/home/seyed/code/book2sft/docs/EMBEDDED_PROCESSORS.md`
+  - `/home/seyed/code/book2sft/docs/EXTERNAL_CONTRACTS.md`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-live-script.txt`
+  - `/home/seyed/code/book2sft/tests/test_live_llm_e2e.py`
+  - `/home/seyed/code/book2sft/tools/migration/live_llm_e2e.py`
+- `f3f8083` [P4] Track real-model gate as unverified
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+- `3d862d8` [P4] Record exact missing OCR model configuration
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+
+## Phase label P5 — 0 commits
+
+
+## Phase label P6 — 0 commits
+
+
+## Phase label P7 — 12 commits
+
+- `234cbb4` [P7] Preserve binary outbox and timestamps in metadata backups
+  - `/home/seyed/code/book2sft/backend/ops/backup.py`
+  - `/home/seyed/code/book2sft/reports/migration/backup-restore-live.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-embedded.txt`
+  - `/home/seyed/code/book2sft/tests/test_ops.py`
+- `7dbf7c6` [P7] Record disposable backup drill and object-store limit
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/docs/EMBEDDED_PROCESSORS.md`
+- `222c704` [P7] Record rebuilt operations image after backup fix
+  - `/home/seyed/code/book2sft/reports/migration/ops-api-final-build.txt`
+- `6f974c6` [P7] Add offline CI gates for tests golden and service images
+  - `/home/seyed/code/book2sft/.github/workflows/ci.yml`
+  - `/home/seyed/code/book2sft/reports/migration/ci-local-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-ci-local.txt`
+  - `/home/seyed/code/book2sft/tests/test_workflow.py`
+- `359f4e4` [P7] Distinguish local CI evidence from remote gate
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+- `e4ba244` [P7] Clarify active migration gates and legacy contracts
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/docs/EXTERNAL_CONTRACTS.md`
+- `b7a9036` [P7] Refresh migration inventory and active gates
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/INVENTORY.md`
+- `2543f07` [P7] Redraw implemented architecture for embedded workers
+  - `/home/seyed/code/book2sft/docs/implemented-rabbit-pipeline.png`
+  - `/home/seyed/code/book2sft/docs/implemented-rabbit-pipeline.puml`
+- `9351732` [P7] Report original phase gates with fresh local evidence
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/PHASE_STATUS_FA.md`
+  - `/home/seyed/code/book2sft/reports/migration/phase-status-local.txt`
+- `599e76b` [P7] Record disposable MinIO restore and RabbitMQ restart drills
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/PHASE_STATUS_FA.md`
+  - `/home/seyed/code/book2sft/reports/migration/minio-restore-drill.txt`
+  - `/home/seyed/code/book2sft/reports/migration/rabbit-restart-drill.txt`
+- `a055bce` [P7] Enable bearer authentication for operations console
+  - `/home/seyed/code/book2sft/BLOCKERS.md`
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/PHASE_STATUS_FA.md`
+  - `/home/seyed/code/book2sft/backend/ops/api.py`
+  - `/home/seyed/code/book2sft/backend/ops/cli.py`
+  - `/home/seyed/code/book2sft/deploy/README.md`
+  - `/home/seyed/code/book2sft/reports/migration/auth-build.txt`
+  - `/home/seyed/code/book2sft/reports/migration/auth-stack-smoke.txt`
+  - `/home/seyed/code/book2sft/reports/migration/auth-stack-up.txt`
+  - `/home/seyed/code/book2sft/reports/migration/pytest-auth.txt`
+  - `/home/seyed/code/book2sft/services/frontend/src/ops/index.html`
+  - `/home/seyed/code/book2sft/tests/test_ops.py`
+- `070542a` [P7] Verify bearer auth against disposable PostgreSQL
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/reports/migration/auth-postgres-live.txt`
+
+## Phase label P8 — 0 commits
+
+
+## Other labels — 3 commits
+
+- `2a87bd0` [Docs] Diagram implemented RabbitMQ pipeline
+  - `/home/seyed/code/book2sft/docs/implemented-rabbit-pipeline.png`
+  - `/home/seyed/code/book2sft/docs/implemented-rabbit-pipeline.puml`
+- `8f27236` [Docs] Update pipeline evidence through Publish
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/docs/implemented-rabbit-pipeline.png`
+  - `/home/seyed/code/book2sft/docs/implemented-rabbit-pipeline.puml`
+- `6418b5e` [Docs] Record full local PDF pipeline and lease recovery
+  - `/home/seyed/code/book2sft/CHECKLIST.md`
+  - `/home/seyed/code/book2sft/PHASE_REPORT.md`
+  - `/home/seyed/code/book2sft/docs/implemented-rabbit-pipeline.png`
+  - `/home/seyed/code/book2sft/docs/implemented-rabbit-pipeline.puml`

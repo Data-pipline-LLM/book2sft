@@ -1,0 +1,203 @@
+x-ops-api-build: &ops-api-build
+  context: ..
+  dockerfile: services/ops-api/Dockerfile
+
+x-tracker-build: &tracker-build
+  context: ..
+  dockerfile: services/tracker/Dockerfile
+
+services:
+  ops-migrate:
+    build: *ops-api-build
+    image: ${REGISTRY:-local}/book2sft-ops-api:${TAG:-dev}
+    env_file: ./env/ops-api.env
+    command: ["python", "-m", "ops_api.cli", "migrate"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migrate:
+    build: *tracker-build
+    image: ${REGISTRY:-local}/book2sft-tracker:${TAG:-dev}
+    env_file: ./env/tracker.env
+    command: ["python", "-m", "tracker.migrate"]
+    restart: "no"
+    depends_on:
+      ops-migrate:
+        condition: service_completed_successfully
+
+  storage-init:
+    build: *ops-api-build
+    image: ${REGISTRY:-local}/book2sft-ops-api:${TAG:-dev}
+    env_file: ./env/ops-api.env
+    command: ["python", "-m", "ops_api.cli", "init-storage"]
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+      ops-migrate:
+        condition: service_completed_successfully
+
+  ops-api:
+    build: *ops-api-build
+    image: ${REGISTRY:-local}/book2sft-ops-api:${TAG:-dev}
+    env_file: ./env/ops-api.env
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tracker-api:
+    build: *tracker-build
+    image: ${REGISTRY:-local}/book2sft-tracker:${TAG:-dev}
+    env_file: ./env/tracker.env
+    command: ["uvicorn", "tracker.api:app", "--host", "0.0.0.0", "--port", "8081"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tracker:
+    build: *tracker-build
+    image: ${REGISTRY:-local}/book2sft-tracker:${TAG:-dev}
+    env_file: ./env/tracker.env
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  llm-caller:
+    build:
+      context: ..
+      dockerfile: services/llm-caller/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-llm-caller:${TAG:-dev}
+    env_file: ./env/llm-caller.env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8082/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  ocr-worker:
+    build:
+      context: ..
+      dockerfile: services/ocr-worker/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-ocr-worker:${TAG:-dev}
+    env_file: ./env/ocr-worker.env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+    volumes: [ocr_outbox:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  chunker-worker:
+    build:
+      context: ..
+      dockerfile: services/chunker-worker/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-chunker-worker:${TAG:-dev}
+    env_file: ./env/chunker-worker.env
+    restart: unless-stopped
+    volumes: [chunker_outbox:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      llm-caller:
+        condition: service_healthy
+
+  sft-worker:
+    build:
+      context: ..
+      dockerfile: services/sft-worker/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-sft-worker:${TAG:-dev}
+    env_file: ./env/sft-worker.env
+    restart: unless-stopped
+    volumes: [sft_outbox:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      llm-caller:
+        condition: service_healthy
+
+  review:
+    build:
+      context: ..
+      dockerfile: services/review/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-review:${TAG:-dev}
+    env_file: ./env/review.env
+    restart: unless-stopped
+    volumes: [review_outbox:/data]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  publish:
+    build:
+      context: ..
+      dockerfile: services/publish/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-publish:${TAG:-dev}
+    env_file: ./env/publish.env
+    restart: unless-stopped
+    volumes: [publish_outbox:/data]
+    depends_on:
+      tracker-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: services/frontend/Dockerfile
+    image: ${REGISTRY:-local}/book2sft-frontend:${TAG:-dev}
+    env_file: ./env/frontend.env
+    ports: ["127.0.0.1:${FRONTEND_PORT:-18080}:8080"]
+    restart: unless-stopped
+    depends_on:
+      ops-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ocr_outbox:
+  chunker_outbox:
+  sft_outbox:
+  review_outbox:
+  publish_outbox:

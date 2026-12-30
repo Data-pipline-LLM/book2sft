@@ -1,0 +1,45 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 524B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.2s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 253B done
+#3 DONE 0.0s
+
+#4 [build 1/2] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 7.47kB done
+#5 DONE 0.0s
+
+#6 [stage-1 2/5] COPY --from=build /install /usr/local
+#6 CACHED
+
+#7 [build 2/2] RUN pip install --no-cache-dir --index-url https://pypi.org/simple --prefix=/install     fastapi==0.124.0 uvicorn==0.44.0 httpx==0.28.1
+#7 CACHED
+
+#8 [stage-1 3/5] WORKDIR /app
+#8 CACHED
+
+#9 [stage-1 4/5] COPY services/web-edge/src/ /app/
+#9 DONE 0.0s
+
+#10 [stage-1 5/5] RUN useradd --uid 10001 --create-home edge
+#10 DONE 0.1s
+
+#11 exporting to image
+#11 exporting layers 0.1s done
+#11 exporting manifest sha256:59c74212b8dff70cf9dd2a9b2ab17189238aae81a54a8a6691422a7e3bf1d42b done
+#11 exporting config sha256:d9860d4d9e7ee69cd3c2f7322c4018129af7237fb21bbc2feee68ca1df60d729 done
+#11 exporting attestation manifest sha256:fe4ac97dc402cf64b24b490840b562bfc7604cbc63c6864f7aef14edc50943f0 0.0s done
+#11 exporting manifest list sha256:14c7d275ac7f5aa4d0edfd2c08a9f8a5d3b655b629cbb8f342359482af60796a done
+#11 naming to docker.io/library/book2sft-web-edge:migration-test done
+#11 unpacking to docker.io/library/book2sft-web-edge:migration-test 0.0s done
+#11 DONE 0.1s

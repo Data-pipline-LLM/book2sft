@@ -1,0 +1,1 @@
+Chunker -> SFT -> Review selection/PDF -> Publish task: passed

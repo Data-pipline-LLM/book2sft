@@ -1,0 +1,2 @@
+Disposable PostgreSQL metadata backup -> checksum verified -> empty restore: passed
+rows: 6

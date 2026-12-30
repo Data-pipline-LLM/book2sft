@@ -1,0 +1,7 @@
+2026-12-20 disposable stack, project book2sft-migration-test
+docker compose build llm-caller: passed
+docker compose up -d --wait llm-caller: healthy
+rabbitmqctl list_queues name arguments:
+q.llm.requests  [{"x-queue-type","quorum"}]
+q.llm.retry     [{"x-queue-type","quorum"}]
+No LLM request was sent and no model endpoint was contacted.

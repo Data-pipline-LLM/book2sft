@@ -1,0 +1,89 @@
+ Container book2sft-migration-test-rabbitmq-1 Running 
+ Container book2sft-migration-test-minio-1 Running 
+ Container book2sft-migration-test-postgres-1 Running 
+ Container book2sft-migration-test-ops-migrate-1 Creating 
+ Container book2sft-migration-test-ops-migrate-1 Created 
+ Container book2sft-migration-test-storage-init-1 Creating 
+ Container book2sft-migration-test-migrate-1 Creating 
+ Container book2sft-migration-test-migrate-1 Created 
+ Container book2sft-migration-test-storage-init-1 Created 
+ Container book2sft-migration-test-ops-api-1 Creating 
+ Container book2sft-migration-test-ops-api-1 Created 
+ Container book2sft-migration-test-web-edge-1 Creating 
+ Container book2sft-migration-test-web-edge-1 Created 
+ Container book2sft-migration-test-frontend-1 Creating 
+ Container book2sft-migration-test-frontend-1 Created 
+ Container book2sft-migration-test-postgres-1 Waiting 
+ Container book2sft-migration-test-postgres-1 Healthy 
+ Container book2sft-migration-test-ops-migrate-1 Starting 
+ Container book2sft-migration-test-ops-migrate-1 Started 
+ Container book2sft-migration-test-minio-1 Waiting 
+ Container book2sft-migration-test-ops-migrate-1 Waiting 
+ Container book2sft-migration-test-ops-migrate-1 Waiting 
+ Container book2sft-migration-test-minio-1 Healthy 
+ Container book2sft-migration-test-ops-migrate-1 Exited 
+ Container book2sft-migration-test-migrate-1 Starting 
+ Container book2sft-migration-test-ops-migrate-1 Exited 
+ Container book2sft-migration-test-storage-init-1 Starting 
+ Container book2sft-migration-test-storage-init-1 Started 
+ Container book2sft-migration-test-migrate-1 Started 
+ Container book2sft-migration-test-migrate-1 Waiting 
+ Container book2sft-migration-test-storage-init-1 Waiting 
+ Container book2sft-migration-test-rabbitmq-1 Waiting 
+ Container book2sft-migration-test-migrate-1 Exited 
+ Container book2sft-migration-test-rabbitmq-1 Healthy 
+ Container book2sft-migration-test-storage-init-1 Exited 
+ Container book2sft-migration-test-ops-api-1 Starting 
+ Container book2sft-migration-test-ops-api-1 Started 
+ Container book2sft-migration-test-ops-api-1 Waiting 
+ Container book2sft-migration-test-ops-api-1 Healthy 
+ Container book2sft-migration-test-web-edge-1 Starting 
+ Container book2sft-migration-test-web-edge-1 Started 
+ Container book2sft-migration-test-frontend-1 Starting 
+Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint book2sft-migration-test-frontend-1 (92ff1ee8fecf408332572a2ac972d8f2c5836de3efc0c28259f49e809f070c30): Bind for 0.0.0.0:8080 failed: port is already allocated
+Traceback (most recent call last):
+  File "<stdin>", line 8, in <module>
+  File "/home/seyed/anaconda3/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['docker', 'compose', '-p', 'book2sft-migration-test', '-f', 'deploy/compose.infra.yml', '-f', 'deploy/compose.yml', 'up', '-d', '--no-build', 'ops-api', 'web-edge', 'frontend']' returned non-zero exit status 1.
+ Container book2sft-migration-test-rabbitmq-1 Running 
+ Container book2sft-migration-test-postgres-1 Running 
+ Container book2sft-migration-test-minio-1 Running 
+ Container book2sft-migration-test-ops-api-1 Running 
+ Container book2sft-migration-test-web-edge-1 Running 
+ Container book2sft-migration-test-frontend-1 Recreate 
+ Container book2sft-migration-test-frontend-1 Recreated 
+ Container book2sft-migration-test-postgres-1 Waiting 
+ Container book2sft-migration-test-postgres-1 Healthy 
+ Container book2sft-migration-test-ops-migrate-1 Starting 
+ Container book2sft-migration-test-ops-migrate-1 Started 
+ Container book2sft-migration-test-minio-1 Waiting 
+ Container book2sft-migration-test-ops-migrate-1 Waiting 
+ Container book2sft-migration-test-ops-migrate-1 Waiting 
+ Container book2sft-migration-test-minio-1 Healthy 
+ Container book2sft-migration-test-ops-migrate-1 Exited 
+ Container book2sft-migration-test-storage-init-1 Starting 
+ Container book2sft-migration-test-ops-migrate-1 Exited 
+ Container book2sft-migration-test-migrate-1 Starting 
+ Container book2sft-migration-test-storage-init-1 Started 
+ Container book2sft-migration-test-migrate-1 Started 
+ Container book2sft-migration-test-storage-init-1 Waiting 
+ Container book2sft-migration-test-rabbitmq-1 Waiting 
+ Container book2sft-migration-test-migrate-1 Waiting 
+ Container book2sft-migration-test-migrate-1 Exited 
+ Container book2sft-migration-test-rabbitmq-1 Healthy 
+ Container book2sft-migration-test-storage-init-1 Exited 
+ Container book2sft-migration-test-ops-api-1 Waiting 
+ Container book2sft-migration-test-ops-api-1 Healthy 
+ Container book2sft-migration-test-frontend-1 Starting 
+ Container book2sft-migration-test-frontend-1 Started 
+NAME                                 IMAGE                         COMMAND                  SERVICE    CREATED              STATUS                                     PORTS
+book2sft-migration-test-frontend-1   local/book2sft-frontend:dev   "/docker-entrypoint.…"   frontend   3 seconds ago        Up Less than a second (health: starting)   80/tcp, 127.0.0.1:18080->8080/tcp
+book2sft-migration-test-minio-1      minio/minio:latest            "/usr/bin/docker-ent…"   minio      20 hours ago         Up 3 hours (healthy)                       127.0.0.1:9000->9000/tcp
+book2sft-migration-test-ops-api-1    local/book2sft-ops-api:dev    "uvicorn backend.ops…"   ops-api    About a minute ago   Up About a minute (healthy)                8088/tcp
+book2sft-migration-test-postgres-1   postgres:16                   "docker-entrypoint.s…"   postgres   20 hours ago         Up 3 hours (healthy)                       127.0.0.1:5433->5432/tcp
+book2sft-migration-test-rabbitmq-1   rabbitmq:4-management         "docker-entrypoint.s…"   rabbitmq   20 hours ago         Up 3 hours (healthy)                       4369/tcp, 5671/tcp, 15671-15672/tcp, 15691-15692/tcp, 25672/tcp, 127.0.0.1:5672->5672/tcp
+book2sft-migration-test-web-edge-1   local/book2sft-web-edge:dev   "uvicorn web_edge.ap…"   web-edge   About a minute ago   Up About a minute (healthy)                8088/tcp
+GET /v1/ops/jobs/missing 404
+POST /v1/ops/jobs 422

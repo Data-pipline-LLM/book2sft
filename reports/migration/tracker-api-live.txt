@@ -1,0 +1,1 @@
+Independent Tracker claim API /health: passed

@@ -10,7 +10,18 @@ data/jobs/*
 !data/jobs/.gitkeep
 
 .env.*
+deploy/env/*.env
 .aws
+.idea/
+.ssh/
+external_codes/
+node_modules/
+**/node_modules/
+tests/
+**/tests/
+reports/
+*.pem
+*.p12
 
 # Live observability data must not enter build context
 data/monitoring/

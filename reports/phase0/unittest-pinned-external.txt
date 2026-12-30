@@ -1,0 +1,7 @@
+Executing <Task pending name='Task-17' coro=<OpsCase.test_api_original_ui_trusted_mode_without_login_and_unavailable_executor() running at /home/seyed/code/book2sft/tests/test_ops.py:295> cb=[_run_until_complete_cb() at /home/seyed/anaconda3/lib/python3.13/asyncio/base_events.py:181] created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.190 seconds
+Executing <Task finished name='Task-34' coro=<OpsCase.test_backup_restore_checksum_and_refuse_existing() done, defined at /home/seyed/code/book2sft/tests/test_ops.py:417> result=None created at /home/seyed/anaconda3/lib/python3.13/asyncio/runners.py:100> took 0.191 seconds
+----------------------------------------------------------------------
+Ran 37 tests in 4.158s
+
+OK (skipped=1)
+exit=0

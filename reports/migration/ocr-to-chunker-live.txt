@@ -1,0 +1,1 @@
+OCR result -> Tracker checksum, dedup and late-result fence -> Chunker task: passed

@@ -1,0 +1,17 @@
+reformatted /home/seyed/code/book2sft/packages/contracts/__init__.py
+reformatted /home/seyed/code/book2sft/services/tracker/src/tracker/__init__.py
+reformatted /home/seyed/code/book2sft/services/sft-worker/src/sft_worker/http.py
+reformatted /home/seyed/code/book2sft/services/tracker/src/tracker/state.py
+reformatted /home/seyed/code/book2sft/services/tracker/tests/test_state.py
+reformatted /home/seyed/code/book2sft/services/chunker-worker/src/chunker_worker/http.py
+reformatted /home/seyed/code/book2sft/packages/contracts/envelope.py
+reformatted /home/seyed/code/book2sft/services/ocr-worker/src/ocr_worker/http.py
+reformatted /home/seyed/code/book2sft/services/chunker-worker/tests/test_chunker_http.py
+reformatted /home/seyed/code/book2sft/services/sft-worker/tests/test_sft_http.py
+reformatted /home/seyed/code/book2sft/services/tracker/src/tracker/rabbit.py
+reformatted /home/seyed/code/book2sft/tools/migration/rabbit_probe.py
+reformatted /home/seyed/code/book2sft/services/ocr-worker/tests/test_ocr_http.py
+reformatted /home/seyed/code/book2sft/services/tracker/tests/test_rabbit.py
+
+All done! ✨ 🍰 ✨
+14 files reformatted, 3 files left unchanged.

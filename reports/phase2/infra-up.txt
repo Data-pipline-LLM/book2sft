@@ -1,0 +1,11 @@
+time="2026-12-20T16:34:54+03:30" level=warning msg="Found orphan containers ([book2sft-migration-test-llm-caller-1 book2sft-migration-test-sft-worker-3-1 book2sft-migration-test-sft-worker-1 book2sft-migration-test-chunker-worker-1 book2sft-migration-test-sft-worker-2-1 book2sft-migration-test-ocr-worker-1 book2sft-migration-test-frontend-1 book2sft-migration-test-ops-api-1 book2sft-migration-test-tracker-api-1 book2sft-migration-test-tracker-1 book2sft-migration-test-storage-init-1 book2sft-migration-test-migrate-1 book2sft-migration-test-ops-migrate-1 book2sft-migration-test-review-1 book2sft-migration-test-publish-1 book2sft-migration-test-web-edge-1 book2sft-migration-test-llm-gateway-1]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Container book2sft-migration-test-rabbitmq-1 Running
+ Container book2sft-migration-test-postgres-1 Running
+ Container book2sft-migration-test-minio-1 Starting
+ Container book2sft-migration-test-minio-1 Started
+ Container book2sft-migration-test-postgres-1 Waiting
+ Container book2sft-migration-test-rabbitmq-1 Waiting
+ Container book2sft-migration-test-minio-1 Waiting
+ Container book2sft-migration-test-postgres-1 Healthy
+ Container book2sft-migration-test-rabbitmq-1 Healthy
+ Container book2sft-migration-test-minio-1 Healthy

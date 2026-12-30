@@ -289,7 +289,9 @@ def build_items(
             # Compatibility with metadata embedded by older runners.
             metadata = row.get("metadata")
             metadata = metadata if isinstance(metadata, dict) else {}
-            pages = first_text(metadata.get("pages"), source_pair.get("pages"), "نامشخص")
+            pages = first_text(
+                metadata.get("pages"), source_pair.get("pages"), "نامشخص"
+            )
 
         task_category = first_text(
             row.get("task_category"),
@@ -376,11 +378,8 @@ def make_document_html(
         if item.section:
             meta_parts.append(f"<b>موضوع:</b> {html_text(item.section)}")
 
-
         if item.task_category:
-            meta_parts.append(
-                f"<b>نوع تسک:</b> {html_text(item.task_category)}"
-            )
+            meta_parts.append(f"<b>نوع تسک:</b> {html_text(item.task_category)}")
 
         decision_map = {
             "accept": "پذیرفته",
@@ -391,11 +390,15 @@ def make_document_html(
             "drop": "رد شده",
         }
         decision_key = clean_text(item.decision).lower()
-        decision_fa = decision_map.get(decision_key, clean_text(item.decision) or "نامشخص")
+        decision_fa = decision_map.get(
+            decision_key, clean_text(item.decision) or "نامشخص"
+        )
         meta_parts.append(f"<b>تصمیم نهایی:</b> {html_text(decision_fa)}")
 
         quality_key = clean_text(item.quality_decision).lower()
-        quality_fa = decision_map.get(quality_key, clean_text(item.quality_decision) or "نامشخص")
+        quality_fa = decision_map.get(
+            quality_key, clean_text(item.quality_decision) or "نامشخص"
+        )
         if quality_fa and quality_fa != decision_fa:
             meta_parts.append(f"<b>تصمیم کیفی:</b> {html_text(quality_fa)}")
 
@@ -440,9 +443,7 @@ def make_document_html(
 
     return (
         "<!doctype html><html lang='fa' dir='rtl'><head>"
-        "<meta charset='utf-8'></head><body>"
-        + "".join(blocks)
-        + "</body></html>"
+        "<meta charset='utf-8'></head><body>" + "".join(blocks) + "</body></html>"
     )
 
 

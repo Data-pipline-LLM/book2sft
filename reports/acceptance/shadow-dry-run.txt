@@ -1,0 +1,1 @@
+{"mode": "dry-run", "pdfs": ["book1.pdf", "book2.pdf", "book3.pdf"], "env_dir": "deploy/env", "legacy_url": "http://127.0.0.1:8088", "rabbit_url": "http://127.0.0.1:8080"}

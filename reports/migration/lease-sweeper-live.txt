@@ -1,0 +1,1 @@
+Expired claims and failed SFT chunk -> retry_chunk with new fenced claim: passed

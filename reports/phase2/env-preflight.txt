@@ -1,0 +1,4 @@
+2026-12-20
+Command: python -m tools.migration.live_llm_e2e
+Result: blocked before network access: ocr-worker.env requires OCR_LLM_MODEL
+No model endpoint was contacted.

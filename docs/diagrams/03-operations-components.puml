@@ -1,0 +1,52 @@
+@startuml Book2SFT_Operations_Components
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam linetype ortho
+package "Operations API container" #F4F8FD {
+  rectangle "HTTP routes\n[api.py, web_routes.py]" as routes
+  rectangle "Upload validation\n[ingestion.py]" as ingest
+  rectangle "Read queries and analytics\n[queries.py, analytics.py]" as queries
+  rectangle "Command and checkpoint store\n[store.py]" as store
+  rectangle "Artifact storage adapter\n[artifacts.py]" as artifacts
+  rectangle "Retention policy\n[retention.py]" as retention
+}
+package "Workflow worker container" #F4F8FD {
+  rectangle "Outbox dispatcher\n[outbox.py]" as outbox
+  rectangle "Book workflow\n[temporal_workflow.py, workflow_logic.py]" as workflow
+  rectangle "Activity bindings\n[activities.py]" as activities
+  rectangle "Stage runtime\n[runtime.py]" as runtime
+  rectangle "Pipeline adapter\n[pipeline_adapter.py]" as adapter
+  rectangle "Legacy processing methods\n[backend/main.py]" as core
+}
+actor "Browser" as browser
+database "Operations PostgreSQL" as db
+rectangle "Temporal server" as temporal
+rectangle "MinIO" as minio
+rectangle "Chunker API" as chunker
+rectangle "SFT orchestrator API" as sft
+browser --> routes : HTTP / SSE
+routes --> ingest : Validate upload
+ingest --> artifacts : Put input
+ingest --> store : Create job
+routes --> store : Commands / state
+routes --> queries : Lists and details
+routes --> retention : Cleanup settings
+queries --> db : Read projections
+store --> db : Transactions / audit
+retention --> db : Policies and manifests
+artifacts --> minio : Read / write objects
+outbox --> db : Read pending commands
+outbox --> temporal : Start or signal workflow
+workflow --> activities : Schedule stage activities
+activities --> runtime : Claim / checkpoint
+activities --> adapter : Execute stage
+runtime --> db : Persist stage / slot
+adapter --> core : Reuse OCR, chunking, SFT, review, publish methods
+adapter --> artifacts : Restore / save files
+core --> chunker : Submit / poll / download
+core --> sft : Run chunk / select book
+legend bottom
+C4 level 3: components in the operations API and workflow worker. Arrows show code-level calls and external dependencies.
+endlegend
+@enduml

@@ -1,0 +1,5 @@
+2026-12-20
+docker build -f services/ops-api/Dockerfile -t local/book2sft-ops-api:phase1 .
+Result: passed.
+docker run --rm --entrypoint python local/book2sft-ops-api:phase1 -c 'from ops_api.api import create_app; from ops_api.main import configured_app; import pathlib; assert pathlib.Path("/app/frontend/index.html").exists(); print("ops-api imports and assets OK")'
+Result: ops-api imports and assets OK.

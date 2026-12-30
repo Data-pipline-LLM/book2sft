@@ -1,0 +1,16 @@
+book2sft-migration-test-frontend-1 Up 44 seconds (healthy)
+book2sft-migration-test-review-1 Up 56 seconds
+book2sft-migration-test-publish-1 Up 56 seconds
+book2sft-migration-test-sft-worker-3-1 Up 56 seconds
+book2sft-migration-test-sft-worker-1 Up 56 seconds
+book2sft-migration-test-ocr-worker-1 Up 56 seconds
+book2sft-migration-test-chunker-worker-1 Up 56 seconds
+book2sft-migration-test-sft-worker-2-1 Up 56 seconds
+book2sft-migration-test-ops-api-1 Up About a minute (healthy)
+book2sft-migration-test-tracker-1 Up About a minute
+book2sft-migration-test-tracker-api-1 Up About a minute (healthy)
+book2sft-migration-test-web-edge-1 Up 55 seconds (healthy)
+book2sft-migration-test-llm-gateway-1 Up 3 minutes (healthy)
+book2sft-migration-test-postgres-1 Up 4 minutes (healthy)
+book2sft-migration-test-rabbitmq-1 Up 4 minutes (healthy)
+book2sft-migration-test-minio-1 Up 4 minutes (healthy)

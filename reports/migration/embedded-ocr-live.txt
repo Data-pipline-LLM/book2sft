@@ -1,0 +1,4 @@
+submit 202 {"job_id":"caf23cd9-1656-4eb2-a8f6-9dd3d0883329","status":"queued","input_type":"pdf","ocr_skipped":false,"status_url":"/v1/jobs/caf23cd9-1656-4eb2-a8f6-9dd3d0883329","events_url":"/v1/jobs/caf23cd9-1656-4eb2-a8f6-9dd3d0883329/events"}
+OCR stage completed through public API, Rabbit and local OCR worker: caf23cd9-1656-4eb2-a8f6-9dd3d0883329
+cancel 202
+cancel settled; queued Chunker result fenced: cancelled

@@ -1,0 +1,55 @@
+@startuml
+!pragma layout smetana
+title Book2SFT - implemented local architecture
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam linetype ortho
+skinparam nodesep 25
+skinparam ranksep 35
+
+actor User
+component "Frontend\n:18080" as UI
+component "Operations API\nREST / SSE, jobs, downloads, monitoring" as Ops
+database "PostgreSQL\nstate + outbox" as DB
+component "Tracker\nstate machine, relay, fan-in\nlease + epoch fence" as Tracker
+component "Tracker API\nclaim + heartbeat" as TrackerAPI
+queue "RabbitMQ\ncommands, events, task queues\nLLM request / reply / retry / DLQ" as MQ
+component "OCR worker\n1 container / 2 processes" as OCR
+rectangle "Other stage workers (current local env)\nChunker: 1 container / 10 processes\nSFT: 1 container / 10 processes\nReview: 1 container | Publish: 1 container" as Workers
+database "MinIO\nPDF + artifacts" as Store
+component "LLM Caller\nadaptive concurrency + retry" as Caller
+cloud "LLM endpoint" as LLM
+cloud "External OCR API\n/ocr/pdf" as OCRAPI
+
+User --> UI
+UI --> Ops
+Ops --> DB : jobs / outbox
+DB --> Tracker : state + commands
+Tracker --> MQ : fenced tasks
+MQ --> OCR : q.ocr
+MQ --> Workers : stage queues
+OCR --> TrackerAPI : claim / heartbeat
+Workers --> TrackerAPI : claim / heartbeat
+TrackerAPI --> DB : leases + epoch
+OCR --> MQ : done / failed
+Workers --> MQ : done / failed + LLM RPC
+OCR --> Store : PDF / OCR JSON
+Workers --> Store : inputs / outputs
+OCR --> OCRAPI : HTTP Bearer
+Ops --> Store : upload / download
+MQ --> Caller : model requests
+Caller --> MQ : replies
+Caller --> LLM : HTTP
+Ops --> Caller : live metrics
+
+note bottom
+  Default Compose: 13 long-running containers (3 infrastructure + 10 application).
+  Three one-shot containers exit successfully: ops-migrate, migrate,
+  storage-init. They are setup jobs, not extra workers.
+  Local evidence: one real PDF completed all five stages;
+  its five SFT chunk attempts overlapped. Ten-book acceptance,
+  shadow parity and production cutover are still open.
+end note
+@enduml
